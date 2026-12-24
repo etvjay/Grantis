@@ -107,14 +107,32 @@ function isAuthorizedOperator(req: IncomingMessage): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
+function sendJson(
+  res: ServerResponse,
+  status: number,
+  body: unknown,
+  extraHeaders?: Record<string, string>
+): void {
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "access-control-allow-origin": "*",
     "access-control-allow-methods": "GET,POST,OPTIONS",
     "access-control-allow-headers": "content-type,authorization",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer",
+    ...extraHeaders,
   });
   res.end(JSON.stringify(body));
+}
+
+function readCookie(req: IncomingMessage, name: string): string | null {
+  const header = req.headers.cookie;
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const [k, ...rest] = part.trim().split("=");
+    if (k === name) return decodeURIComponent(rest.join("="));
+  }
+  return null;
 }
 
 async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -182,11 +200,38 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
         }
         const sessionToken = `sess_${randomBytes(18).toString("base64url")}`;
         buyerSessions.set(hashReceiptToken(sessionToken), result.wallet);
-        sendJson(res, 200, {
-          authenticated: true,
-          wallet: result.wallet,
-          sessionToken,
-        });
+        sendJson(
+          res,
+          200,
+          {
+            authenticated: true,
+            wallet: result.wallet,
+            sessionToken,
+          },
+          {
+            "set-cookie": `grantis_sess=${encodeURIComponent(sessionToken)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600`,
+          }
+        );
+        return;
+      }
+
+      if (req.method === "POST" && path === "/v1/auth/logout") {
+        const authHeader =
+          typeof req.headers["authorization"] === "string" ? req.headers["authorization"] : "";
+        const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : null;
+        const cookieToken = readCookie(req, "grantis_sess");
+        const token = bearerToken ?? cookieToken;
+        if (token) {
+          buyerSessions.delete(hashReceiptToken(token));
+        }
+        sendJson(
+          res,
+          200,
+          { loggedOut: true },
+          {
+            "set-cookie": "grantis_sess=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0",
+          }
+        );
         return;
       }
 
@@ -245,22 +290,46 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
       if (req.method === "GET" && memberResourceMatch) {
         const handleRaw = decodeURIComponent(memberResourceMatch[1]).toLowerCase();
         const handle = handleRaw.startsWith("@") ? handleRaw : `@${handleRaw}`;
-        // Require a SIWE-authenticated buyer session token so neither a receipt link
-        // nor knowing another buyer's public 0x address can unlock the resource.
-        const authHeader = typeof req.headers["authorization"] === "string"
-          ? req.headers["authorization"]
-          : "";
-        if (!authHeader.startsWith("Bearer ")) {
+        // Require a SIWE-authenticated buyer session (Bearer or HttpOnly cookie) so neither
+        // a receipt link nor knowing another buyer's public 0x address can unlock the resource.
+        const authHeader =
+          typeof req.headers["authorization"] === "string" ? req.headers["authorization"] : "";
+        const token = authHeader.startsWith("Bearer ")
+          ? authHeader.slice(7).trim()
+          : readCookie(req, "grantis_sess");
+        if (!token) {
           sendJson(res, 401, {
             error: "siwe_session_required",
             detail: "Sign in with your Fuji wallet via /v1/auth/siwe/verify to access members-only content.",
           });
           return;
         }
-        const sessionWallet = buyerSessions.get(hashReceiptToken(authHeader.slice(7).trim()));
+        const sessionWallet = buyerSessions.get(hashReceiptToken(token));
         if (!sessionWallet) {
           sendJson(res, 401, { error: "invalid_siwe_session" });
           return;
+        }
+        // Merchant isolation: if order history exists for this wallet, require a confirmed,
+        // unexpired grant specifically for THIS merchant handle (prevent @studio extending @pilot).
+        const walletOrders = (await store.listOrders()).filter(
+          (o) =>
+            o.buyerFujiWallet.toLowerCase() === sessionWallet.toLowerCase() &&
+            o.grantStatus === "granted"
+        );
+        if (walletOrders.length > 0) {
+          const merchantMatch = walletOrders.find(
+            (o) =>
+              o.merchantHandle.toLowerCase() === handle &&
+              (!o.passExpiresAt || Date.parse(o.passExpiresAt) > Date.now())
+          );
+          if (!merchantMatch) {
+            sendJson(res, 403, {
+              error: "merchant_pass_required",
+              merchantHandle: handle,
+              detail: `No active grant found for ${handle}. Another merchant's pass does not grant access here.`,
+            });
+            return;
+          }
         }
         try {
           const access = await readLiveFujiAccess({

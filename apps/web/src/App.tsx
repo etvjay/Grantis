@@ -390,6 +390,14 @@ export function App() {
 
       {tab === "checkout" && (
         <>
+          <div className="card" style={{ borderColor: "#64748b" }}>
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+              <strong>Public Testnet Notice:</strong> Payment and pass activity is visible on
+              public test networks. Someone who knows your wallet may infer this purchase or
+              membership. Use a dedicated test wallet; do not enter personal information.
+            </p>
+          </div>
+
           <div className="card">
             <h2>1. Create Frozen-Terms Invoice (10.00 USDC)</h2>
             <label htmlFor="buyer-wallet">Avalanche Fuji beneficiary wallet</label>

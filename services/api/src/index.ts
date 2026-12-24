@@ -19,6 +19,11 @@ export {
   verifyReceiptToken,
 } from "./auth.js";
 export {
+  PrivateMembershipIssuer,
+  generateHolderKeyPair,
+} from "./privateCredential.js";
+export type { PrivateMembershipCredential } from "./privateCredential.js";
+export {
   AccessUnavailableError,
   GET_PASS_SELECTOR,
   decodeGetPassResult,
