@@ -24,6 +24,8 @@ contract PaidGrantedPass {
     string public trustedSourceChain;
     string public destinationChain;
     address public admin;
+    address public pendingAdmin;
+    bool public paused;
 
     bool public routerConfigured;
     string public trustedSourceAddress;
@@ -50,8 +52,14 @@ contract PaidGrantedPass {
         uint64 expiresAt
     );
     event DuplicateGrantIgnored(bytes32 indexed orderKey);
+    event PausedStateChanged(bool paused);
+    event AdminTransferProposed(address indexed currentAdmin, address indexed proposedAdmin);
+    event AdminTransferred(address indexed previousAdmin, address indexed newAdmin);
 
     error OnlyAdmin();
+    error OnlyPendingAdmin();
+    error ZeroAdmin();
+    error ContractPaused();
     error RouterAlreadyConfigured();
     error RouterNotConfigured();
     error InvalidRouterAddress();
@@ -96,6 +104,27 @@ contract PaidGrantedPass {
         emit TrustedRouterConfigured(routerContractId_, expectedRouteHash);
     }
 
+    function setPaused(bool paused_) external {
+        if (msg.sender != admin) revert OnlyAdmin();
+        paused = paused_;
+        emit PausedStateChanged(paused_);
+    }
+
+    function transferAdmin(address newAdmin_) external {
+        if (msg.sender != admin) revert OnlyAdmin();
+        if (newAdmin_ == address(0)) revert ZeroAdmin();
+        pendingAdmin = newAdmin_;
+        emit AdminTransferProposed(admin, newAdmin_);
+    }
+
+    function acceptAdmin() external {
+        if (msg.sender != pendingAdmin) revert OnlyPendingAdmin();
+        address prev = admin;
+        admin = pendingAdmin;
+        pendingAdmin = address(0);
+        emit AdminTransferred(prev, admin);
+    }
+
     /**
      * @notice Axelar GMP execution entry point.
      */
@@ -105,6 +134,7 @@ contract PaidGrantedPass {
         string calldata sourceAddress,
         bytes calldata payload
     ) external {
+        if (paused) revert ContractPaused();
         if (!routerConfigured) revert RouterNotConfigured();
 
         if (keccak256(bytes(sourceChain)) != keccak256(bytes(trustedSourceChain))) {

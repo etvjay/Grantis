@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import {
   PASS_DURATION_30_DAYS_SECONDS,
@@ -96,12 +96,23 @@ export function buildReceipt(order: OrderRecord, config: ApiConfig) {
   };
 }
 
+function isAuthorizedOperator(req: IncomingMessage): boolean {
+  const expected = process.env.OPERATOR_API_TOKEN?.trim();
+  if (!expected) return true;
+  const authHeader = req.headers["authorization"] ?? "";
+  if (!authHeader.startsWith("Bearer ")) return false;
+  const actual = authHeader.slice(7).trim();
+  const a = Buffer.from(actual);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "access-control-allow-origin": "*",
     "access-control-allow-methods": "GET,POST,OPTIONS",
-    "access-control-allow-headers": "content-type",
+    "access-control-allow-headers": "content-type,authorization",
   });
   res.end(JSON.stringify(body));
 }
@@ -255,6 +266,10 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
       }
 
       if (req.method === "POST" && path === "/v1/merchants") {
+        if (!isAuthorizedOperator(req)) {
+          sendJson(res, 401, { error: "unauthorized_operator" });
+          return;
+        }
         if (!("upsertMerchantVersion" in store)) {
           sendJson(res, 501, { error: "merchant_registry_requires_postgres" });
           return;
@@ -285,6 +300,10 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
 
       const disableMerchantMatch = path.match(/^\/v1\/merchants\/([^/]+)\/disable$/);
       if (req.method === "POST" && disableMerchantMatch) {
+        if (!isAuthorizedOperator(req)) {
+          sendJson(res, 401, { error: "unauthorized_operator" });
+          return;
+        }
         if (!("disableMerchant" in store)) {
           sendJson(res, 501, { error: "merchant_registry_requires_postgres" });
           return;
@@ -311,6 +330,10 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
       }
 
       if (req.method === "POST" && path === "/v1/policies") {
+        if (!isAuthorizedOperator(req)) {
+          sendJson(res, 401, { error: "unauthorized_operator" });
+          return;
+        }
         if (!("createDelegationPolicy" in store)) {
           sendJson(res, 501, { error: "policies_require_postgres" });
           return;
@@ -342,6 +365,10 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
 
       const revokePolicyMatch = path.match(/^\/v1\/policies\/([^/]+)\/revoke$/);
       if (req.method === "POST" && revokePolicyMatch) {
+        if (!isAuthorizedOperator(req)) {
+          sendJson(res, 401, { error: "unauthorized_operator" });
+          return;
+        }
         if (!("revokeDelegationPolicy" in store)) {
           sendJson(res, 501, { error: "policies_require_postgres" });
           return;

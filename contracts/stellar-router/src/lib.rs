@@ -40,6 +40,7 @@ pub struct OrderDispatchRecord {
 #[derive(Clone)]
 pub enum DataKey {
     Config,
+    Paused,
     Dispatched(BytesN<32>),
 }
 
@@ -54,6 +55,7 @@ pub enum RouterError {
     OrderAlreadyDispatched = 5,
     InvalidBeneficiary = 6,
     InvalidPayloadLength = 7,
+    Paused = 8,
 }
 
 #[contractevent]
@@ -140,6 +142,24 @@ impl PaidGrantedRouter {
             .get(&DataKey::Dispatched(order_key))
     }
 
+    pub fn is_paused(env: Env) -> bool {
+        env.storage()
+            .instance()
+            .get(&DataKey::Paused)
+            .unwrap_or(false)
+    }
+
+    pub fn set_paused(env: Env, paused: bool) -> Result<(), RouterError> {
+        let config = Self::get_config(env.clone())?;
+        config.operator.require_auth();
+        env.storage().instance().set(&DataKey::Paused, &paused);
+        Ok(())
+    }
+
+    pub fn extend_ttl(env: Env, threshold: u32, extend_to: u32) {
+        env.storage().instance().extend_ttl(threshold, extend_to);
+    }
+
     /// Operator-authorized grant dispatch.
     ///
     /// Executes `pay_gas` and `call_contract` atomically in a single Stellar transaction.
@@ -154,6 +174,9 @@ impl PaidGrantedRouter {
         gas_amount: i128,
         refund_address: Address,
     ) -> Result<BytesN<32>, RouterError> {
+        if Self::is_paused(env.clone()) {
+            return Err(RouterError::Paused);
+        }
         let config = Self::get_config(env.clone())?;
         config.operator.require_auth();
 

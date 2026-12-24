@@ -212,4 +212,34 @@ contract PaidGrantedPassTest {
         bytes memory expectedHex = hex"00000000000000000000000000000000000000000000000000000000000000018afb7096f06ac677c8990f9c97332531d66caa0766e1e8019f3f94f8d36355c25cf8df0efd9fc36c9a5756e0ececa15a40e0f2b7d5864924ec501a10367612cbba39a20e4d5f435d581c2823b08bf8edff67c87649563d8e91d93e91daaef26000000000000000000000000011111111111111111111111111111111111111110000000000000000000000000000000000000000000000000000000000278d00";
         require(keccak256(encoded) == keccak256(expectedHex), "ABI payload mismatch vs packages/protocol");
     }
+
+    function testPauseBlocksExecuteAndUnpauseRestores() public {
+        _configureRouter();
+        vm.prank(ADMIN);
+        pass.setPaused(true);
+        require(pass.paused(), "expected paused");
+
+        bytes memory payload = _payload(keccak256("ord_pause"), keccak256("ref_pause"), BENEFICIARY, DURATION);
+        vm.expectRevert(abi.encodeWithSelector(PaidGrantedPass.ContractPaused.selector));
+        pass.execute(keccak256("cmd_pause"), SRC_CHAIN, ROUTER_C, payload);
+
+        vm.prank(ADMIN);
+        pass.setPaused(false);
+        require(!pass.paused(), "expected unpaused");
+    }
+
+    function testTwoStepAdminTransfer() public {
+        vm.prank(ADMIN);
+        pass.transferAdmin(OTHER);
+        require(pass.pendingAdmin() == OTHER, "expected pending admin");
+
+        vm.prank(BENEFICIARY);
+        vm.expectRevert(abi.encodeWithSelector(PaidGrantedPass.OnlyPendingAdmin.selector));
+        pass.acceptAdmin();
+
+        vm.prank(OTHER);
+        pass.acceptAdmin();
+        require(pass.admin() == OTHER, "expected new admin");
+        require(pass.pendingAdmin() == address(0), "expected cleared pending admin");
+    }
 }
