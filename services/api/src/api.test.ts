@@ -157,3 +157,43 @@ test("GET /v1/access reads Fuji pass directly and returns 503 on RPC failure (ne
     await srv.close();
   }
 });
+
+test("GET /v1/members/pilot/resource gates on active Fuji pass (denies unpaid and missing wallet)", async () => {
+  const wallet = "0x3333333333333333333333333333333333333333";
+  let active = false;
+  const mockFetch: typeof fetch = async () =>
+    new Response(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        result: encodeGetPassReturn(active, active ? 1_900_000_000 : 0, 42_000_009),
+      }),
+      { status: 200, headers: { "content-type": "application/json" } }
+    );
+
+  const srv = await startServer({ ...SAMPLE_CONFIG, fetchImpl: mockFetch });
+  try {
+    // Missing wallet (even if caller possesses a receipt token header) -> 400
+    const rNoWallet = await fetch(`${srv.baseUrl}/v1/members/pilot/resource`, {
+      headers: { "x-receipt-token": "some-receipt-token" },
+    });
+    assert.equal(rNoWallet.status, 400);
+
+    // Unpaid wallet -> 403 pass_required
+    const rDenied = await fetch(`${srv.baseUrl}/v1/members/pilot/resource?wallet=${wallet}`);
+    assert.equal(rDenied.status, 403);
+    const dDenied = (await rDenied.json()) as any;
+    assert.equal(dDenied.error, "pass_required");
+
+    // Active Fuji pass -> 200 with members-only resource
+    active = true;
+    const rAllowed = await fetch(`${srv.baseUrl}/v1/members/pilot/resource?wallet=${wallet}`);
+    assert.equal(rAllowed.status, 200);
+    const dAllowed = (await rAllowed.json()) as any;
+    assert.equal(dAllowed.granted, true);
+    assert.equal(dAllowed.merchantHandle, "@pilot");
+    assert.ok(dAllowed.resource?.bookingUrl);
+  } finally {
+    await srv.close();
+  }
+});

@@ -238,6 +238,59 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
         return;
       }
 
+      const memberResourceMatch = path.match(/^\/v1\/members\/([^/]+)\/resource$/);
+      if (req.method === "GET" && memberResourceMatch) {
+        const handleRaw = decodeURIComponent(memberResourceMatch[1]).toLowerCase();
+        const handle = handleRaw.startsWith("@") ? handleRaw : `@${handleRaw}`;
+        const walletParam =
+          url.searchParams.get("wallet") ??
+          (typeof req.headers["x-buyer-wallet"] === "string" ? req.headers["x-buyer-wallet"] : "");
+        // Never grant access on receipt token possession alone — require a valid buyer wallet
+        // and verify its live on-chain Fuji pass directly.
+        if (!isValidEvmAddress(walletParam)) {
+          sendJson(res, 400, { error: "valid_buyer_wallet_required" });
+          return;
+        }
+        try {
+          const access = await readLiveFujiAccess({
+            rpcUrl: config.fujiRpcUrl,
+            passContractAddress: config.fujiPassContractAddress,
+            wallet: walletParam,
+            fetchImpl: config.fetchImpl,
+          });
+          if (!access.active) {
+            sendJson(res, 403, {
+              error: "pass_required",
+              merchantHandle: handle,
+              wallet: walletParam,
+              checkedBlock: access.checkedBlock,
+              detail: "Active 30-day Fuji pass required. Possession of a receipt link does not grant access.",
+            });
+            return;
+          }
+          sendJson(res, 200, {
+            granted: true,
+            merchantHandle: handle,
+            wallet: walletParam,
+            expiresAt: access.expiresAt,
+            checkedBlock: access.checkedBlock,
+            resource: {
+              title: `${handle} Members-Only Access Hub`,
+              kind: "members_only_booking_and_download",
+              bookingUrl: `https://cal.example/${handle.replace(/^@/, "")}-members-30d`,
+              downloadNote: "Unlocked directly by live on-chain PaidGrantedPass verification on Avalanche Fuji.",
+            },
+          });
+        } catch (err) {
+          if (err instanceof AccessUnavailableError) {
+            sendJson(res, 503, { error: "access_unavailable", detail: err.message });
+            return;
+          }
+          throw err;
+        }
+        return;
+      }
+
       if (req.method === "GET" && path === "/v1/routes") {
         sendJson(res, 200, { routes: SUPPORT_MATRIX });
         return;
