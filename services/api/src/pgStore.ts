@@ -277,6 +277,163 @@ export class PgOrderStore {
     await this.pool.query("DELETE FROM merchant_versions WHERE handle = $1", [normalized]);
     await this.pool.query("DELETE FROM merchants WHERE handle = $1", [normalized]);
   }
+
+  async disableMerchant(handle: string): Promise<{ handle: string; status: string }> {
+    const normalized = handle.startsWith("@") ? handle.toLowerCase() : `@${handle.toLowerCase()}`;
+    const res = await this.pool.query<{ handle: string; status: string }>(
+      "UPDATE merchants SET status = 'disabled', updated_at = NOW() WHERE handle = $1 RETURNING handle, status",
+      [normalized]
+    );
+    if (!res.rows[0]) {
+      throw new Error(`merchant_not_found: ${normalized}`);
+    }
+    return res.rows[0];
+  }
+
+  async getMerchantByHandle(handle: string): Promise<{
+    handle: string;
+    status: string;
+    activeVersion: number;
+    payoutAccountG: string;
+    routerContractId: string;
+    passContractAddress: string;
+    netDueEvmUnits: string;
+    netDueStellarUnits: string;
+  } | null> {
+    const normalized = handle.startsWith("@") ? handle.toLowerCase() : `@${handle.toLowerCase()}`;
+    const res = await this.pool.query<Record<string, unknown>>(
+      "SELECT * FROM merchants WHERE handle = $1",
+      [normalized]
+    );
+    const r = res.rows[0];
+    if (!r) return null;
+    return {
+      handle: String(r.handle),
+      status: String(r.status),
+      activeVersion: Number(r.active_version),
+      payoutAccountG: String(r.payout_account_g),
+      routerContractId: String(r.router_contract_id),
+      passContractAddress: String(r.pass_contract_address),
+      netDueEvmUnits: String(r.default_price_evm),
+      netDueStellarUnits: String(r.default_price_stellar),
+    };
+  }
+
+  async createDelegationPolicy(params: {
+    policyId: string;
+    merchantHandle: string;
+    allowedRouteHash: string;
+    allowedDurationSeconds: number;
+    dailyGrantCap: number;
+    expiresAt: string;
+    createdBy: string;
+  }) {
+    const handle = params.merchantHandle.startsWith("@")
+      ? params.merchantHandle.toLowerCase()
+      : `@${params.merchantHandle.toLowerCase()}`;
+    const res = await this.pool.query<Record<string, unknown>>(
+      `INSERT INTO delegation_policies (
+        policy_id, merchant_handle, allowed_route_hash, allowed_duration_secs,
+        daily_grant_cap, expires_at, revoked, created_by
+      ) VALUES ($1,$2,$3,$4,$5,$6,FALSE,$7)
+      RETURNING *`,
+      [
+        params.policyId,
+        handle,
+        params.allowedRouteHash,
+        params.allowedDurationSeconds,
+        params.dailyGrantCap,
+        params.expiresAt,
+        params.createdBy,
+      ]
+    );
+    const r = res.rows[0];
+    return {
+      policyId: String(r.policy_id),
+      merchantHandle: String(r.merchant_handle),
+      allowedRouteHash: String(r.allowed_route_hash),
+      allowedDurationSeconds: Number(r.allowed_duration_secs),
+      dailyGrantCap: Number(r.daily_grant_cap),
+      expiresAt: new Date(String(r.expires_at)).toISOString(),
+      revoked: Boolean(r.revoked),
+      createdBy: String(r.created_by),
+    };
+  }
+
+  async listDelegationPolicies(merchantHandle?: string) {
+    const res = merchantHandle
+      ? await this.pool.query<Record<string, unknown>>(
+          "SELECT * FROM delegation_policies WHERE merchant_handle = $1 ORDER BY created_at DESC",
+          [merchantHandle.startsWith("@") ? merchantHandle.toLowerCase() : `@${merchantHandle.toLowerCase()}`]
+        )
+      : await this.pool.query<Record<string, unknown>>(
+          "SELECT * FROM delegation_policies ORDER BY created_at DESC"
+        );
+    return res.rows.map((r) => ({
+      policyId: String(r.policy_id),
+      merchantHandle: String(r.merchant_handle),
+      allowedRouteHash: String(r.allowed_route_hash),
+      allowedDurationSeconds: Number(r.allowed_duration_secs),
+      dailyGrantCap: Number(r.daily_grant_cap),
+      expiresAt: new Date(String(r.expires_at)).toISOString(),
+      revoked: Boolean(r.revoked),
+      createdBy: String(r.created_by),
+    }));
+  }
+
+  async revokeDelegationPolicy(policyId: string) {
+    const res = await this.pool.query<{ policy_id: string; revoked: boolean }>(
+      "UPDATE delegation_policies SET revoked = TRUE WHERE policy_id = $1 RETURNING policy_id, revoked",
+      [policyId]
+    );
+    if (!res.rows[0]) throw new Error(`policy_not_found: ${policyId}`);
+    return { policyId: res.rows[0].policy_id, revoked: res.rows[0].revoked };
+  }
+
+  async recordGrantAttempt(params: {
+    attemptId: string;
+    orderId: string;
+    policyId?: string | null;
+    mode: "passkey" | "delegation";
+    status: "submitted" | "delivered" | "failed" | "rejected";
+    stellarTxHash?: string | null;
+    fujiTxHash?: string | null;
+    errorReason?: string | null;
+  }) {
+    await this.pool.query(
+      `INSERT INTO grant_attempts (
+        attempt_id, order_id, policy_id, mode, status, stellar_tx_hash, fuji_tx_hash, error_reason
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [
+        params.attemptId,
+        params.orderId,
+        params.policyId ?? null,
+        params.mode,
+        params.status,
+        params.stellarTxHash ?? null,
+        params.fujiTxHash ?? null,
+        params.errorReason ?? null,
+      ]
+    );
+  }
+
+  async listGrantAttempts(orderId: string) {
+    const res = await this.pool.query<Record<string, unknown>>(
+      "SELECT * FROM grant_attempts WHERE order_id = $1 ORDER BY created_at DESC",
+      [orderId]
+    );
+    return res.rows.map((r) => ({
+      attemptId: String(r.attempt_id),
+      orderId: String(r.order_id),
+      policyId: r.policy_id ? String(r.policy_id) : null,
+      mode: String(r.mode),
+      status: String(r.status),
+      stellarTxHash: r.stellar_tx_hash ? String(r.stellar_tx_hash) : null,
+      fujiTxHash: r.fuji_tx_hash ? String(r.fuji_tx_hash) : null,
+      errorReason: r.error_reason ? String(r.error_reason) : null,
+      createdAt: new Date(String(r.created_at)).toISOString(),
+    }));
+  }
 }
 
 function mapPgRow(row: Record<string, unknown>): OrderRecord {

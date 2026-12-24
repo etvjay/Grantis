@@ -2,9 +2,11 @@ import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import {
   PASS_DURATION_30_DAYS_SECONDS,
+  SUPPORT_MATRIX,
   computeOrderKey,
   computeRouteHash,
   deriveMuxedAddress,
+  isSupportedOrderRoute,
   prepareDepositForBurnWithHookParams,
 } from "@paid-to-granted/protocol";
 import { SiweAuthService, generateReceiptToken, hashReceiptToken } from "./auth.js";
@@ -225,6 +227,11 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
         return;
       }
 
+      if (req.method === "GET" && path === "/v1/routes") {
+        sendJson(res, 200, { routes: SUPPORT_MATRIX });
+        return;
+      }
+
       if (req.method === "GET" && path === "/v1/merchants") {
         if ("listMerchants" in store) {
           const merchants = await store.listMerchants();
@@ -244,6 +251,107 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
             },
           ],
         });
+        return;
+      }
+
+      if (req.method === "POST" && path === "/v1/merchants") {
+        if (!("upsertMerchantVersion" in store)) {
+          sendJson(res, 501, { error: "merchant_registry_requires_postgres" });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (
+          typeof body.handle !== "string" ||
+          typeof body.payoutAccountG !== "string" ||
+          typeof body.routerContractId !== "string" ||
+          typeof body.passContractAddress !== "string"
+        ) {
+          sendJson(res, 400, { error: "invalid_merchant_payload" });
+          return;
+        }
+        const saved = await store.upsertMerchantVersion({
+          handle: body.handle,
+          payoutAccountG: body.payoutAccountG,
+          routerContractId: body.routerContractId,
+          passContractAddress: body.passContractAddress,
+          netDueEvmUnits: typeof body.netDueEvmUnits === "string" ? body.netDueEvmUnits : undefined,
+          netDueStellarUnits:
+            typeof body.netDueStellarUnits === "string" ? body.netDueStellarUnits : undefined,
+          updatedBy: typeof body.updatedBy === "string" ? body.updatedBy : "merchant_api",
+        });
+        sendJson(res, 201, saved);
+        return;
+      }
+
+      const disableMerchantMatch = path.match(/^\/v1\/merchants\/([^/]+)\/disable$/);
+      if (req.method === "POST" && disableMerchantMatch) {
+        if (!("disableMerchant" in store)) {
+          sendJson(res, 501, { error: "merchant_registry_requires_postgres" });
+          return;
+        }
+        const handle = decodeURIComponent(disableMerchantMatch[1]);
+        try {
+          const updated = await store.disableMerchant(handle);
+          sendJson(res, 200, updated);
+        } catch {
+          sendJson(res, 404, { error: "merchant_not_found" });
+        }
+        return;
+      }
+
+      if (req.method === "GET" && path === "/v1/policies") {
+        if (!("listDelegationPolicies" in store)) {
+          sendJson(res, 200, { policies: [] });
+          return;
+        }
+        const handle = url.searchParams.get("merchantHandle") ?? undefined;
+        const policies = await store.listDelegationPolicies(handle);
+        sendJson(res, 200, { policies });
+        return;
+      }
+
+      if (req.method === "POST" && path === "/v1/policies") {
+        if (!("createDelegationPolicy" in store)) {
+          sendJson(res, 501, { error: "policies_require_postgres" });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (
+          typeof body.merchantHandle !== "string" ||
+          typeof body.allowedRouteHash !== "string" ||
+          typeof body.allowedDurationSeconds !== "number" ||
+          typeof body.dailyGrantCap !== "number" ||
+          typeof body.expiresAt !== "string"
+        ) {
+          sendJson(res, 400, { error: "invalid_policy_payload" });
+          return;
+        }
+        const policyId = `pol_${randomBytes(6).toString("hex")}`;
+        const created = await store.createDelegationPolicy({
+          policyId,
+          merchantHandle: body.merchantHandle,
+          allowedRouteHash: body.allowedRouteHash,
+          allowedDurationSeconds: body.allowedDurationSeconds,
+          dailyGrantCap: body.dailyGrantCap,
+          expiresAt: body.expiresAt,
+          createdBy: typeof body.createdBy === "string" ? body.createdBy : "merchant_api",
+        });
+        sendJson(res, 201, created);
+        return;
+      }
+
+      const revokePolicyMatch = path.match(/^\/v1\/policies\/([^/]+)\/revoke$/);
+      if (req.method === "POST" && revokePolicyMatch) {
+        if (!("revokeDelegationPolicy" in store)) {
+          sendJson(res, 501, { error: "policies_require_postgres" });
+          return;
+        }
+        try {
+          const updated = await store.revokeDelegationPolicy(decodeURIComponent(revokePolicyMatch[1]));
+          sendJson(res, 200, updated);
+        } catch {
+          sendJson(res, 404, { error: "policy_not_found" });
+        }
         return;
       }
 
@@ -278,16 +386,54 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
           return;
         }
 
+        // Reject unsupported network/asset/action combinations before funds move.
+        const supported = isSupportedOrderRoute({
+          sourceChain: typeof body.sourceChain === "string" ? body.sourceChain : "avalanche-fuji",
+          destinationChain:
+            typeof body.destinationChain === "string" ? body.destinationChain : "stellar-testnet",
+          asset: typeof body.asset === "string" ? body.asset : "USDC",
+          action: typeof body.action === "string" ? body.action : "grant_30d_pass",
+        });
+        if (!supported) {
+          sendJson(res, 400, { error: "unsupported_route" });
+          return;
+        }
+
+        // Snapshot merchant route terms at invoice creation; reject disabled handles.
+        const requestedHandle =
+          typeof body.merchantHandle === "string" ? body.merchantHandle : config.merchantHandle;
+        let payoutAccountG = config.stellarPayoutAccountG;
+        let routerContractId = config.stellarRouterContractId;
+        let passContractAddress = config.fujiPassContractAddress;
+        let merchantHandle = config.merchantHandle;
+        let netDueEvmUnits = config.netDueEvmUnits;
+        let netDueStellarUnits = config.netDueStellarUnits;
+
+        if ("getMerchantByHandle" in store) {
+          const found = await store.getMerchantByHandle(requestedHandle);
+          if (found) {
+            if (found.status !== "active") {
+              sendJson(res, 409, { error: "merchant_disabled", merchantHandle: found.handle });
+              return;
+            }
+            merchantHandle = found.handle;
+            payoutAccountG = found.payoutAccountG;
+            routerContractId = found.routerContractId;
+            passContractAddress = found.passContractAddress;
+            netDueEvmUnits = BigInt(found.netDueEvmUnits);
+            netDueStellarUnits = BigInt(found.netDueStellarUnits);
+          }
+        }
+
         const invoiceTag = await store.nextInvoiceTag();
-        const invoiceMuxedM = deriveMuxedAddress(config.stellarPayoutAccountG, invoiceTag);
+        const invoiceMuxedM = deriveMuxedAddress(payoutAccountG, invoiceTag);
         const preId = `ord_tag_${invoiceTag.toString()}`;
         const orderKey = computeOrderKey(preId);
         const routeHash = computeRouteHash({
           sourceChain: config.stellarSourceChain,
           destinationChain: config.avalancheDestChain,
-          stellarRouterId:
-            config.stellarRouterContractId ?? config.stellarCctpForwarderId,
-          avalanchePassAddress: (config.fujiPassContractAddress ??
+          stellarRouterId: routerContractId ?? config.stellarCctpForwarderId,
+          avalanchePassAddress: (passContractAddress ??
             "0x0000000000000000000000000000000000000000") as `0x${string}`,
         });
         const expiresAt = new Date(Date.now() + config.orderTtlSeconds * 1000).toISOString();
@@ -298,20 +444,20 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
           orderKey,
           routeHash,
           offerId: config.offerId,
-          merchantHandle: config.merchantHandle,
+          merchantHandle,
           buyerFujiWallet: buyerWallet,
-          payoutAccountG: config.stellarPayoutAccountG,
+          payoutAccountG,
           invoiceTag,
           invoiceMuxedM,
-          netDueEvmUnits: config.netDueEvmUnits.toString(),
-          netDueStellarUnits: config.netDueStellarUnits.toString(),
+          netDueEvmUnits: netDueEvmUnits.toString(),
+          netDueStellarUnits: netDueStellarUnits.toString(),
           passDurationSeconds: Number(PASS_DURATION_30_DAYS_SECONDS),
           expiresAt,
           receiptTokenHash,
         } as never);
 
         const burnParams = prepareDepositForBurnWithHookParams({
-          stellarNetDueUnits: config.netDueStellarUnits,
+          stellarNetDueUnits: netDueStellarUnits,
           cctpForwarderContractId: config.stellarCctpForwarderId,
           sourceUsdcAddress: config.fujiUsdcAddress,
           invoiceMuxedAddress: invoiceMuxedM,

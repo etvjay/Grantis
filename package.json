@@ -11,6 +11,7 @@
     "build:web": "pnpm --filter @paid-to-granted/web build",
     "start:api": "pnpm --filter @paid-to-granted/api start",
     "start:worker": "pnpm --filter @paid-to-granted/workers start",
+    "recover:order": "node services/workers/dist/recoverOrder.js",
     "dev:web": "pnpm --filter @paid-to-granted/web dev",
     "dev:demo": "pnpm start:api & pnpm dev:web",
     "test:all": "pnpm test:protocol && pnpm test:api && pnpm test:workers && pnpm build:web"
