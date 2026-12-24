@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { OrderStore, PgOrderStore } from "@paid-to-granted/api";
+import { OrderStore, PgOrderStore, readLiveFujiAccess } from "@paid-to-granted/api";
+import { computeSettlementRef } from "@paid-to-granted/protocol";
+import { pollIrisForFujiBurn } from "./circleIris.js";
 import { runWorkerTick } from "./runner.js";
 import { fetchStellarLatestLedger, pollStellarForwardEvents } from "./stellarRpcPoller.js";
 import { reconcileStellarSettlement } from "./stellarSettlement.js";
@@ -52,14 +54,136 @@ async function loadInitialCursor() {
   }
 }
 
+async function runPostgresReconciliation(
+  pg: PgOrderStore,
+  events: Awaited<ReturnType<typeof pollStellarForwardEvents>>["events"]
+) {
+  let stellarMatched = 0;
+  let irisChecked = 0;
+  let irisMatched = 0;
+  let irisReview = 0;
+  let grantsChecked = 0;
+  let grantsConfirmed = 0;
+
+  const confirmingOrders = await pg.listOrders({ paymentStatus: "confirming" });
+
+  // 1. Match live CctpForwarder events against confirming orders
+  for (const ev of events) {
+    const order = confirmingOrders.find((o) => o.invoiceMuxedM === ev.forwardRecipientMuxed);
+    if (!order) continue;
+
+    if (ev.tokenContractId !== usdcSacId) {
+      await pg.updateOrder(order.id, {
+        paymentStatus: "in_review",
+        paymentReviewReason: `wrong_token:${ev.tokenContractId}`,
+      });
+      continue;
+    }
+    const expectedUnits = BigInt(order.netDueStellarUnits);
+    if (ev.amountUnits !== expectedUnits) {
+      await pg.updateOrder(order.id, {
+        paymentStatus: "in_review",
+        paymentReviewReason: ev.amountUnits < expectedUnits ? "underpaid" : "overpaid",
+        stellarSettledAmount: ev.amountUnits.toString(),
+      });
+      continue;
+    }
+    if (ev.ledgerClosedAt && Date.parse(ev.ledgerClosedAt) > Date.parse(order.expiresAt)) {
+      await pg.updateOrder(order.id, {
+        paymentStatus: "in_review",
+        paymentReviewReason: "late_settlement",
+      });
+      continue;
+    }
+    if (ev.sacTransfer) {
+      if (
+        ev.sacTransfer.fromContractId !== cctpForwarderContractId ||
+        ev.sacTransfer.toAccountG !== order.payoutAccountG ||
+        ev.sacTransfer.toMuxedId !== order.invoiceTag ||
+        ev.sacTransfer.amountUnits !== expectedUnits
+      ) {
+        await pg.updateOrder(order.id, {
+          paymentStatus: "in_review",
+          paymentReviewReason: "sac_transfer_mismatch",
+        });
+        continue;
+      }
+    }
+
+    const normalizedTxHash = (
+      ev.txHashHex.startsWith("0x") ? ev.txHashHex : `0x${ev.txHashHex}`
+    ) as `0x${string}`;
+    const settlementRef = computeSettlementRef({
+      networkPassphrase: ev.networkPassphrase,
+      ledgerSequence: ev.ledgerSequence,
+      txHashHex: normalizedTxHash,
+      eventIndex: ev.eventIndex,
+    });
+    await pg.updateOrder(order.id, {
+      paymentStatus: "paid",
+      grantStatus: "awaiting_approval",
+      stellarForwardTxHash: ev.txHashHex,
+      stellarLedgerSeq: ev.ledgerSequence,
+      stellarEventIndex: ev.eventIndex,
+      stellarSettledAmount: ev.amountUnits.toString(),
+      settlementRef,
+    });
+    stellarMatched += 1;
+  }
+
+  // 2. Poll Circle Iris V2 for confirming burns
+  for (const order of confirmingOrders) {
+    if (!order.fujiBurnTxHash) continue;
+    irisChecked += 1;
+    const iris = await pollIrisForFujiBurn({
+      irisHost,
+      burnTxHash: order.fujiBurnTxHash,
+      expectedCctpForwarderC: cctpForwarderContractId,
+      expectedEvmAmountUnits: BigInt(order.netDueEvmUnits),
+      expectedInvoiceMuxedM: order.invoiceMuxedM,
+    });
+    if (iris.state === "complete") {
+      irisMatched += 1;
+    } else if (iris.state === "review") {
+      irisReview += 1;
+      await pg.updateOrder(order.id, {
+        paymentStatus: "in_review",
+        paymentReviewReason: iris.reason,
+      });
+    }
+  }
+
+  // 3. Poll live Fuji PaidGrantedPass.getPass(wallet) for delivery_pending orders
+  const pendingGrants = await pg.listOrders({ grantStatus: "delivery_pending" });
+  for (const order of pendingGrants) {
+    grantsChecked += 1;
+    try {
+      const access = await readLiveFujiAccess({
+        rpcUrl: fujiRpcUrl,
+        passContractAddress: fujiPassContractAddress,
+        wallet: order.buyerFujiWallet,
+      });
+      if (access.active) {
+        grantsConfirmed += 1;
+        await pg.updateOrder(order.id, {
+          grantStatus: "granted",
+          passExpiresAt: access.expiresAt,
+        });
+      }
+    } catch {
+      // Never mark failed or false on transient RPC error
+    }
+  }
+
+  return { stellarMatched, irisChecked, irisMatched, irisReview, grantsChecked, grantsConfirmed };
+}
+
 async function tickOnce() {
   if (!cursor && startLedger === undefined) {
     const latest = await fetchStellarLatestLedger({ rpcUrl: stellarRpcUrl });
     startLedger = Math.max(1, latest - 100);
   }
 
-  // 1. Poll CctpForwarder mint_and_forward events and match confirming orders
-  let matchedCount = 0;
   const evRes = await pollStellarForwardEvents({
     rpcUrl: stellarRpcUrl,
     networkPassphrase,
@@ -75,31 +199,36 @@ async function tickOnce() {
     }
   }
 
-  if (evRes.events.length > 0 && !usePostgres) {
-    const candidates = (store as OrderStore).listOrders({ paymentStatus: "confirming" });
-    for (const ev of evRes.events) {
-      const target = candidates.find((o) => o.invoiceMuxedM === ev.forwardRecipientMuxed);
-      if (!target) continue;
-      const outcome = reconcileStellarSettlement({
-        store: store as OrderStore,
-        orderId: target.id,
-        expectedUsdcSacId: usdcSacId,
-        event: ev,
-      });
-      if (outcome.matched) matchedCount += 1;
-    }
-  }
+  let matchedCount = 0;
+  let summary;
 
-  // 2. Poll Circle Iris for confirming burns and Fuji getPass for pending grants
-  const summary = usePostgres
-    ? { irisChecked: 0, irisMatched: 0, irisReview: 0, grantsChecked: 0, grantsConfirmed: 0 }
-    : await runWorkerTick({
-        store: store as OrderStore,
-        irisHost,
-        cctpForwarderC: cctpForwarderContractId,
-        fujiRpcUrl,
-        fujiPassContractAddress,
-      });
+  if (usePostgres) {
+    const pgSummary = await runPostgresReconciliation(store, evRes.events);
+    matchedCount = pgSummary.stellarMatched;
+    summary = pgSummary;
+  } else {
+    if (evRes.events.length > 0) {
+      const candidates = (store as OrderStore).listOrders({ paymentStatus: "confirming" });
+      for (const ev of evRes.events) {
+        const target = candidates.find((o) => o.invoiceMuxedM === ev.forwardRecipientMuxed);
+        if (!target) continue;
+        const outcome = reconcileStellarSettlement({
+          store: store as OrderStore,
+          orderId: target.id,
+          expectedUsdcSacId: usdcSacId,
+          event: ev,
+        });
+        if (outcome.matched) matchedCount += 1;
+      }
+    }
+    summary = await runWorkerTick({
+      store: store as OrderStore,
+      irisHost,
+      cctpForwarderC: cctpForwarderContractId,
+      fujiRpcUrl,
+      fujiPassContractAddress,
+    });
+  }
 
   console.log(
     JSON.stringify({

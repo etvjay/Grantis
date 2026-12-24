@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { RegistryTab } from "./RegistryTab";
 import {
   enrollStudioPasskey,
   isWebAuthnSupported,
@@ -129,7 +130,7 @@ function useCountdown(iso: string | null) {
 }
 
 export function App() {
-  const [tab, setTab] = useState<"checkout" | "receipt" | "studio">("checkout");
+  const [tab, setTab] = useState<"checkout" | "receipt" | "studio" | "registry">("checkout");
   const [wallet, setWallet] = useState("0xf9da805f3d04A0E65B8FAbA6809C69311eE6017a");
   const [connectedWallet, setConnectedWallet] = useState<string | null>(null);
   const [siweStatus, setSiweStatus] = useState<string | null>(null);
@@ -370,6 +371,12 @@ export function App() {
               onClick={() => setTab("studio")}
             >
               Studio Queue
+            </button>
+            <button
+              className={`tab ${tab === "registry" ? "active" : ""}`}
+              onClick={() => setTab("registry")}
+            >
+              Registry
             </button>
           </nav>
         </div>
@@ -731,6 +738,14 @@ export function App() {
             ))
           )}
         </div>
+      )}
+
+      {tab === "registry" && (
+        <RegistryTab
+          ungrantedPaidCount={
+            orders.filter((o) => o.payment.status === "paid" && o.grant.status !== "granted").length
+          }
+        />
       )}
     </div>
   );
