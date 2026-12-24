@@ -1,4 +1,4 @@
-# Paid → Granted — Live Testnet Proof Receipt
+# Grantis — Live Testnet Proof Receipt
 
 Date: **2026-12-24**
 Core invariant demonstrated: **Paid is not granted.** Both legs executed live on Avalanche Fuji (`43113`) and Stellar Testnet (`Test SDF Network ; September 2015`) with independent on-chain evidence and zero mocks.

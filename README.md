@@ -1,6 +1,6 @@
-# Paid → Granted
+# Grantis
 
-Stellar Hacks: Full Orbit prototype demonstrating that **paid is not granted**:
+**Grantis** (*paid is not granted*) — Stellar Hacks: Full Orbit prototype demonstrating explicit merchant-approved cross-chain access passes:
 
 - **Who it serves:** Independent studios and digital-pass merchants who want to accept native USDC from buyers on **Avalanche Fuji**, receive **exact native USDC settlement on Stellar Testnet**, and stay in explicit control before granting a **30-day access pass on Avalanche Fuji**.
 

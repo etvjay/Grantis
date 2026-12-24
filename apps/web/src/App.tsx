@@ -343,7 +343,7 @@ export function App() {
     <div className="container">
       <header className="header">
         <div className="brand">
-          <h1>Paid &rarr; Granted</h1>
+          <h1>Grantis</h1>
           <p>
             10 USDC on Avalanche Fuji &rarr; @studio on Stellar Testnet &rarr; 30-day pass via
             Axelar GMP. <strong>Paid is not granted.</strong>
