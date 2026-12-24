@@ -1,0 +1,483 @@
+import { randomBytes } from "node:crypto";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import {
+  PASS_DURATION_30_DAYS_SECONDS,
+  computeOrderKey,
+  computeRouteHash,
+  deriveMuxedAddress,
+  prepareDepositForBurnWithHookParams,
+} from "@paid-to-granted/protocol";
+import { SiweAuthService, generateReceiptToken, hashReceiptToken } from "./auth.js";
+import { buildStellarToml, resolveFederationName } from "./federation.js";
+import {
+  AccessUnavailableError,
+  isValidEvmAddress,
+  readLiveFujiAccess,
+} from "./fujiAccess.js";
+import type { PgOrderStore } from "./pgStore.js";
+import type { OrderRecord, OrderStore } from "./store.js";
+
+export type AnyOrderStore = OrderStore | PgOrderStore;
+
+export interface ApiConfig {
+  fujiRpcUrl: string;
+  fujiUsdcAddress: `0x${string}`;
+  fujiPassContractAddress: string | null;
+  fujiExplorerUrl: string;
+  stellarSourceChain: string;
+  avalancheDestChain: string;
+  stellarRouterContractId: string | null;
+  stellarCctpForwarderId: string;
+  stellarPayoutAccountG: string;
+  stellarExplorerUrl: string;
+  merchantHandle: string;
+  offerId: string;
+  netDueEvmUnits: bigint;
+  netDueStellarUnits: bigint;
+  orderTtlSeconds: number;
+  fetchImpl?: typeof fetch;
+}
+
+export function buildReceipt(order: OrderRecord, config: ApiConfig) {
+  return {
+    id: order.id,
+    orderKey: order.orderKey,
+    routeHash: order.routeHash,
+    offerId: order.offerId,
+    merchantHandle: order.merchantHandle,
+    buyerFujiWallet: order.buyerFujiWallet,
+    invoice: {
+      payoutAccountG: order.payoutAccountG,
+      invoiceTag: order.invoiceTag,
+      invoiceMuxedM: order.invoiceMuxedM,
+      netDueEvmUnits: order.netDueEvmUnits,
+      netDueStellarUnits: order.netDueStellarUnits,
+      passDurationSeconds: order.passDurationSeconds,
+      expiresAt: order.expiresAt,
+    },
+    // Core invariant: two separate tracks — paid is NEVER conflated with granted.
+    payment: {
+      status: order.paymentStatus,
+      fujiBurnTxHash: order.fujiBurnTxHash,
+      fujiBurnExplorerUrl: order.fujiBurnTxHash
+        ? `${config.fujiExplorerUrl}/tx/${order.fujiBurnTxHash}`
+        : null,
+      cctpNonce: order.cctpNonce,
+      stellarForwardTxHash: order.stellarForwardTxHash,
+      stellarForwardExplorerUrl: order.stellarForwardTxHash
+        ? `${config.stellarExplorerUrl}/tx/${order.stellarForwardTxHash}`
+        : null,
+      stellarLedgerSeq: order.stellarLedgerSeq,
+      stellarEventIndex: order.stellarEventIndex,
+      stellarSettledAmount: order.stellarSettledAmount,
+      settlementRef: order.settlementRef,
+      reviewReason: order.paymentReviewReason,
+    },
+    grant: {
+      status: order.grantStatus,
+      stellarApprovalTxHash: order.stellarApprovalTxHash,
+      stellarApprovalExplorerUrl: order.stellarApprovalTxHash
+        ? `${config.stellarExplorerUrl}/tx/${order.stellarApprovalTxHash}`
+        : null,
+      axelarCommandId: order.axelarCommandId,
+      payloadHash: order.payloadHash,
+      fujiGrantTxHash: order.fujiGrantTxHash,
+      fujiGrantExplorerUrl: order.fujiGrantTxHash
+        ? `${config.fujiExplorerUrl}/tx/${order.fujiGrantTxHash}`
+        : null,
+      fujiGrantBlock: order.fujiGrantBlock,
+      passGrantedAt: order.passGrantedAt,
+      passExpiresAt: order.passExpiresAt,
+    },
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+  };
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "access-control-allow-origin": "*",
+    "access-control-allow-methods": "GET,POST,OPTIONS",
+    "access-control-allow-headers": "content-type",
+  });
+  res.end(JSON.stringify(body));
+}
+
+async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  if (chunks.length === 0) return {};
+  const text = Buffer.concat(chunks).toString("utf8");
+  return JSON.parse(text) as Record<string, unknown>;
+}
+
+function isTxHash(value: unknown): value is string {
+  return typeof value === "string" && /^(0x)?[0-9a-fA-F]{64}$/.test(value);
+}
+
+export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
+  const siwe = new SiweAuthService();
+  return createServer(async (req, res) => {
+    try {
+      if (req.method === "OPTIONS") {
+        sendJson(res, 204, {});
+        return;
+      }
+
+      const url = new URL(req.url ?? "/", "http://localhost");
+      const path = url.pathname;
+
+      if (req.method === "GET" && path === "/health") {
+        sendJson(res, 200, { ok: true, service: "paid-to-granted-api" });
+        return;
+      }
+
+      if (req.method === "POST" && path === "/v1/auth/siwe/challenge") {
+        const body = await readJsonBody(req);
+        if (typeof body.wallet !== "string" || !isValidEvmAddress(body.wallet)) {
+          sendJson(res, 400, { error: "invalid_wallet_address" });
+          return;
+        }
+        const host = typeof req.headers.host === "string" ? req.headers.host : "localhost:4000";
+        const challenge = siwe.issueChallenge({
+          domain: typeof body.domain === "string" ? body.domain : host,
+          uri: typeof body.uri === "string" ? body.uri : `http://${host}`,
+          wallet: body.wallet,
+          chainId: 43113,
+        });
+        sendJson(res, 200, challenge);
+        return;
+      }
+
+      if (req.method === "POST" && path === "/v1/auth/siwe/verify") {
+        const body = await readJsonBody(req);
+        if (typeof body.nonce !== "string" || typeof body.signature !== "string") {
+          sendJson(res, 400, { error: "missing_nonce_or_signature" });
+          return;
+        }
+        const result = await siwe.verifyChallenge({
+          nonce: body.nonce,
+          signature: body.signature as `0x${string}`,
+        });
+        if (!result.ok) {
+          sendJson(res, 401, { error: result.error });
+          return;
+        }
+        sendJson(res, 200, {
+          authenticated: true,
+          wallet: result.wallet,
+          sessionToken: `sess_${randomBytes(18).toString("base64url")}`,
+        });
+        return;
+      }
+
+      if (req.method === "GET" && path === "/.well-known/stellar.toml") {
+        const host = typeof req.headers.host === "string" ? req.headers.host : "localhost:4000";
+        const toml = buildStellarToml({
+          federationServerUrl: `http://${host}/federation`,
+          networkPassphrase: "Test SDF Network ; September 2015",
+          merchantHandle: config.merchantHandle,
+          payoutAccountG: config.stellarPayoutAccountG,
+          routerContractId: config.stellarRouterContractId,
+        });
+        res.writeHead(200, {
+          "content-type": "text/plain; charset=utf-8",
+          "access-control-allow-origin": "*",
+        });
+        res.end(toml);
+        return;
+      }
+
+      if (req.method === "GET" && path === "/federation") {
+        const q = url.searchParams.get("q") ?? "";
+        const type = url.searchParams.get("type") ?? "name";
+        if (type !== "name" || !q) {
+          sendJson(res, 400, { detail: "unsupported_federation_query" });
+          return;
+        }
+        const registry: Record<string, { payoutAccountG: string; routerContractId: string | null }> = {
+          [config.merchantHandle.toLowerCase()]: {
+            payoutAccountG: config.stellarPayoutAccountG,
+            routerContractId: config.stellarRouterContractId,
+          },
+        };
+        if ("listMerchants" in store) {
+          const rows = await store.listMerchants();
+          for (const m of rows) {
+            registry[m.handle.toLowerCase()] = {
+              payoutAccountG: m.payoutAccountG,
+              routerContractId: m.routerContractId,
+            };
+          }
+        }
+        const entry = resolveFederationName(q, registry);
+        if (!entry) {
+          sendJson(res, 404, { detail: "handle_not_found" });
+          return;
+        }
+        sendJson(res, 200, {
+          stellar_address: entry.stellarAddress,
+          account_id: entry.accountId,
+        });
+        return;
+      }
+
+      if (req.method === "GET" && path === "/v1/merchants") {
+        if ("listMerchants" in store) {
+          const merchants = await store.listMerchants();
+          sendJson(res, 200, { merchants });
+          return;
+        }
+        sendJson(res, 200, {
+          merchants: [
+            {
+              handle: config.merchantHandle,
+              activeVersion: 1,
+              payoutAccountG: config.stellarPayoutAccountG,
+              routerContractId: config.stellarRouterContractId,
+              passContractAddress: config.fujiPassContractAddress,
+              netDueEvmUnits: config.netDueEvmUnits.toString(),
+              netDueStellarUnits: config.netDueStellarUnits.toString(),
+            },
+          ],
+        });
+        return;
+      }
+
+      if (req.method === "GET" && path === "/v1/config") {
+        sendJson(res, 200, {
+          merchantHandle: config.merchantHandle,
+          offerId: config.offerId,
+          netDueEvmUnits: config.netDueEvmUnits.toString(),
+          netDueStellarUnits: config.netDueStellarUnits.toString(),
+          passDurationSeconds: Number(PASS_DURATION_30_DAYS_SECONDS),
+          avalanche: {
+            chainId: 43113,
+            usdcAddress: config.fujiUsdcAddress,
+            passContractAddress: config.fujiPassContractAddress,
+            axelarId: config.avalancheDestChain,
+          },
+          stellar: {
+            cctpForwarder: config.stellarCctpForwarderId,
+            routerContractId: config.stellarRouterContractId,
+            payoutAccountG: config.stellarPayoutAccountG,
+            axelarId: config.stellarSourceChain,
+          },
+        });
+        return;
+      }
+
+      if (req.method === "POST" && path === "/v1/orders") {
+        const body = await readJsonBody(req);
+        const buyerWallet = body.buyerFujiWallet;
+        if (typeof buyerWallet !== "string" || !isValidEvmAddress(buyerWallet)) {
+          sendJson(res, 400, { error: "invalid_buyer_wallet" });
+          return;
+        }
+
+        const invoiceTag = await store.nextInvoiceTag();
+        const invoiceMuxedM = deriveMuxedAddress(config.stellarPayoutAccountG, invoiceTag);
+        const preId = `ord_tag_${invoiceTag.toString()}`;
+        const orderKey = computeOrderKey(preId);
+        const routeHash = computeRouteHash({
+          sourceChain: config.stellarSourceChain,
+          destinationChain: config.avalancheDestChain,
+          stellarRouterId:
+            config.stellarRouterContractId ?? config.stellarCctpForwarderId,
+          avalanchePassAddress: (config.fujiPassContractAddress ??
+            "0x0000000000000000000000000000000000000000") as `0x${string}`,
+        });
+        const expiresAt = new Date(Date.now() + config.orderTtlSeconds * 1000).toISOString();
+        const receiptToken = generateReceiptToken();
+        const receiptTokenHash = hashReceiptToken(receiptToken);
+
+        const order = await store.createOrder({
+          orderKey,
+          routeHash,
+          offerId: config.offerId,
+          merchantHandle: config.merchantHandle,
+          buyerFujiWallet: buyerWallet,
+          payoutAccountG: config.stellarPayoutAccountG,
+          invoiceTag,
+          invoiceMuxedM,
+          netDueEvmUnits: config.netDueEvmUnits.toString(),
+          netDueStellarUnits: config.netDueStellarUnits.toString(),
+          passDurationSeconds: Number(PASS_DURATION_30_DAYS_SECONDS),
+          expiresAt,
+          receiptTokenHash,
+        } as never);
+
+        const burnParams = prepareDepositForBurnWithHookParams({
+          stellarNetDueUnits: config.netDueStellarUnits,
+          cctpForwarderContractId: config.stellarCctpForwarderId,
+          sourceUsdcAddress: config.fujiUsdcAddress,
+          invoiceMuxedAddress: invoiceMuxedM,
+        });
+
+        sendJson(res, 201, {
+          order: buildReceipt(order, config),
+          receiptToken,
+          depositForBurnWithHook: {
+            ...burnParams,
+            amount: burnParams.amount.toString(),
+            maxFee: burnParams.maxFee.toString(),
+          },
+        });
+        return;
+      }
+
+      if (req.method === "GET" && path === "/v1/orders") {
+        const paymentStatus = url.searchParams.get("paymentStatus") ?? undefined;
+        const grantStatus = url.searchParams.get("grantStatus") ?? undefined;
+        const buyerFujiWallet = url.searchParams.get("buyerFujiWallet") ?? undefined;
+        const orders = await store.listOrders({
+          paymentStatus: paymentStatus as never,
+          grantStatus: grantStatus as never,
+          buyerFujiWallet,
+        });
+        sendJson(res, 200, { orders: orders.map((o) => buildReceipt(o, config)) });
+        return;
+      }
+
+      const orderMatch = path.match(/^\/v1\/orders\/([^/]+)$/);
+      if (req.method === "GET" && orderMatch) {
+        const order = await store.getOrderById(decodeURIComponent(orderMatch[1]));
+        if (!order) {
+          sendJson(res, 404, { error: "order_not_found" });
+          return;
+        }
+        sendJson(res, 200, { order: buildReceipt(order, config) });
+        return;
+      }
+
+      const paymentTxMatch = path.match(/^\/v1\/orders\/([^/]+)\/payment-tx$/);
+      if (req.method === "POST" && paymentTxMatch) {
+        const order = await store.getOrderById(decodeURIComponent(paymentTxMatch[1]));
+        if (!order) {
+          sendJson(res, 404, { error: "order_not_found" });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (!isTxHash(body.txHash)) {
+          sendJson(res, 400, { error: "invalid_tx_hash" });
+          return;
+        }
+        const normalizedTx = body.txHash.toLowerCase();
+        if (order.fujiBurnTxHash && order.fujiBurnTxHash.toLowerCase() !== normalizedTx) {
+          sendJson(res, 409, { error: "conflicting_payment_tx" });
+          return;
+        }
+        const nextPaymentStatus =
+          order.paymentStatus === "awaiting_payment" ? "confirming" : order.paymentStatus;
+        const updated = (await store.updateOrder(order.id, {
+          fujiBurnTxHash: normalizedTx,
+          paymentStatus: nextPaymentStatus,
+        }))!;
+        sendJson(res, 200, { order: buildReceipt(updated, config) });
+        return;
+      }
+
+      const approvalChallengeMatch = path.match(/^\/v1\/orders\/([^/]+)\/approval-challenge$/);
+      if (req.method === "POST" && approvalChallengeMatch) {
+        const order = await store.getOrderById(decodeURIComponent(approvalChallengeMatch[1]));
+        if (!order) {
+          sendJson(res, 404, { error: "order_not_found" });
+          return;
+        }
+        if (order.paymentStatus !== "paid") {
+          sendJson(res, 409, {
+            error: "order_not_paid",
+            paymentStatus: order.paymentStatus,
+          });
+          return;
+        }
+        sendJson(res, 200, {
+          challengeId: `chg_${randomBytes(8).toString("hex")}`,
+          nonce: randomBytes(16).toString("hex"),
+          expiresAt: new Date(Date.now() + 120_000).toISOString(),
+          orderId: order.id,
+          orderKey: order.orderKey,
+          routeHash: order.routeHash,
+          settlementRef: order.settlementRef,
+          beneficiary: order.buyerFujiWallet,
+          durationSeconds: order.passDurationSeconds,
+          stellarRouterContractId: config.stellarRouterContractId,
+        });
+        return;
+      }
+
+      const approvalTxMatch = path.match(/^\/v1\/orders\/([^/]+)\/approval-tx$/);
+      if (req.method === "POST" && approvalTxMatch) {
+        const order = await store.getOrderById(decodeURIComponent(approvalTxMatch[1]));
+        if (!order) {
+          sendJson(res, 404, { error: "order_not_found" });
+          return;
+        }
+        // Strict invariant: unpaid orders can never be approved for grant dispatch.
+        if (order.paymentStatus !== "paid") {
+          sendJson(res, 409, {
+            error: "order_not_paid",
+            paymentStatus: order.paymentStatus,
+          });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (!isTxHash(body.txHash)) {
+          sendJson(res, 400, { error: "invalid_tx_hash" });
+          return;
+        }
+        const normalizedTx = body.txHash.toLowerCase();
+        if (
+          order.stellarApprovalTxHash &&
+          order.stellarApprovalTxHash.toLowerCase() !== normalizedTx
+        ) {
+          sendJson(res, 409, { error: "conflicting_approval_tx" });
+          return;
+        }
+        const nextGrantStatus =
+          order.grantStatus === "awaiting_approval" ? "approval_submitted" : order.grantStatus;
+        const updated = (await store.updateOrder(order.id, {
+          stellarApprovalTxHash: normalizedTx,
+          grantStatus: nextGrantStatus,
+        }))!;
+        sendJson(res, 200, { order: buildReceipt(updated, config) });
+        return;
+      }
+
+      const accessMatch = path.match(/^\/v1\/access\/([^/]+)$/);
+      if (req.method === "GET" && accessMatch) {
+        const wallet = decodeURIComponent(accessMatch[1]);
+        if (!isValidEvmAddress(wallet)) {
+          sendJson(res, 400, { error: "invalid_wallet_address" });
+          return;
+        }
+        try {
+          const access = await readLiveFujiAccess({
+            rpcUrl: config.fujiRpcUrl,
+            passContractAddress: config.fujiPassContractAddress,
+            wallet,
+            fetchImpl: config.fetchImpl,
+          });
+          sendJson(res, 200, access);
+        } catch (err) {
+          // NEVER return false on RPC/read failure.
+          sendJson(res, 503, {
+            error: "access_unavailable",
+            detail: err instanceof AccessUnavailableError ? err.message : "read_failed",
+          });
+        }
+        return;
+      }
+
+      sendJson(res, 404, { error: "not_found" });
+    } catch (err) {
+      sendJson(res, 500, {
+        error: "internal_error",
+        detail: err instanceof Error ? err.message : "unknown",
+      });
+    }
+  });
+}

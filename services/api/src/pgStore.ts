@@ -1,0 +1,333 @@
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import type { GrantStatus, PaymentStatus } from "@paid-to-granted/protocol";
+import type { CreateOrderInput, ListOrdersFilter, OrderRecord } from "./store.js";
+
+/**
+ * PostgreSQL / Neon OrderStore backed by migrations/001_init.sql + 002_cursors_and_auth.sql.
+ * Uses an atomic sequence for `invoice_tag` so concurrent checkouts never collide.
+ */
+export class PgOrderStore {
+  private readonly pool: pg.Pool;
+
+  constructor(connectionString: string) {
+    this.pool = new pg.Pool({ connectionString, max: 10 });
+  }
+
+  async close(): Promise<void> {
+    await this.pool.end();
+  }
+
+  async nextInvoiceTag(): Promise<bigint> {
+    const res = await this.pool.query<{ val: string }>("SELECT nextval('invoice_tag_seq') AS val");
+    return BigInt(res.rows[0].val);
+  }
+
+  async createOrder(input: CreateOrderInput & { receiptTokenHash?: string }): Promise<OrderRecord> {
+    const id = `ord_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+    const res = await this.pool.query<Record<string, unknown>>(
+      `INSERT INTO orders (
+        id, order_key, route_hash, offer_id, merchant_handle, buyer_fuji_wallet,
+        payout_account_g, invoice_tag, invoice_muxed_m, net_due_evm_units,
+        net_due_stellar_units, pass_duration_seconds, expires_at,
+        receipt_token_hash, payment_status, grant_status
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'awaiting_payment','not_ready')
+      RETURNING *`,
+      [
+        id,
+        input.orderKey,
+        input.routeHash,
+        input.offerId,
+        input.merchantHandle,
+        input.buyerFujiWallet.toLowerCase(),
+        input.payoutAccountG,
+        input.invoiceTag.toString(),
+        input.invoiceMuxedM,
+        input.netDueEvmUnits,
+        input.netDueStellarUnits,
+        input.passDurationSeconds,
+        input.expiresAt,
+        input.receiptTokenHash ?? null,
+      ]
+    );
+    return mapPgRow(res.rows[0]);
+  }
+
+  async getOrderById(id: string): Promise<OrderRecord | null> {
+    const res = await this.pool.query<Record<string, unknown>>(
+      "SELECT * FROM orders WHERE id = $1",
+      [id]
+    );
+    return res.rows[0] ? mapPgRow(res.rows[0]) : null;
+  }
+
+  async listOrders(filter: ListOrdersFilter = {}): Promise<OrderRecord[]> {
+    const clauses: string[] = [];
+    const params: unknown[] = [];
+    if (filter.paymentStatus) {
+      params.push(filter.paymentStatus);
+      clauses.push(`payment_status = $${params.length}`);
+    }
+    if (filter.grantStatus) {
+      params.push(filter.grantStatus);
+      clauses.push(`grant_status = $${params.length}`);
+    }
+    if (filter.buyerFujiWallet) {
+      params.push(filter.buyerFujiWallet.toLowerCase());
+      clauses.push(`buyer_fuji_wallet = $${params.length}`);
+    }
+    const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+    const res = await this.pool.query<Record<string, unknown>>(
+      `SELECT * FROM orders ${where} ORDER BY created_at DESC`,
+      params
+    );
+    return res.rows.map(mapPgRow);
+  }
+
+  async updateOrder(
+    id: string,
+    patch: Partial<{
+      paymentStatus: PaymentStatus;
+      fujiBurnTxHash: string | null;
+      cctpNonce: string | null;
+      cctpMessageHex: string | null;
+      cctpAttestationHex: string | null;
+      stellarForwardTxHash: string | null;
+      stellarLedgerSeq: number | null;
+      stellarEventIndex: number | null;
+      stellarSettledAmount: string | null;
+      settlementRef: string | null;
+      paymentReviewReason: string | null;
+      grantStatus: GrantStatus;
+      stellarApprovalTxHash: string | null;
+      axelarCommandId: string | null;
+      payloadHash: string | null;
+      fujiGrantTxHash: string | null;
+      fujiGrantBlock: number | null;
+      passGrantedAt: string | null;
+      passExpiresAt: string | null;
+    }>
+  ): Promise<OrderRecord | null> {
+    const columnMap: Record<string, string> = {
+      paymentStatus: "payment_status",
+      fujiBurnTxHash: "fuji_burn_tx_hash",
+      cctpNonce: "cctp_nonce",
+      cctpMessageHex: "cctp_message_hex",
+      cctpAttestationHex: "cctp_attestation_hex",
+      stellarForwardTxHash: "stellar_forward_tx_hash",
+      stellarLedgerSeq: "stellar_ledger_seq",
+      stellarEventIndex: "stellar_event_index",
+      stellarSettledAmount: "stellar_settled_amount",
+      settlementRef: "settlement_ref",
+      paymentReviewReason: "payment_review_reason",
+      grantStatus: "grant_status",
+      stellarApprovalTxHash: "stellar_approval_tx_hash",
+      axelarCommandId: "axelar_command_id",
+      payloadHash: "payload_hash",
+      fujiGrantTxHash: "fuji_grant_tx_hash",
+      fujiGrantBlock: "fuji_grant_block",
+      passGrantedAt: "pass_granted_at",
+      passExpiresAt: "pass_expires_at",
+    };
+
+    const sets: string[] = [];
+    const values: unknown[] = [];
+    for (const [key, val] of Object.entries(patch)) {
+      if (val === undefined) continue;
+      const col = columnMap[key];
+      if (!col) continue;
+      values.push(val);
+      sets.push(`${col} = $${values.length}`);
+    }
+    if (sets.length === 0) return this.getOrderById(id);
+
+    sets.push("updated_at = NOW()");
+    values.push(id);
+    const res = await this.pool.query<Record<string, unknown>>(
+      `UPDATE orders SET ${sets.join(", ")} WHERE id = $${values.length} RETURNING *`,
+      values
+    );
+    return res.rows[0] ? mapPgRow(res.rows[0]) : null;
+  }
+
+  async deleteOrder(id: string): Promise<void> {
+    await this.pool.query("DELETE FROM orders WHERE id = $1", [id]);
+  }
+
+  async getCursor(name: string): Promise<{ cursorVal: string | null; ledgerSeq: number | null }> {
+    const res = await this.pool.query<{ cursor_val: string | null; ledger_seq: string | null }>(
+      "SELECT cursor_val, ledger_seq FROM cursors WHERE name = $1",
+      [name]
+    );
+    if (!res.rows[0]) return { cursorVal: null, ledgerSeq: null };
+    return {
+      cursorVal: res.rows[0].cursor_val,
+      ledgerSeq: res.rows[0].ledger_seq !== null ? Number(res.rows[0].ledger_seq) : null,
+    };
+  }
+
+  async saveCursor(name: string, cursorVal: string | null, ledgerSeq: number | null): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO cursors (name, cursor_val, ledger_seq, updated_at)
+       VALUES ($1, $2, $3, NOW())
+       ON CONFLICT (name) DO UPDATE SET
+         cursor_val = EXCLUDED.cursor_val,
+         ledger_seq = EXCLUDED.ledger_seq,
+         updated_at = NOW()`,
+      [name, cursorVal, ledgerSeq]
+    );
+  }
+
+  async listMerchants(): Promise<
+    Array<{
+      handle: string;
+      activeVersion: number;
+      payoutAccountG: string;
+      routerContractId: string;
+      passContractAddress: string;
+      netDueEvmUnits: string;
+      netDueStellarUnits: string;
+    }>
+  > {
+    const res = await this.pool.query<Record<string, unknown>>(
+      "SELECT * FROM merchants WHERE status = 'active' ORDER BY handle ASC"
+    );
+    return res.rows.map((r) => ({
+      handle: String(r.handle),
+      activeVersion: Number(r.active_version),
+      payoutAccountG: String(r.payout_account_g),
+      routerContractId: String(r.router_contract_id),
+      passContractAddress: String(r.pass_contract_address),
+      netDueEvmUnits: String(r.default_price_evm),
+      netDueStellarUnits: String(r.default_price_stellar),
+    }));
+  }
+
+  async upsertMerchantVersion(params: {
+    handle: string;
+    payoutAccountG: string;
+    routerContractId: string;
+    passContractAddress: string;
+    netDueEvmUnits?: string;
+    netDueStellarUnits?: string;
+    updatedBy: string;
+  }): Promise<{ handle: string; version: number }> {
+    const handle = params.handle.startsWith("@")
+      ? params.handle.toLowerCase()
+      : `@${params.handle.toLowerCase()}`;
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const existing = await client.query<{ active_version: number }>(
+        "SELECT active_version FROM merchants WHERE handle = $1 FOR UPDATE",
+        [handle]
+      );
+      const nextVersion = existing.rows[0] ? Number(existing.rows[0].active_version) + 1 : 1;
+
+      await client.query(
+        `INSERT INTO merchants (
+          handle, active_version, payout_account_g, router_contract_id,
+          pass_contract_address, default_price_evm, default_price_stellar, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,NOW())
+        ON CONFLICT (handle) DO UPDATE SET
+          active_version = EXCLUDED.active_version,
+          payout_account_g = EXCLUDED.payout_account_g,
+          router_contract_id = EXCLUDED.router_contract_id,
+          pass_contract_address = EXCLUDED.pass_contract_address,
+          default_price_evm = EXCLUDED.default_price_evm,
+          default_price_stellar = EXCLUDED.default_price_stellar,
+          updated_at = NOW()`,
+        [
+          handle,
+          nextVersion,
+          params.payoutAccountG,
+          params.routerContractId,
+          params.passContractAddress,
+          params.netDueEvmUnits ?? "10000000",
+          params.netDueStellarUnits ?? "100000000",
+        ]
+      );
+
+      await client.query(
+        `INSERT INTO merchant_versions (
+          handle, version, payout_account_g, router_contract_id, pass_contract_address, updated_by
+        ) VALUES ($1,$2,$3,$4,$5,$6)`,
+        [
+          handle,
+          nextVersion,
+          params.payoutAccountG,
+          params.routerContractId,
+          params.passContractAddress,
+          params.updatedBy,
+        ]
+      );
+
+      await client.query("COMMIT");
+      return { handle, version: nextVersion };
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async deleteMerchant(handle: string): Promise<void> {
+    const normalized = handle.startsWith("@") ? handle.toLowerCase() : `@${handle.toLowerCase()}`;
+    await this.pool.query("DELETE FROM merchant_versions WHERE handle = $1", [normalized]);
+    await this.pool.query("DELETE FROM merchants WHERE handle = $1", [normalized]);
+  }
+}
+
+function mapPgRow(row: Record<string, unknown>): OrderRecord {
+  return {
+    id: String(row.id),
+    orderKey: String(row.order_key) as `0x${string}`,
+    routeHash: String(row.route_hash) as `0x${string}`,
+    offerId: String(row.offer_id),
+    merchantHandle: String(row.merchant_handle),
+    buyerFujiWallet: String(row.buyer_fuji_wallet) as `0x${string}`,
+    payoutAccountG: String(row.payout_account_g),
+    invoiceTag: String(row.invoice_tag),
+    invoiceMuxedM: String(row.invoice_muxed_m),
+    netDueEvmUnits: String(row.net_due_evm_units),
+    netDueStellarUnits: String(row.net_due_stellar_units),
+    passDurationSeconds: Number(row.pass_duration_seconds),
+    expiresAt: new Date(String(row.expires_at)).toISOString(),
+
+    paymentStatus: String(row.payment_status) as PaymentStatus,
+    fujiBurnTxHash: row.fuji_burn_tx_hash ? String(row.fuji_burn_tx_hash) : null,
+    cctpNonce: row.cctp_nonce ? String(row.cctp_nonce) : null,
+    cctpMessageHex: row.cctp_message_hex ? String(row.cctp_message_hex) : null,
+    cctpAttestationHex: row.cctp_attestation_hex ? String(row.cctp_attestation_hex) : null,
+    stellarForwardTxHash: row.stellar_forward_tx_hash ? String(row.stellar_forward_tx_hash) : null,
+    stellarLedgerSeq:
+      row.stellar_ledger_seq !== null && row.stellar_ledger_seq !== undefined
+        ? Number(row.stellar_ledger_seq)
+        : null,
+    stellarEventIndex:
+      row.stellar_event_index !== null && row.stellar_event_index !== undefined
+        ? Number(row.stellar_event_index)
+        : null,
+    stellarSettledAmount: row.stellar_settled_amount ? String(row.stellar_settled_amount) : null,
+    settlementRef: row.settlement_ref ? (String(row.settlement_ref) as `0x${string}`) : null,
+    paymentReviewReason: row.payment_review_reason ? String(row.payment_review_reason) : null,
+
+    grantStatus: String(row.grant_status) as GrantStatus,
+    stellarApprovalTxHash: row.stellar_approval_tx_hash
+      ? String(row.stellar_approval_tx_hash)
+      : null,
+    axelarCommandId: row.axelar_command_id ? String(row.axelar_command_id) : null,
+    payloadHash: row.payload_hash ? String(row.payload_hash) : null,
+    fujiGrantTxHash: row.fuji_grant_tx_hash ? String(row.fuji_grant_tx_hash) : null,
+    fujiGrantBlock:
+      row.fuji_grant_block !== null && row.fuji_grant_block !== undefined
+        ? Number(row.fuji_grant_block)
+        : null,
+    passGrantedAt: row.pass_granted_at ? new Date(String(row.pass_granted_at)).toISOString() : null,
+    passExpiresAt: row.pass_expires_at ? new Date(String(row.pass_expires_at)).toISOString() : null,
+
+    createdAt: new Date(String(row.created_at)).toISOString(),
+    updatedAt: new Date(String(row.updated_at)).toISOString(),
+  };
+}

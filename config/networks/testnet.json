@@ -1,0 +1,117 @@
+{
+  "schemaVersion": "1.0.0",
+  "environment": "testnet",
+  "verifiedAt": "2026-12-24",
+  "status": "public_registry_verified_app_undeployed",
+  "sources": {
+    "axelarTestnetJson": "https://raw.githubusercontent.com/axelarnetwork/axelar-contract-deployments/main/axelar-chains-config/info/testnet.json",
+    "axelarStellarIntro": "https://docs.axelar.dev/gmp/integrations/stellar/intro/",
+    "circleSupportedBlockchains": "https://developers.circle.com/crosschain-transfers/supported-blockchains",
+    "circleUsdcAddresses": "https://developers.circle.com/stablecoins/usdc-contract-addresses",
+    "circleCctpEvmContracts": "https://developers.circle.com/cctp/references/contract-addresses",
+    "circleCctpStellarContracts": "https://developers.circle.com/cctp/references/stellar-contracts",
+    "circleCctpStellarRef": "https://developers.circle.com/cctp/references/stellar",
+    "circleForwarderSource": "https://github.com/circlefin/stellar-cctp/blob/0bf04fb3/contracts/cctp-forwarder/src/contract.rs"
+  },
+  "avalanche": {
+    "networkKey": "avalanche-fuji",
+    "chainId": 43113,
+    "nativeSymbol": "AVAX",
+    "nativeDecimals": 18,
+    "rpcUrl": "https://api.avax-test.network/ext/bc/C/rpc",
+    "explorerUrl": "https://testnet.snowtrace.io",
+    "explorerApiUrl": "https://api.routescan.io/v2/network/testnet/evm/43113/etherscan",
+    "cctpDomain": 1,
+    "nativeUsdc": {
+      "address": "0x5425890298aed601595a70AB815c96711a31Bc65",
+      "decimals": 6,
+      "symbol": "USDC"
+    },
+    "cctp": {
+      "tokenMessengerV2": "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+      "messageTransmitterV2": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+      "tokenMinterV2": "0xb43db544E2c27092c107639Ad201b3dEfAbcF192",
+      "tokenMessengerWithFees": "0x8745D906D67C346E5eb1aEEED38Eb87F34DF0C0A",
+      "transferMode": "standard",
+      "minFinalityThreshold": 2000
+    },
+    "axelar": {
+      "configKey": "avalanche",
+      "axelarId": "Avalanche",
+      "gateway": "0xC249632c2D40b9001FE907806902f63038B737Ab",
+      "gasService": "0xbE406F0189A0B4cf3A05C286473D23791Dd44Cc6",
+      "connectionType": "consensus",
+      "note": "Do NOT use chains.test-avalanche (also chainId 43113, gateway 0x14213B104d2D897cFeE3767F24277771C8e6B702)."
+    }
+  },
+  "stellar": {
+    "networkKey": "stellar-testnet",
+    "networkPassphrase": "Test SDF Network ; September 2015",
+    "rpcUrl": "https://soroban-testnet.stellar.org",
+    "horizonUrl": "https://horizon-testnet.stellar.org",
+    "explorerUrl": "https://stellar.expert/explorer/testnet",
+    "cctpDomain": 27,
+    "xlmTokenContract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "nativeUsdc": {
+      "assetCode": "USDC",
+      "issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+      "decimals": 7,
+      "sacContractId": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+    },
+    "cctp": {
+      "tokenMessengerMinter": "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+      "messageTransmitter": "CBJ6MTCKKZG73PMDZCJMSFRD7DQEMI4FKDH7CGDSV4W6FHCRBCQAVVJY",
+      "cctpForwarder": "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ",
+      "hostedForwardingServiceSupported": false,
+      "hookVersion": 0
+    },
+    "axelar": {
+      "configKey": "stellar-2026-q1-2",
+      "axelarId": "stellar-2026-q1-2",
+      "gateway": "CB2JYOOZPHO43R57TC5PXV22QICKIDC5NKRF62BZG2J6JYFUIQPIAYY3",
+      "gatewayVersion": "1.1.2",
+      "gatewayWasmHash": "715eb94b616c7271bc1aeaf131f92f3ace830d93c3975e871db9a66951c5de92",
+      "gasService": "CCLZOCGHHC6F6JCZHEUP53LDQHRBPPCNRYXOVFZFS3O63OGRC47CKCGV",
+      "gasServiceVersion": "1.1.2",
+      "gasServiceWasmHash": "99f9a082d1ac65e4499cb462f7f92912a4715c84fc4e488802126d6c684c7f34",
+      "connectionType": "amplifier",
+      "rustCrates": {
+        "stellar-axelar-std": "2.0.1",
+        "stellar-axelar-gateway": "2.0.1",
+        "stellar-axelar-gas-service": "2.0.1",
+        "sorobanSdkMajor": 25
+      }
+    }
+  },
+  "circle": {
+    "irisHost": "https://iris-api-sandbox.circle.com",
+    "messagesEndpointTemplate": "https://iris-api-sandbox.circle.com/v2/messages/{sourceDomain}?transactionHash={txHash}",
+    "sourceDomainForFujiBurn": 1
+  },
+  "application": {
+    "merchantHandle": "@studio",
+    "offerId": "studio_30d",
+    "registryVersion": null,
+    "payloadVersion": 1,
+    "netDue": {
+      "evmUnits": "10000000",
+      "evmDecimals": 6,
+      "stellarUnits": "100000000",
+      "stellarDecimals": 7
+    },
+    "passDurationSeconds": 2592000,
+    "stellar": {
+      "routerContractId": "CC24A5VBX2EGRLH5SREUES6NIULCZL56G2YDHPTY26V7IIUQVUJDTCRD",
+      "routerDeployLedger": null,
+      "routerWasmHash": "a982e8863ca3b9163d54b9d4750ae79befc599621ee81bfb1908cd3481e3f7a0",
+      "operatorAccountId": "GARWEYGOAWKEUAWSNCPO4ZQXFBDUZO2232HNHLSIRGSBM6LPCQDFYSBR",
+      "payoutAccountId": "GARWEYGOAWKEUAWSNCPO4ZQXFBDUZO2232HNHLSIRGSBM6LPCQDFYSBR",
+      "feePayerAccountId": "GARWEYGOAWKEUAWSNCPO4ZQXFBDUZO2232HNHLSIRGSBM6LPCQDFYSBR"
+    },
+    "avalanche": {
+      "passContractAddress": "0xeA4673e5Add91ebcA740635C4dEAF6aa8013f389",
+      "passDeployBlock": 63217878,
+      "adminAddress": "0xf9da805f3d04A0E65B8FAbA6809C69311eE6017a"
+    }
+  }
+}

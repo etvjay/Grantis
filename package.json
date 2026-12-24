@@ -1,0 +1,18 @@
+{
+  "name": "paid-to-granted",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@12.30.1",
+  "scripts": {
+    "build:protocol": "pnpm --filter @paid-to-granted/protocol build",
+    "test:protocol": "pnpm --filter @paid-to-granted/protocol test",
+    "test:api": "pnpm --filter @paid-to-granted/api test",
+    "test:workers": "pnpm --filter @paid-to-granted/workers test",
+    "build:web": "pnpm --filter @paid-to-granted/web build",
+    "start:api": "pnpm --filter @paid-to-granted/api start",
+    "start:worker": "pnpm --filter @paid-to-granted/workers start",
+    "dev:web": "pnpm --filter @paid-to-granted/web dev",
+    "dev:demo": "pnpm start:api & pnpm dev:web",
+    "test:all": "pnpm test:protocol && pnpm test:api && pnpm test:workers && pnpm build:web"
+  }
+}
