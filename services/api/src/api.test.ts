@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
+import { privateKeyToAccount } from "viem/accounts";
 import { createApiServer, type ApiConfig } from "./app.js";
 import { OrderStore } from "./store.js";
 
@@ -158,8 +159,10 @@ test("GET /v1/access reads Fuji pass directly and returns 503 on RPC failure (ne
   }
 });
 
-test("GET /v1/members/pilot/resource gates on active Fuji pass (denies unpaid and missing wallet)", async () => {
-  const wallet = "0x3333333333333333333333333333333333333333";
+test("GET /v1/members/pilot/resource requires SIWE wallet ownership AND active Fuji pass", async () => {
+  const account = privateKeyToAccount(
+    "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+  );
   let active = false;
   const mockFetch: typeof fetch = async () =>
     new Response(
@@ -173,25 +176,56 @@ test("GET /v1/members/pilot/resource gates on active Fuji pass (denies unpaid an
 
   const srv = await startServer({ ...SAMPLE_CONFIG, fetchImpl: mockFetch });
   try {
-    // Missing wallet (even if caller possesses a receipt token header) -> 400
-    const rNoWallet = await fetch(`${srv.baseUrl}/v1/members/pilot/resource`, {
-      headers: { "x-receipt-token": "some-receipt-token" },
+    // 1. Receipt token alone or spoofed query wallet -> 401
+    const rNoSession = await fetch(
+      `${srv.baseUrl}/v1/members/pilot/resource?wallet=${account.address}`,
+      { headers: { "x-receipt-token": "some-receipt-token" } }
+    );
+    assert.equal(rNoSession.status, 401);
+    assert.equal(((await rNoSession.json()) as any).error, "siwe_session_required");
+
+    // 2. Forged session token -> 401
+    const rForged = await fetch(`${srv.baseUrl}/v1/members/pilot/resource`, {
+      headers: { authorization: "Bearer sess_forged_token" },
     });
-    assert.equal(rNoWallet.status, 400);
+    assert.equal(rForged.status, 401);
+    assert.equal(((await rForged.json()) as any).error, "invalid_siwe_session");
 
-    // Unpaid wallet -> 403 pass_required
-    const rDenied = await fetch(`${srv.baseUrl}/v1/members/pilot/resource?wallet=${wallet}`);
+    // 3. Real SIWE challenge + signature -> valid sessionToken
+    const rCh = await fetch(`${srv.baseUrl}/v1/auth/siwe/challenge`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ wallet: account.address }),
+    });
+    assert.equal(rCh.status, 200);
+    const ch = (await rCh.json()) as { nonce: string; message: string };
+    const signature = await account.signMessage({ message: ch.message });
+
+    const rVer = await fetch(`${srv.baseUrl}/v1/auth/siwe/verify`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ nonce: ch.nonce, signature }),
+    });
+    assert.equal(rVer.status, 200);
+    const { sessionToken } = (await rVer.json()) as { sessionToken: string };
+
+    // 4. Signed-in but unpaid wallet -> 403 pass_required
+    const rDenied = await fetch(`${srv.baseUrl}/v1/members/pilot/resource`, {
+      headers: { authorization: `Bearer ${sessionToken}` },
+    });
     assert.equal(rDenied.status, 403);
-    const dDenied = (await rDenied.json()) as any;
-    assert.equal(dDenied.error, "pass_required");
+    assert.equal(((await rDenied.json()) as any).error, "pass_required");
 
-    // Active Fuji pass -> 200 with members-only resource
+    // 5. Signed-in AND active Fuji pass -> 200 with members-only resource
     active = true;
-    const rAllowed = await fetch(`${srv.baseUrl}/v1/members/pilot/resource?wallet=${wallet}`);
+    const rAllowed = await fetch(`${srv.baseUrl}/v1/members/pilot/resource`, {
+      headers: { authorization: `Bearer ${sessionToken}` },
+    });
     assert.equal(rAllowed.status, 200);
     const dAllowed = (await rAllowed.json()) as any;
     assert.equal(dAllowed.granted, true);
     assert.equal(dAllowed.merchantHandle, "@pilot");
+    assert.equal(dAllowed.wallet, account.address.toLowerCase());
     assert.ok(dAllowed.resource?.bookingUrl);
   } finally {
     await srv.close();

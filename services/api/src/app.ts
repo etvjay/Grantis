@@ -133,6 +133,7 @@ function isTxHash(value: unknown): value is string {
 
 export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
   const siwe = new SiweAuthService();
+  const buyerSessions = new Map<string, `0x${string}`>();
   return createServer(async (req, res) => {
     try {
       if (req.method === "OPTIONS") {
@@ -179,10 +180,12 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
           sendJson(res, 401, { error: result.error });
           return;
         }
+        const sessionToken = `sess_${randomBytes(18).toString("base64url")}`;
+        buyerSessions.set(hashReceiptToken(sessionToken), result.wallet);
         sendJson(res, 200, {
           authenticated: true,
           wallet: result.wallet,
-          sessionToken: `sess_${randomBytes(18).toString("base64url")}`,
+          sessionToken,
         });
         return;
       }
@@ -242,27 +245,35 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
       if (req.method === "GET" && memberResourceMatch) {
         const handleRaw = decodeURIComponent(memberResourceMatch[1]).toLowerCase();
         const handle = handleRaw.startsWith("@") ? handleRaw : `@${handleRaw}`;
-        const walletParam =
-          url.searchParams.get("wallet") ??
-          (typeof req.headers["x-buyer-wallet"] === "string" ? req.headers["x-buyer-wallet"] : "");
-        // Never grant access on receipt token possession alone — require a valid buyer wallet
-        // and verify its live on-chain Fuji pass directly.
-        if (!isValidEvmAddress(walletParam)) {
-          sendJson(res, 400, { error: "valid_buyer_wallet_required" });
+        // Require a SIWE-authenticated buyer session token so neither a receipt link
+        // nor knowing another buyer's public 0x address can unlock the resource.
+        const authHeader = typeof req.headers["authorization"] === "string"
+          ? req.headers["authorization"]
+          : "";
+        if (!authHeader.startsWith("Bearer ")) {
+          sendJson(res, 401, {
+            error: "siwe_session_required",
+            detail: "Sign in with your Fuji wallet via /v1/auth/siwe/verify to access members-only content.",
+          });
+          return;
+        }
+        const sessionWallet = buyerSessions.get(hashReceiptToken(authHeader.slice(7).trim()));
+        if (!sessionWallet) {
+          sendJson(res, 401, { error: "invalid_siwe_session" });
           return;
         }
         try {
           const access = await readLiveFujiAccess({
             rpcUrl: config.fujiRpcUrl,
             passContractAddress: config.fujiPassContractAddress,
-            wallet: walletParam,
+            wallet: sessionWallet,
             fetchImpl: config.fetchImpl,
           });
           if (!access.active) {
             sendJson(res, 403, {
               error: "pass_required",
               merchantHandle: handle,
-              wallet: walletParam,
+              wallet: sessionWallet,
               checkedBlock: access.checkedBlock,
               detail: "Active 30-day Fuji pass required. Possession of a receipt link does not grant access.",
             });
@@ -271,14 +282,14 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
           sendJson(res, 200, {
             granted: true,
             merchantHandle: handle,
-            wallet: walletParam,
+            wallet: sessionWallet,
             expiresAt: access.expiresAt,
             checkedBlock: access.checkedBlock,
             resource: {
               title: `${handle} Members-Only Access Hub`,
               kind: "members_only_booking_and_download",
               bookingUrl: `https://cal.example/${handle.replace(/^@/, "")}-members-30d`,
-              downloadNote: "Unlocked directly by live on-chain PaidGrantedPass verification on Avalanche Fuji.",
+              downloadNote: "Unlocked by SIWE wallet ownership + live on-chain PaidGrantedPass verification on Avalanche Fuji.",
             },
           });
         } catch (err) {
