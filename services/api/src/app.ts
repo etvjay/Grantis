@@ -793,8 +793,17 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
           }
           const amt = BigInt(body.amountUnits);
           const settled = BigInt(order.stellarSettledAmount ?? order.netDueStellarUnits);
-          if (amt <= 0n || amt > settled) {
-            sendJson(res, 400, { error: "payout_exceeds_settled" });
+          const existingPayouts = await store.listOrderPayouts(orderId);
+          const alreadyAllocated = existingPayouts
+            .filter((p) => p.recipientG !== body.recipientG)
+            .reduce((acc, p) => acc + BigInt(p.amountUnits), 0n);
+          if (amt <= 0n || alreadyAllocated + amt > settled) {
+            sendJson(res, 400, {
+              error: "payout_exceeds_settled",
+              settledUnits: settled.toString(),
+              alreadyAllocatedUnits: alreadyAllocated.toString(),
+              remainingUnits: (settled > alreadyAllocated ? settled - alreadyAllocated : 0n).toString(),
+            });
             return;
           }
           const created = await store.createOrderPayout({
