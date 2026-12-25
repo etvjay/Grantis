@@ -226,6 +226,9 @@ impl GrantisWorkshopEscrow {
         env.storage()
             .persistent()
             .extend_ttl(&ws_key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
 
         SeatDeposited {
             workshop_id,
@@ -285,6 +288,9 @@ impl GrantisWorkshopEscrow {
         env.storage()
             .persistent()
             .extend_ttl(&ws_key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
 
         WorkshopFinalized {
             workshop_id,
@@ -330,6 +336,12 @@ impl GrantisWorkshopEscrow {
         env.storage()
             .persistent()
             .extend_ttl(&seat_key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.storage()
+            .persistent()
+            .extend_ttl(&DataKey::Workshop(workshop_id.clone()), TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
 
         token::Client::new(&env, &ws.token).transfer(
             &env.current_contract_address(),
@@ -458,6 +470,7 @@ mod test {
         assert_eq!(client.finalize(&ws_id), WorkshopStatus::Confirmed);
         assert_eq!(tok.balance(&instructor), 60_000_000);
         assert_eq!(tok.balance(&studio), 140_000_000);
+        assert_eq!(tok.balance(&client.address), 0);
 
         // Refund on Confirmed workshop MUST revert NotCanceled
         assert_eq!(
@@ -516,5 +529,60 @@ mod test {
         assert_eq!(client.finalize(&ws_id), WorkshopStatus::Canceled);
         assert_eq!(tok.balance(&instructor), 0);
         assert_eq!(tok.balance(&studio), 0);
+        assert_eq!(tok.balance(&client.address), 0);
+    }
+
+    #[test]
+    fn enforces_invalid_config_cutoff_boundary_and_locked_refund_address() {
+        let (env, client, token_addr, studio, instructor, student1, student2, _admin) = setup();
+        let ws_id = BytesN::from_array(&env, &[3u8; 32]);
+        let now = env.ledger().timestamp();
+
+        // Invalid configs rejected
+        assert_eq!(
+            client.try_create_workshop(&ws_id, &token_addr, &studio, &instructor, &100, &101, &1, &(now + 10)),
+            Err(Ok(EscrowError::InvalidConfig))
+        );
+        assert_eq!(
+            client.try_create_workshop(&ws_id, &token_addr, &studio, &instructor, &100, &30, &0, &(now + 10)),
+            Err(Ok(EscrowError::InvalidConfig))
+        );
+        assert_eq!(
+            client.try_create_workshop(&ws_id, &token_addr, &studio, &instructor, &100, &30, &1, &now),
+            Err(Ok(EscrowError::InvalidCutoff))
+        );
+
+        let cutoff = now + 100;
+        client.create_workshop(
+            &ws_id,
+            &token_addr,
+            &studio,
+            &instructor,
+            &100_000_000,
+            &30_000_000,
+            &2,
+            &cutoff,
+        );
+
+        // Exact cutoff timestamp: deposit allowed, finalize still blocked
+        env.ledger().with_mut(|li| {
+            li.timestamp = cutoff;
+        });
+        let k1 = BytesN::from_array(&env, &[0x21u8; 32]);
+        // student1 pays, refund_address is locked to student2 (distinct)
+        assert_eq!(client.deposit_seat(&ws_id, &k1, &student1, &student2), 1);
+        assert_eq!(client.try_finalize(&ws_id), Err(Ok(EscrowError::BeforeCutoff)));
+
+        // Advance 1s past cutoff -> cancels and refunds strictly to student2 (not payer student1)
+        env.ledger().with_mut(|li| {
+            li.timestamp = cutoff + 1;
+        });
+        assert_eq!(client.finalize(&ws_id), WorkshopStatus::Canceled);
+        let tok = TokenClient::new(&env, &token_addr);
+        let s2_before = tok.balance(&student2);
+        assert_eq!(client.claim_refund(&ws_id, &k1), 100_000_000);
+        assert_eq!(tok.balance(&student1), 0);
+        assert_eq!(tok.balance(&student2), s2_before + 100_000_000);
+        assert_eq!(tok.balance(&client.address), 0);
     }
 }
