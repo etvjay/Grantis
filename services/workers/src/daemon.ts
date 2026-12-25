@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { OrderStore, PgOrderStore, readLiveFujiAccess } from "@paid-to-granted/api";
+import { OrderStore, PgOrderStore, readLiveOrderGrant } from "@paid-to-granted/api";
 import { computeSettlementRef } from "@paid-to-granted/protocol";
 import { pollIrisForFujiBurn } from "./circleIris.js";
 import { runWorkerTick } from "./runner.js";
@@ -175,7 +175,8 @@ async function runPostgresReconciliation(
     }
   }
 
-  // 3. Poll live Fuji PaidGrantedPass.getPass(wallet) for BOTH approval_submitted and delivery_pending
+  // 3. Verify THIS exact order's grant via PaidGrantedPass.getOrderGrant(orderKey)
+  //    (prevents false positives when a repeat buyer already holds an active pass).
   const [submitted, pending] = await Promise.all([
     pg.listOrders({ grantStatus: "approval_submitted" }),
     pg.listOrders({ grantStatus: "delivery_pending" }),
@@ -183,17 +184,21 @@ async function runPostgresReconciliation(
   for (const order of [...submitted, ...pending]) {
     grantsChecked += 1;
     try {
-      const access = await readLiveFujiAccess({
+      const grant = await readLiveOrderGrant({
         rpcUrl: fujiRpcUrl,
         passContractAddress: fujiPassContractAddress,
-        wallet: order.buyerFujiWallet,
+        orderKey: order.orderKey,
       });
-      if (access.active) {
+      if (
+        grant.exists &&
+        grant.beneficiary.toLowerCase() === order.buyerFujiWallet.toLowerCase()
+      ) {
         grantsConfirmed += 1;
         await pg.updateOrder(order.id, {
           grantStatus: "granted",
-          fujiGrantBlock: access.checkedBlock,
-          passExpiresAt: access.expiresAt,
+          passGrantedAt:
+            grant.grantedAtUnix > 0 ? new Date(grant.grantedAtUnix * 1000).toISOString() : null,
+          passExpiresAt: grant.expiresAt,
         });
       }
     } catch {

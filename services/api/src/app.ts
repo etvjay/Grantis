@@ -235,7 +235,13 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
         const isHttps = req.headers["x-forwarded-proto"] === "https";
         const secureFlag = isHttps ? "; Secure" : "";
         const sessionToken = `sess_${randomBytes(18).toString("base64url")}`;
-        buyerSessions.set(hashReceiptToken(sessionToken), result.wallet);
+        const tokenHash = hashReceiptToken(sessionToken);
+        const expiresAt = new Date(Date.now() + 3600 * 1000).toISOString();
+        if ("saveBuyerSession" in store) {
+          await store.saveBuyerSession({ tokenHash, wallet: result.wallet, expiresAt });
+        } else {
+          buyerSessions.set(tokenHash, result.wallet);
+        }
         sendJson(
           res,
           200,
@@ -258,7 +264,12 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
         const cookieToken = readCookie(req, "grantis_sess");
         const token = bearerToken ?? cookieToken;
         if (token) {
-          buyerSessions.delete(hashReceiptToken(token));
+          const tokenHash = hashReceiptToken(token);
+          if ("deleteBuyerSession" in store) {
+            await store.deleteBuyerSession(tokenHash);
+          } else {
+            buyerSessions.delete(tokenHash);
+          }
         }
         sendJson(
           res,
@@ -340,7 +351,11 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
           });
           return;
         }
-        const sessionWallet = buyerSessions.get(hashReceiptToken(token));
+        const tokenHash = hashReceiptToken(token);
+        const sessionWallet =
+          "getBuyerSession" in store
+            ? await store.getBuyerSession(tokenHash)
+            : (buyerSessions.get(tokenHash) ?? null);
         if (!sessionWallet) {
           sendJson(res, 401, { error: "invalid_siwe_session" });
           return;

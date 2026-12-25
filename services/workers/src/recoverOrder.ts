@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { OrderStore, PgOrderStore, readLiveFujiAccess } from "@paid-to-granted/api";
+import { OrderStore, PgOrderStore, readLiveFujiAccess, readLiveOrderGrant } from "@paid-to-granted/api";
 import { pollIrisForFujiBurn } from "./circleIris.js";
 
 const orderId = process.argv[2];
@@ -61,20 +61,34 @@ async function main() {
     console.log(JSON.stringify({ stage: "iris_check", state: iris.state, reason: "reason" in iris ? iris.reason : undefined }));
   }
 
-  // 2. Re-check live Fuji pass directly (never guesses).
-  const access = await readLiveFujiAccess({
-    rpcUrl: fujiRpcUrl,
-    passContractAddress: fujiPassContractAddress,
-    wallet: order.buyerFujiWallet,
-  });
+  // 2. Re-check THIS exact order's grant via getOrderGrant(orderKey) + live wallet access.
+  const [grant, access] = await Promise.all([
+    readLiveOrderGrant({
+      rpcUrl: fujiRpcUrl,
+      passContractAddress: fujiPassContractAddress,
+      orderKey: order.orderKey,
+    }),
+    readLiveFujiAccess({
+      rpcUrl: fujiRpcUrl,
+      passContractAddress: fujiPassContractAddress,
+      wallet: order.buyerFujiWallet,
+    }),
+  ]);
+  console.log(JSON.stringify({ stage: "fuji_order_grant", ...grant }));
   console.log(JSON.stringify({ stage: "fuji_access", ...access }));
 
-  if (access.active && order.grantStatus !== "granted") {
+  if (
+    grant.exists &&
+    grant.beneficiary.toLowerCase() === order.buyerFujiWallet.toLowerCase() &&
+    order.grantStatus !== "granted"
+  ) {
     await store.updateOrder(order.id, {
       grantStatus: "granted",
-      passExpiresAt: access.expiresAt,
+      passGrantedAt:
+        grant.grantedAtUnix > 0 ? new Date(grant.grantedAtUnix * 1000).toISOString() : null,
+      passExpiresAt: grant.expiresAt,
     });
-    console.log(JSON.stringify({ stage: "recovered", newGrantStatus: "granted", passExpiresAt: access.expiresAt }));
+    console.log(JSON.stringify({ stage: "recovered", newGrantStatus: "granted", passExpiresAt: grant.expiresAt }));
   }
 
   await store.close();

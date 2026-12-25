@@ -434,6 +434,53 @@ export class PgOrderStore {
       createdAt: new Date(String(r.created_at)).toISOString(),
     }));
   }
+
+  async saveBuyerSession(params: {
+    tokenHash: string;
+    wallet: `0x${string}`;
+    expiresAt: string;
+  }): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO buyer_sessions (token_hash, wallet, expires_at)
+       VALUES ($1,$2,$3)
+       ON CONFLICT (token_hash) DO UPDATE SET
+         wallet = EXCLUDED.wallet,
+         expires_at = EXCLUDED.expires_at`,
+      [params.tokenHash, params.wallet.toLowerCase(), params.expiresAt]
+    );
+  }
+
+  async getBuyerSession(tokenHash: string): Promise<`0x${string}` | null> {
+    const res = await this.pool.query<{ wallet: string }>(
+      "SELECT wallet FROM buyer_sessions WHERE token_hash = $1 AND expires_at > NOW()",
+      [tokenHash]
+    );
+    return res.rows[0] ? (res.rows[0].wallet.toLowerCase() as `0x${string}`) : null;
+  }
+
+  async deleteBuyerSession(tokenHash: string): Promise<void> {
+    await this.pool.query("DELETE FROM buyer_sessions WHERE token_hash = $1", [tokenHash]);
+  }
+
+  async revokeCredential(credentialId: string, merchantHandle: string): Promise<void> {
+    const handle = merchantHandle.startsWith("@")
+      ? merchantHandle.toLowerCase()
+      : `@${merchantHandle.toLowerCase()}`;
+    await this.pool.query(
+      `INSERT INTO revoked_credentials (credential_id, merchant_handle)
+       VALUES ($1,$2)
+       ON CONFLICT (credential_id) DO NOTHING`,
+      [credentialId, handle]
+    );
+  }
+
+  async isCredentialRevoked(credentialId: string): Promise<boolean> {
+    const res = await this.pool.query<{ credential_id: string }>(
+      "SELECT credential_id FROM revoked_credentials WHERE credential_id = $1",
+      [credentialId]
+    );
+    return res.rows.length > 0;
+  }
 }
 
 function mapPgRow(row: Record<string, unknown>): OrderRecord {

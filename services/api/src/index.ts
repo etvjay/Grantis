@@ -25,10 +25,14 @@ export {
 export type { PrivateMembershipCredential } from "./privateCredential.js";
 export {
   AccessUnavailableError,
+  GET_ORDER_GRANT_SELECTOR,
   GET_PASS_SELECTOR,
+  decodeGetOrderGrantResult,
   decodeGetPassResult,
+  encodeGetOrderGrantCalldata,
   encodeGetPassCalldata,
   isValidEvmAddress,
   readLiveFujiAccess,
+  readLiveOrderGrant,
 } from "./fujiAccess.js";
-export type { LiveAccessResult } from "./fujiAccess.js";
+export type { LiveAccessResult, LiveOrderGrantResult } from "./fujiAccess.js";
