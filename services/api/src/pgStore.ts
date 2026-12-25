@@ -481,6 +481,103 @@ export class PgOrderStore {
     );
     return res.rows.length > 0;
   }
+
+  async createOrderPayout(params: {
+    payoutId: string;
+    orderId: string;
+    recipientRole: string;
+    recipientG: string;
+    amountUnits: string;
+  }) {
+    const res = await this.pool.query<Record<string, unknown>>(
+      `INSERT INTO order_payouts (payout_id, order_id, recipient_role, recipient_g, amount_units, status)
+       VALUES ($1,$2,$3,$4,$5,'pending_approval')
+       ON CONFLICT (order_id, recipient_g) DO UPDATE SET updated_at = order_payouts.updated_at
+       RETURNING *`,
+      [params.payoutId, params.orderId, params.recipientRole, params.recipientG, params.amountUnits]
+    );
+    const r = res.rows[0];
+    return {
+      payoutId: String(r.payout_id),
+      orderId: String(r.order_id),
+      recipientRole: String(r.recipient_role),
+      recipientG: String(r.recipient_g),
+      amountUnits: String(r.amount_units),
+      status: String(r.status) as "pending_approval" | "sent" | "failed",
+      stellarTxHash: r.stellar_tx_hash ? String(r.stellar_tx_hash) : null,
+      createdAt: new Date(String(r.created_at)).toISOString(),
+    };
+  }
+
+  async listOrderPayouts(orderId: string) {
+    const res = await this.pool.query<Record<string, unknown>>(
+      "SELECT * FROM order_payouts WHERE order_id = $1 ORDER BY created_at ASC",
+      [orderId]
+    );
+    return res.rows.map((r) => ({
+      payoutId: String(r.payout_id),
+      orderId: String(r.order_id),
+      recipientRole: String(r.recipient_role),
+      recipientG: String(r.recipient_g),
+      amountUnits: String(r.amount_units),
+      status: String(r.status) as "pending_approval" | "sent" | "failed",
+      stellarTxHash: r.stellar_tx_hash ? String(r.stellar_tx_hash) : null,
+      createdAt: new Date(String(r.created_at)).toISOString(),
+    }));
+  }
+
+  async confirmOrderPayout(params: {
+    payoutId: string;
+    orderId: string;
+    stellarTxHash: string;
+  }): Promise<{ ok: true; payout: Awaited<ReturnType<PgOrderStore["listOrderPayouts"]>>[number]; idempotentReplay: boolean } | { ok: false; error: string }> {
+    const existing = await this.pool.query<Record<string, unknown>>(
+      "SELECT * FROM order_payouts WHERE payout_id = $1 AND order_id = $2",
+      [params.payoutId, params.orderId]
+    );
+    const row = existing.rows[0];
+    if (!row) return { ok: false, error: "payout_not_found" };
+    if (row.stellar_tx_hash) {
+      const same = String(row.stellar_tx_hash).toLowerCase() === params.stellarTxHash.toLowerCase();
+      if (!same) return { ok: false, error: "conflicting_payout_tx" };
+      return {
+        ok: true,
+        idempotentReplay: true,
+        payout: {
+          payoutId: String(row.payout_id),
+          orderId: String(row.order_id),
+          recipientRole: String(row.recipient_role),
+          recipientG: String(row.recipient_g),
+          amountUnits: String(row.amount_units),
+          status: String(row.status) as "pending_approval" | "sent" | "failed",
+          stellarTxHash: String(row.stellar_tx_hash),
+          createdAt: new Date(String(row.created_at)).toISOString(),
+        },
+      };
+    }
+    const upd = await this.pool.query<Record<string, unknown>>(
+      `UPDATE order_payouts
+       SET status = 'sent', stellar_tx_hash = $1, updated_at = NOW()
+       WHERE payout_id = $2 AND order_id = $3
+       RETURNING *`,
+      [params.stellarTxHash.toLowerCase(), params.payoutId, params.orderId]
+    );
+    const r = upd.rows[0];
+    return {
+      ok: true,
+      idempotentReplay: false,
+      payout: {
+        payoutId: String(r.payout_id),
+        orderId: String(r.order_id),
+        recipientRole: String(r.recipient_role),
+        recipientG: String(r.recipient_g),
+        amountUnits: String(r.amount_units),
+        status: String(r.status) as "pending_approval" | "sent" | "failed",
+        stellarTxHash: String(r.stellar_tx_hash),
+        createdAt: new Date(String(r.created_at)).toISOString(),
+      },
+    };
+  }
 }
 
 function mapPgRow(row: Record<string, unknown>): OrderRecord {

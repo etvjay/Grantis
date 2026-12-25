@@ -752,6 +752,96 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
         return;
       }
 
+      const orderPayoutsMatch = path.match(/^\/v1\/orders\/([^/]+)\/payouts$/);
+      if (orderPayoutsMatch) {
+        const orderId = decodeURIComponent(orderPayoutsMatch[1]);
+        const order = await store.getOrderById(orderId);
+        if (!order) {
+          sendJson(res, 404, { error: "order_not_found" });
+          return;
+        }
+        if (!("listOrderPayouts" in store)) {
+          sendJson(res, 501, { error: "payouts_require_postgres" });
+          return;
+        }
+        if (req.method === "GET") {
+          const payouts = await store.listOrderPayouts(orderId);
+          const totalOut = payouts.reduce((acc, p) => acc + BigInt(p.amountUnits), 0n);
+          const settled = BigInt(order.stellarSettledAmount ?? "0");
+          sendJson(res, 200, {
+            orderId,
+            settledUnits: settled.toString(),
+            payoutsTotalUnits: totalOut.toString(),
+            studioRetainedUnits: settled >= totalOut ? (settled - totalOut).toString() : "0",
+            payouts,
+          });
+          return;
+        }
+        if (req.method === "POST") {
+          if (!isAuthorizedOperator(req)) {
+            sendJson(res, 401, { error: "unauthorized_operator" });
+            return;
+          }
+          if (order.paymentStatus !== "paid") {
+            sendJson(res, 409, { error: "order_not_paid" });
+            return;
+          }
+          const body = await readJsonBody(req);
+          if (typeof body.recipientG !== "string" || typeof body.amountUnits !== "string") {
+            sendJson(res, 400, { error: "invalid_payout_payload" });
+            return;
+          }
+          const amt = BigInt(body.amountUnits);
+          const settled = BigInt(order.stellarSettledAmount ?? order.netDueStellarUnits);
+          if (amt <= 0n || amt > settled) {
+            sendJson(res, 400, { error: "payout_exceeds_settled" });
+            return;
+          }
+          const created = await store.createOrderPayout({
+            payoutId: `pay_${randomBytes(6).toString("hex")}`,
+            orderId,
+            recipientRole: typeof body.recipientRole === "string" ? body.recipientRole : "instructor",
+            recipientG: body.recipientG,
+            amountUnits: amt.toString(),
+          });
+          sendJson(res, 201, { payout: created });
+          return;
+        }
+      }
+
+      const confirmPayoutMatch = path.match(/^\/v1\/orders\/([^/]+)\/payouts\/([^/]+)\/confirm$/);
+      if (req.method === "POST" && confirmPayoutMatch) {
+        if (!isAuthorizedOperator(req)) {
+          sendJson(res, 401, { error: "unauthorized_operator" });
+          return;
+        }
+        if (!("confirmOrderPayout" in store)) {
+          sendJson(res, 501, { error: "payouts_require_postgres" });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (!isTxHash(body.stellarTxHash)) {
+          sendJson(res, 400, { error: "invalid_tx_hash" });
+          return;
+        }
+        const resConfirm = await store.confirmOrderPayout({
+          orderId: decodeURIComponent(confirmPayoutMatch[1]),
+          payoutId: decodeURIComponent(confirmPayoutMatch[2]),
+          stellarTxHash: body.stellarTxHash,
+        });
+        if (!resConfirm.ok) {
+          sendJson(res, resConfirm.error === "payout_not_found" ? 404 : 409, {
+            error: resConfirm.error,
+          });
+          return;
+        }
+        sendJson(res, 200, {
+          payout: resConfirm.payout,
+          idempotentReplay: resConfirm.idempotentReplay,
+        });
+        return;
+      }
+
       const approvalChallengeMatch = path.match(/^\/v1\/orders\/([^/]+)\/approval-challenge$/);
       if (req.method === "POST" && approvalChallengeMatch) {
         if (!isAuthorizedOperator(req)) {
