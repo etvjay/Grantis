@@ -11,6 +11,7 @@ All deployed v1 contracts remain **frozen and unchanged** on testnet as historic
 | **Shared v2 `routeHash`** | Both | `0xdd8fb8d6fb7a8ec035bea649d36c35387eee85072834c014d7961b01c756ca3a` | Computed on-chain by v2 Fuji `configureTrustedRouter` |
 | **`GrantisPayoutPolicy` (V4)** | Stellar Testnet | `CAVA4KKDZ4BKYCX55NH7IG32OQHFOPU5UMNGDPY4RP6HZMGMDL25HUUQ` | On-chain per-order amount, daily cap, expiry, revocation, duplicate `order_key` guard, optional SAC custody payout (`execute_payout`), `set_paused`, persistent TTL extension |
 | **`GrantisWorkshopEscrow` (V5)** | Stellar Testnet | `CCUCYINDTIPGBZGIBVFYL7ZK24DDXMYERENOPYPQHI3CGFHVPGERUVBG` | *Run or Refund* escrow: holds seat deposits until cutoff, pays instructor+studio if `funded_seats >= min_seats`, otherwise cancels & refunds each payer's locked `refund_address`; idempotent `finalize` |
+| **`GrantisSponsoredSeat` (V6)** | Stellar Testnet | `CDUGUE2KBMY55656WJOT4RFEH3ZCSWQI3YNNDI4J7NUMQZBNILM3P4QO` | *Sponsored Seats*: two-payer `5 + 5 = 10 USDC`, per-round nullifier uniqueness (zero PII on-chain), cancel returns exact `5` to student and restores `5` to sponsor budget |
 
 ### Deployment & Configuration Transactions
 - Fuji `PaidGrantedPass` v2 deploy: [`0xda6ab10d8056f88c0c7e185121163a1bdb87bc790f9b182f46a53ea4f85eaf0d`](https://testnet.snowtrace.io/tx/0xda6ab10d8056f88c0c7e185121163a1bdb87bc790f9b182f46a53ea4f85eaf0d)
@@ -39,7 +40,14 @@ Rule: `3.0000000 USDC` (`30000000`) per order, `6.0000000 USDC/day` (`60000000`)
 - `create_workshop` (`10 USDC` seat, `3 USDC` instructor share, `min_seats = 2`): [`ae75c91e...691b`](https://stellar.expert/explorer/testnet/tx/ae75c91e7b20115c5d1ace1b380909f88afa1cf06b0b91d1b6f34529d38d691b)
 - `finalize` before cutoff (`--send=no`): rejected **`Error(Contract, #9)`** (`BeforeCutoff`)
 - `claim_refund` while open (`--send=no`): rejected **`Error(Contract, #12)`** (`NotCanceled`)
-- Full Run path (`2 >= 2`: `6` instructor + `14` studio, late seat rejected, idempotent retry) & Refund path (`1 < 2`: exact `10` refunded, double-refund rejected) verified in `cargo test --manifest-path contracts/stellar-workshop-escrow/Cargo.toml` (**2/2**).
+- Full Run path (`2 >= 2`: `6` instructor + `14` studio, late seat rejected, idempotent retry) & Refund path (`1 < 2`: exact `10` refunded, double-refund rejected) verified in `cargo test --manifest-path contracts/stellar-workshop-escrow/Cargo.toml` (**3/3**).
+
+### Live On-Chain V6 Proof (`GrantisSponsoredSeat`)
+- `initialize`: [`75368ca3...5e5c`](https://stellar.expert/explorer/testnet/tx/75368ca31453ec97204fed965673840ff520bf7b480ab2ca9c8148a0ea3e5e5c) (WASM `11,140 bytes`, hash `3441a7082dac4a8a7ea79b2abe04a5e0e0f57a94f20e28c462a78735557d40de`)
+- `is_nullifier_used` initial probe (`--send=no`): `false`
+- `withdraw_unused_budget` on missing round (`--send=no`): rejected **`Error(Contract, #4)`** (`RoundNotFound`)
+- Full `5 + 5 = 10 USDC` completion, nullifier reuse guard, insufficient budget guard, cancel (`5` student refund + `5` sponsor budget restored), and zero-balance conservation verified in `cargo test --manifest-path contracts/stellar-sponsored-seat/Cargo.toml` (**2/2**).
+- Note: ZK proof verification (Semaphore / Groth16) is a future adapter on top of the on-chain nullifier set; no mock verifier is shipped.
 
 ---
 
