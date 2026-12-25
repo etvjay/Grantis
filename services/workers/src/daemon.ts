@@ -66,10 +66,13 @@ async function runPostgresReconciliation(
   let grantsConfirmed = 0;
 
   const confirmingOrders = await pg.listOrders({ paymentStatus: "confirming" });
+  const processedOrderIds = new Set<string>();
 
-  // 1. Match live CctpForwarder events against confirming orders
+  // 1. Match live CctpForwarder events against confirming orders (at most once per order per batch)
   for (const ev of events) {
-    const order = confirmingOrders.find((o) => o.invoiceMuxedM === ev.forwardRecipientMuxed);
+    const order = confirmingOrders.find(
+      (o) => !processedOrderIds.has(o.id) && o.invoiceMuxedM === ev.forwardRecipientMuxed
+    );
     if (!order) continue;
 
     if (ev.tokenContractId !== usdcSacId) {
@@ -77,6 +80,7 @@ async function runPostgresReconciliation(
         paymentStatus: "in_review",
         paymentReviewReason: `wrong_token:${ev.tokenContractId}`,
       });
+      processedOrderIds.add(order.id);
       continue;
     }
     const expectedUnits = BigInt(order.netDueStellarUnits);
@@ -86,14 +90,20 @@ async function runPostgresReconciliation(
         paymentReviewReason: ev.amountUnits < expectedUnits ? "underpaid" : "overpaid",
         stellarSettledAmount: ev.amountUnits.toString(),
       });
+      processedOrderIds.add(order.id);
       continue;
     }
-    if (ev.ledgerClosedAt && Date.parse(ev.ledgerClosedAt) > Date.parse(order.expiresAt)) {
-      await pg.updateOrder(order.id, {
-        paymentStatus: "in_review",
-        paymentReviewReason: "late_settlement",
-      });
-      continue;
+    if (ev.ledgerClosedAt) {
+      const closedMs = Date.parse(ev.ledgerClosedAt);
+      const expiresMs = Date.parse(order.expiresAt);
+      if (!Number.isNaN(closedMs) && !Number.isNaN(expiresMs) && closedMs > expiresMs) {
+        await pg.updateOrder(order.id, {
+          paymentStatus: "in_review",
+          paymentReviewReason: "late_settlement",
+        });
+        processedOrderIds.add(order.id);
+        continue;
+      }
     }
     if (ev.sacTransfer) {
       if (
@@ -106,6 +116,7 @@ async function runPostgresReconciliation(
           paymentStatus: "in_review",
           paymentReviewReason: "sac_transfer_mismatch",
         });
+        processedOrderIds.add(order.id);
         continue;
       }
     }
@@ -121,41 +132,55 @@ async function runPostgresReconciliation(
     });
     await pg.updateOrder(order.id, {
       paymentStatus: "paid",
-      grantStatus: "awaiting_approval",
+      ...(order.grantStatus === "not_ready" ? { grantStatus: "awaiting_approval" } : {}),
       stellarForwardTxHash: ev.txHashHex,
       stellarLedgerSeq: ev.ledgerSequence,
       stellarEventIndex: ev.eventIndex,
       stellarSettledAmount: ev.amountUnits.toString(),
       settlementRef,
+      paymentReviewReason: null,
     });
+    processedOrderIds.add(order.id);
     stellarMatched += 1;
   }
 
-  // 2. Poll Circle Iris V2 for confirming burns
+  // 2. Poll Circle Iris V2 for remaining confirming burns (isolated try/catch per order)
   for (const order of confirmingOrders) {
-    if (!order.fujiBurnTxHash) continue;
+    if (processedOrderIds.has(order.id) || !order.fujiBurnTxHash) continue;
     irisChecked += 1;
-    const iris = await pollIrisForFujiBurn({
-      irisHost,
-      burnTxHash: order.fujiBurnTxHash,
-      expectedCctpForwarderC: cctpForwarderContractId,
-      expectedEvmAmountUnits: BigInt(order.netDueEvmUnits),
-      expectedInvoiceMuxedM: order.invoiceMuxedM,
-    });
-    if (iris.state === "complete") {
-      irisMatched += 1;
-    } else if (iris.state === "review") {
-      irisReview += 1;
-      await pg.updateOrder(order.id, {
-        paymentStatus: "in_review",
-        paymentReviewReason: iris.reason,
+    try {
+      const iris = await pollIrisForFujiBurn({
+        irisHost,
+        burnTxHash: order.fujiBurnTxHash,
+        expectedCctpForwarderC: cctpForwarderContractId,
+        expectedEvmAmountUnits: BigInt(order.netDueEvmUnits),
+        expectedInvoiceMuxedM: order.invoiceMuxedM,
       });
+      if (iris.state === "complete") {
+        irisMatched += 1;
+        await pg.updateOrder(order.id, {
+          cctpNonce: iris.nonce,
+          cctpMessageHex: iris.messageHex,
+          cctpAttestationHex: iris.attestationHex,
+        });
+      } else if (iris.state === "review") {
+        irisReview += 1;
+        await pg.updateOrder(order.id, {
+          paymentStatus: "in_review",
+          paymentReviewReason: iris.reason,
+        });
+      }
+    } catch (err) {
+      console.error(`iris poll failed for ${order.id}:`, err instanceof Error ? err.message : err);
     }
   }
 
-  // 3. Poll live Fuji PaidGrantedPass.getPass(wallet) for delivery_pending orders
-  const pendingGrants = await pg.listOrders({ grantStatus: "delivery_pending" });
-  for (const order of pendingGrants) {
+  // 3. Poll live Fuji PaidGrantedPass.getPass(wallet) for BOTH approval_submitted and delivery_pending
+  const [submitted, pending] = await Promise.all([
+    pg.listOrders({ grantStatus: "approval_submitted" }),
+    pg.listOrders({ grantStatus: "delivery_pending" }),
+  ]);
+  for (const order of [...submitted, ...pending]) {
     grantsChecked += 1;
     try {
       const access = await readLiveFujiAccess({
@@ -167,6 +192,7 @@ async function runPostgresReconciliation(
         grantsConfirmed += 1;
         await pg.updateOrder(order.id, {
           grantStatus: "granted",
+          fujiGrantBlock: access.checkedBlock,
           passExpiresAt: access.expiresAt,
         });
       }
@@ -192,12 +218,6 @@ async function tickOnce() {
     cursor,
     limit: 50,
   });
-  if (evRes.cursor) {
-    cursor = evRes.cursor;
-    if (usePostgres) {
-      await store.saveCursor(CURSOR_NAME, cursor, evRes.latestLedger);
-    }
-  }
 
   let matchedCount = 0;
   let summary;
@@ -209,8 +229,11 @@ async function tickOnce() {
   } else {
     if (evRes.events.length > 0) {
       const candidates = (store as OrderStore).listOrders({ paymentStatus: "confirming" });
+      const matchedIds = new Set<string>();
       for (const ev of evRes.events) {
-        const target = candidates.find((o) => o.invoiceMuxedM === ev.forwardRecipientMuxed);
+        const target = candidates.find(
+          (o) => !matchedIds.has(o.id) && o.invoiceMuxedM === ev.forwardRecipientMuxed
+        );
         if (!target) continue;
         const outcome = reconcileStellarSettlement({
           store: store as OrderStore,
@@ -218,6 +241,7 @@ async function tickOnce() {
           expectedUsdcSacId: usdcSacId,
           event: ev,
         });
+        matchedIds.add(target.id);
         if (outcome.matched) matchedCount += 1;
       }
     }
@@ -228,6 +252,14 @@ async function tickOnce() {
       fujiRpcUrl,
       fujiPassContractAddress,
     });
+  }
+
+  // Persist cursor ONLY AFTER reconciliation succeeds so crashes never skip events.
+  if (evRes.cursor) {
+    cursor = evRes.cursor;
+    if (usePostgres) {
+      await store.saveCursor(CURSOR_NAME, cursor, evRes.latestLedger);
+    }
   }
 
   console.log(

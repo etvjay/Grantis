@@ -96,9 +96,14 @@ export function buildReceipt(order: OrderRecord, config: ApiConfig) {
   };
 }
 
+const MAX_BODY_BYTES = 1_048_576; // 1 MiB
+
 function isAuthorizedOperator(req: IncomingMessage): boolean {
   const expected = process.env.OPERATOR_API_TOKEN?.trim();
-  if (!expected) return true;
+  if (!expected) {
+    // Allow unauthenticated local dev/tests; fail closed when NODE_ENV=production.
+    return process.env.NODE_ENV !== "production";
+  }
   const authHeader = req.headers["authorization"] ?? "";
   if (!authHeader.startsWith("Bearer ")) return false;
   const actual = authHeader.slice(7).trim();
@@ -113,9 +118,19 @@ function sendJson(
   body: unknown,
   extraHeaders?: Record<string, string>
 ): void {
+  const allowedOrigin = process.env.CORS_ORIGIN?.trim();
+  const corsHeaders: Record<string, string> = allowedOrigin
+    ? {
+        "access-control-allow-origin": allowedOrigin,
+        "access-control-allow-credentials": "true",
+        vary: "Origin",
+      }
+    : {
+        "access-control-allow-origin": "*",
+      };
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
-    "access-control-allow-origin": "*",
+    ...corsHeaders,
     "access-control-allow-methods": "GET,POST,OPTIONS",
     "access-control-allow-headers": "content-type,authorization",
     "cache-control": "no-store",
@@ -135,14 +150,31 @@ function readCookie(req: IncomingMessage, name: string): string | null {
   return null;
 }
 
+class BadJsonError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BadJsonError";
+  }
+}
+
 async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
+  let total = 0;
   for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buf.length;
+    if (total > MAX_BODY_BYTES) {
+      throw new BadJsonError("payload_too_large");
+    }
+    chunks.push(buf);
   }
   if (chunks.length === 0) return {};
   const text = Buffer.concat(chunks).toString("utf8");
-  return JSON.parse(text) as Record<string, unknown>;
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    throw new BadJsonError("invalid_json");
+  }
 }
 
 function isTxHash(value: unknown): value is string {
@@ -174,9 +206,11 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
           return;
         }
         const host = typeof req.headers.host === "string" ? req.headers.host : "localhost:4000";
+        const isHttps = req.headers["x-forwarded-proto"] === "https";
+        const defaultUri = `${isHttps ? "https" : "http"}://${host}`;
         const challenge = siwe.issueChallenge({
-          domain: typeof body.domain === "string" ? body.domain : host,
-          uri: typeof body.uri === "string" ? body.uri : `http://${host}`,
+          domain: host,
+          uri: defaultUri,
           wallet: body.wallet,
           chainId: 43113,
         });
@@ -198,6 +232,8 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
           sendJson(res, 401, { error: result.error });
           return;
         }
+        const isHttps = req.headers["x-forwarded-proto"] === "https";
+        const secureFlag = isHttps ? "; Secure" : "";
         const sessionToken = `sess_${randomBytes(18).toString("base64url")}`;
         buyerSessions.set(hashReceiptToken(sessionToken), result.wallet);
         sendJson(
@@ -209,7 +245,7 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
             sessionToken,
           },
           {
-            "set-cookie": `grantis_sess=${encodeURIComponent(sessionToken)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600`,
+            "set-cookie": `grantis_sess=${encodeURIComponent(sessionToken)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600${secureFlag}`,
           }
         );
         return;
@@ -309,32 +345,36 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
           sendJson(res, 401, { error: "invalid_siwe_session" });
           return;
         }
-        // Merchant isolation: if order history exists for this wallet, require a confirmed,
-        // unexpired grant specifically for THIS merchant handle (prevent @studio extending @pilot).
+        // Merchant isolation: fail closed unless THIS wallet holds a confirmed,
+        // unexpired grant specifically for THIS merchant handle.
         const walletOrders = (await store.listOrders()).filter(
           (o) =>
             o.buyerFujiWallet.toLowerCase() === sessionWallet.toLowerCase() &&
             o.grantStatus === "granted"
         );
-        if (walletOrders.length > 0) {
-          const merchantMatch = walletOrders.find(
-            (o) =>
-              o.merchantHandle.toLowerCase() === handle &&
-              (!o.passExpiresAt || Date.parse(o.passExpiresAt) > Date.now())
-          );
-          if (!merchantMatch) {
-            sendJson(res, 403, {
-              error: "merchant_pass_required",
-              merchantHandle: handle,
-              detail: `No active grant found for ${handle}. Another merchant's pass does not grant access here.`,
-            });
-            return;
-          }
+        const merchantMatch = walletOrders.find(
+          (o) =>
+            o.merchantHandle.toLowerCase() === handle &&
+            (!o.passExpiresAt || Date.parse(o.passExpiresAt) > Date.now())
+        );
+        if (!merchantMatch) {
+          sendJson(res, 403, {
+            error: "pass_required",
+            merchantHandle: handle,
+            wallet: sessionWallet,
+            detail: `No active grant found for ${handle}. Another merchant's pass or receipt link does not grant access here.`,
+          });
+          return;
+        }
+        let targetPassContract = config.fujiPassContractAddress;
+        if ("getMerchantByHandle" in store) {
+          const m = await store.getMerchantByHandle(handle);
+          if (m?.passContractAddress) targetPassContract = m.passContractAddress;
         }
         try {
           const access = await readLiveFujiAccess({
             rpcUrl: config.fujiRpcUrl,
-            passContractAddress: config.fujiPassContractAddress,
+            passContractAddress: targetPassContract,
             wallet: sessionWallet,
             fetchImpl: config.fetchImpl,
           });
@@ -582,7 +622,14 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
             passContractAddress = found.passContractAddress;
             netDueEvmUnits = BigInt(found.netDueEvmUnits);
             netDueStellarUnits = BigInt(found.netDueStellarUnits);
+          } else if (requestedHandle.toLowerCase() !== config.merchantHandle.toLowerCase()) {
+            sendJson(res, 404, { error: "merchant_not_found", merchantHandle: requestedHandle });
+            return;
           }
+        }
+        if (!routerContractId || !passContractAddress) {
+          sendJson(res, 503, { error: "router_not_configured" });
+          return;
         }
 
         const invoiceTag = await store.nextInvoiceTag();
@@ -636,6 +683,10 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
       }
 
       if (req.method === "GET" && path === "/v1/orders") {
+        if (!isAuthorizedOperator(req)) {
+          sendJson(res, 401, { error: "unauthorized_operator" });
+          return;
+        }
         const paymentStatus = url.searchParams.get("paymentStatus") ?? undefined;
         const grantStatus = url.searchParams.get("grantStatus") ?? undefined;
         const buyerFujiWallet = url.searchParams.get("buyerFujiWallet") ?? undefined;
@@ -688,6 +739,10 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
 
       const approvalChallengeMatch = path.match(/^\/v1\/orders\/([^/]+)\/approval-challenge$/);
       if (req.method === "POST" && approvalChallengeMatch) {
+        if (!isAuthorizedOperator(req)) {
+          sendJson(res, 401, { error: "unauthorized_operator" });
+          return;
+        }
         const order = await store.getOrderById(decodeURIComponent(approvalChallengeMatch[1]));
         if (!order) {
           sendJson(res, 404, { error: "order_not_found" });
@@ -717,6 +772,10 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
 
       const approvalTxMatch = path.match(/^\/v1\/orders\/([^/]+)\/approval-tx$/);
       if (req.method === "POST" && approvalTxMatch) {
+        if (!isAuthorizedOperator(req)) {
+          sendJson(res, 401, { error: "unauthorized_operator" });
+          return;
+        }
         const order = await store.getOrderById(decodeURIComponent(approvalTxMatch[1]));
         if (!order) {
           sendJson(res, 404, { error: "order_not_found" });
@@ -780,6 +839,10 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
 
       sendJson(res, 404, { error: "not_found" });
     } catch (err) {
+      if (err instanceof BadJsonError) {
+        sendJson(res, err.message === "payload_too_large" ? 413 : 400, { error: err.message });
+        return;
+      }
       sendJson(res, 500, {
         error: "internal_error",
         detail: err instanceof Error ? err.message : "unknown",

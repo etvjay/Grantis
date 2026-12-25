@@ -42,6 +42,12 @@ export function RegistryTab({
   const [routes, setRoutes] = useState<RouteRow[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [operatorToken, setOperatorToken] = useState("");
+
+  const authHeaders = (): Record<string, string> =>
+    operatorToken.trim()
+      ? { "content-type": "application/json", authorization: `Bearer ${operatorToken.trim()}` }
+      : { "content-type": "application/json" };
 
   const [newHandle, setNewHandle] = useState("@pilot");
   const [newPayoutG, setNewPayoutG] = useState(
@@ -84,7 +90,7 @@ export function RegistryTab({
     try {
       const res = await fetch("/v1/merchants", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: authHeaders(),
         body: JSON.stringify({
           handle: newHandle,
           payoutAccountG: newPayoutG,
@@ -108,6 +114,7 @@ export function RegistryTab({
     try {
       const res = await fetch(`/v1/merchants/${encodeURIComponent(handle)}/disable`, {
         method: "POST",
+        headers: authHeaders(),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Disable failed");
@@ -124,6 +131,7 @@ export function RegistryTab({
     try {
       const res = await fetch(`/v1/policies/${encodeURIComponent(policyId)}/revoke`, {
         method: "POST",
+        headers: authHeaders(),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Revoke failed");
@@ -161,6 +169,16 @@ export function RegistryTab({
 
       <div className="card">
         <h2>Merchant-Managed IDs (Versioned)</h2>
+        <label htmlFor="op-token" className="muted" style={{ fontSize: 12 }}>
+          Operator API Token (in-memory only, sent on mutations when server sets OPERATOR_API_TOKEN)
+        </label>
+        <input
+          id="op-token"
+          type="password"
+          value={operatorToken}
+          onChange={(e) => setOperatorToken(e.target.value)}
+          placeholder="Optional Bearer token"
+        />
         {merchants.length === 0 ? (
           <p className="muted">No active merchants found.</p>
         ) : (

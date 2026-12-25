@@ -216,8 +216,58 @@ test("GET /v1/members/pilot/resource requires SIWE wallet ownership AND active F
     assert.equal(rDenied.status, 403);
     assert.equal(((await rDenied.json()) as any).error, "pass_required");
 
-    // 5. Signed-in AND active Fuji pass -> 200 with members-only resource
+    // 5. Even with active Fuji pass, no @pilot grant order row -> fail closed (403)
     active = true;
+    const rNoOrder = await fetch(`${srv.baseUrl}/v1/members/pilot/resource`, {
+      headers: { authorization: `Bearer ${sessionToken}` },
+    });
+    assert.equal(rNoOrder.status, 403);
+
+    // 6. Seed a confirmed @studio grant ONLY -> STILL denied at @pilot (403)
+    const studioOrd = await srv.store.createOrder({
+      orderKey: `0x${"1".repeat(64)}`,
+      routeHash: `0x${"2".repeat(64)}`,
+      offerId: "studio_30d",
+      merchantHandle: "@studio",
+      buyerFujiWallet: account.address,
+      payoutAccountG: SAMPLE_CONFIG.stellarPayoutAccountG,
+      invoiceTag: 999n,
+      invoiceMuxedM: "MSTUDIO_TEST",
+      netDueEvmUnits: "10000000",
+      netDueStellarUnits: "100000000",
+      passDurationSeconds: 2592000,
+      expiresAt: "2030-01-01T00:00:00.000Z",
+    });
+    await srv.store.updateOrder(studioOrd.id, {
+      paymentStatus: "paid",
+      grantStatus: "granted",
+      passExpiresAt: "2030-01-01T00:00:00.000Z",
+    });
+    const rWrongMerchant = await fetch(`${srv.baseUrl}/v1/members/pilot/resource`, {
+      headers: { authorization: `Bearer ${sessionToken}` },
+    });
+    assert.equal(rWrongMerchant.status, 403);
+
+    // 7. Seed a confirmed unexpired @pilot grant + active Fuji pass -> 200 unlocked!
+    const pilotOrd = await srv.store.createOrder({
+      orderKey: `0x${"3".repeat(64)}`,
+      routeHash: `0x${"2".repeat(64)}`,
+      offerId: "pilot_30d",
+      merchantHandle: "@pilot",
+      buyerFujiWallet: account.address,
+      payoutAccountG: SAMPLE_CONFIG.stellarPayoutAccountG,
+      invoiceTag: 1000n,
+      invoiceMuxedM: "MPILOT_TEST",
+      netDueEvmUnits: "10000000",
+      netDueStellarUnits: "100000000",
+      passDurationSeconds: 2592000,
+      expiresAt: "2030-01-01T00:00:00.000Z",
+    });
+    await srv.store.updateOrder(pilotOrd.id, {
+      paymentStatus: "paid",
+      grantStatus: "granted",
+      passExpiresAt: "2030-01-01T00:00:00.000Z",
+    });
     const rAllowed = await fetch(`${srv.baseUrl}/v1/members/pilot/resource`, {
       headers: { authorization: `Bearer ${sessionToken}` },
     });

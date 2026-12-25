@@ -57,7 +57,7 @@ export async function enrollStudioPasskey(operatorLabel = "@studio operator"): P
       user: { id: userId, name: operatorLabel, displayName: operatorLabel },
       pubKeyCredParams: [{ alg: -7, type: "public-key" }], // ES256 (secp256r1)
       authenticatorSelection: {
-        userVerification: "preferred",
+        userVerification: "required",
         residentKey: "preferred",
       },
       timeout: 60_000,
@@ -92,7 +92,7 @@ export async function signApprovalChallengeWithPasskey(params: {
       challenge: new Uint8Array(digest),
       rpId: window.location.hostname,
       allowCredentials,
-      userVerification: "preferred",
+      userVerification: "required",
       timeout: 60_000,
     },
   })) as PublicKeyCredential | null;

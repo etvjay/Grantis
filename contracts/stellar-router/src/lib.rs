@@ -14,6 +14,9 @@ pub const GRANT_PAYLOAD_VERSION: u32 = 1;
 pub const PASS_DURATION_30_DAYS_SECONDS: u64 = 2_592_000;
 /// Exact ABI-encoded byte length of (uint32, bytes32, bytes32, bytes32, address, uint64).
 pub const GRANT_PAYLOAD_LEN: u32 = 192;
+/// Minimum Soroban TTL threshold / target extension (ledgers, ~30 days at ~5s/ledger).
+pub const DISPATCH_TTL_THRESHOLD: u32 = 100_000;
+pub const DISPATCH_TTL_EXTEND_TO: u32 = 518_400;
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -124,7 +127,22 @@ impl PaidGrantedRouter {
         if env.storage().instance().has(&DataKey::Config) {
             return Err(RouterError::AlreadyInitialized);
         }
+        if config.destination_chain.is_empty() || config.destination_pass.is_empty() {
+            return Err(RouterError::InvalidBeneficiary);
+        }
         config.operator.require_auth();
+        env.storage().instance().set(&DataKey::Config, &config);
+        env.storage()
+            .instance()
+            .extend_ttl(DISPATCH_TTL_THRESHOLD, DISPATCH_TTL_EXTEND_TO);
+        Ok(())
+    }
+
+    pub fn rotate_operator(env: Env, new_operator: Address) -> Result<(), RouterError> {
+        let mut config = Self::get_config(env.clone())?;
+        config.operator.require_auth();
+        new_operator.require_auth();
+        config.operator = new_operator;
         env.storage().instance().set(&DataKey::Config, &config);
         Ok(())
     }
@@ -158,6 +176,20 @@ impl PaidGrantedRouter {
 
     pub fn extend_ttl(env: Env, threshold: u32, extend_to: u32) {
         env.storage().instance().extend_ttl(threshold, extend_to);
+    }
+
+    pub fn extend_dispatch_ttl(
+        env: Env,
+        order_key: BytesN<32>,
+        threshold: u32,
+        extend_to: u32,
+    ) {
+        let key = DataKey::Dispatched(order_key);
+        if env.storage().persistent().has(&key) {
+            env.storage()
+                .persistent()
+                .extend_ttl(&key, threshold, extend_to);
+        }
     }
 
     /// Operator-authorized grant dispatch.
@@ -245,6 +277,11 @@ impl PaidGrantedRouter {
             dispatched_at: env.ledger().timestamp(),
         };
         env.storage().persistent().set(&dispatch_key, &record);
+        env.storage().persistent().extend_ttl(
+            &dispatch_key,
+            DISPATCH_TTL_THRESHOLD,
+            DISPATCH_TTL_EXTEND_TO,
+        );
 
         GrantDispatched {
             order_key,

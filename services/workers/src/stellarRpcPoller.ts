@@ -92,6 +92,7 @@ export function decodeCctpForwardEvent(
     networkPassphrase,
     txHashHex: raw.txHash,
     ledgerSequence: raw.ledger,
+    ledgerClosedAt: raw.ledgerClosedAt,
     eventIndex,
     forwardRecipientMuxed,
     tokenContractId,

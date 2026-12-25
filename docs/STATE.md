@@ -59,8 +59,12 @@
 
 - **V3 — Pay the people behind the sale (Split fulfillment on Stellar):**
   A student pays `@studio` `10` test USDC on Fuji for a workshop. Once `10` arrives on Stellar, the studio approves a `3 USDC` payout to the guest instructor and keeps `7`. Same order receipt proves **one incoming payment and exactly one instructor payout**, even after a pause and retry.
-- **V4 — Rule-based payout delegation:**
-  Studio sets the rule once (*"Pay this instructor 3 USDC per settled workshop order, up to 30 USDC/day, until Friday"*). On the 11th sale, payment is recorded but payout stops for manual approval instead of exceeding the cap.
+- **V4 — Rule-based payout delegation (not built yet):**
+  Studio sets the rule once (*"Pay this instructor 3 USDC per settled workshop order, up to 30 USDC/day, until Friday"*). Enforced on Stellar and revocable. On the 11th sale, payment is recorded but payout stops for manual approval instead of exceeding the cap.
+- **V5 — Run or Refund (not built yet):**
+  Order-specific Soroban escrow for a workshop (`min_seats`, `cutoff`, `seat_price`, refund address). Count only settled funds; late arrivals are refundable, not seats. At cutoff: either the class runs (instructor + studio payouts + passes) or buyers reclaim exact funds. Retry finalization is a no-op.
+- **V6 — Sponsored Seats (not built yet):**
+  Two-payer seat (`5` student + `5` sponsor = `10 USDC`), one-time eligibility proof per funding round (Semaphore / X-Ray, testnet-only), seat counts only when both shares are reserved. If canceled, student gets `5` (not `10`) and sponsor budget rises by `5`. Zero name, income, or tax document on-chain.
 - **Before Dec 29, 2026 at 20:00 UTC:**
   1. Have an independent `@pilot` operator resolve a paid-but-pending order unaided and record their answer (*"Would you use this instead of what you do today?"*).
   2. Switch [`etvjay/Grantis`](https://github.com/etvjay/Grantis) to **Public** and submit repo URL, `README.md`, contract IDs, and tx hashes.
