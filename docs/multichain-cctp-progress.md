@@ -1,12 +1,13 @@
 # Multi-Chain CCTP V2 Live Progress (Ethereum Sepolia + Base Sepolia)
 
-## 1. Ethereum Sepolia (`11155111`, domain `0 → 27`) — Burn Live, Awaiting Finality
+## 1. Ethereum Sepolia (`11155111`, domain `0 → 27`) — Settled Live on Stellar!
 - **Invoice `M`-address (`@studio`, tag `201`):** `MARWEYGOAWKEUAWSNCPO4ZQXFBDUZO2232HNHLSIRGSBM6LPCQDFYAAAAAAAAAAAZHWMK`
 - **USDC Approve (`10.000000`):** [`0x15246915e4f1e0f2e9b9a1cf02e3fd4f2f12663ebed88654f516c48feafd13f4`](https://sepolia.etherscan.io/tx/0x15246915e4f1e0f2e9b9a1cf02e3fd4f2f12663ebed88654f516c48feafd13f4)
 - **CCTP V2 `depositForBurnWithHook`:** [`0x039682f14871a840883e0d04e85eb69a11504b248818bd90fda1e98f41b4564c`](https://sepolia.etherscan.io/tx/0x039682f14871a840883e0d04e85eb69a11504b248818bd90fda1e98f41b4564c)
-- **Circle Iris V2 (`domain 0`):** `status: "pending_confirmations"`, `cctpVersion: 2`, `eventNonce: "0xdfb588702da38d800f32cd96db53c3a6b33943d0bc7e4288c9e7cb6887d2cf27"`
-  - Standard Transfer finality (`2000`) on Ethereum Sepolia typically takes ~13–15 minutes.
-  - Route remains `awaiting_live_test` in `SUPPORT_MATRIX` until Stellar `mint_and_forward` completes and unlocks the canonical Fuji pass.
+- **Circle Iris V2 (`domain 0`):** **`status: "complete"`**, `eventNonce: "0xdfb588702da38d800f32cd96db53c3a6b33943d0bc7e4288c9e7cb6887d2cf27"`
+- **Stellar `CctpForwarder.mint_and_forward`:** [`85c5b537aab1f2b4a01601e370d321f69925daed1cb9286b6ff7c7301902b37e`](https://stellar.expert/explorer/testnet/tx/85c5b537aab1f2b4a01601e370d321f69925daed1cb9286b6ff7c7301902b37e)
+  - **`@studio` balance:** `0.0000000` → **`10.0000000` native test USDC** (`fee_collected: 0`, `to_muxed_id: 201`)
+- Route remains `awaiting_live_test` in `SUPPORT_MATRIX` until the canonical Avalanche Fuji pass unlock completes via Axelar GMP.
 
 ## 2. Base Sepolia (`84532`, domain `6 → 27`) — Burn Live, Awaiting Finality
 - **Official Base Sepolia `L1StandardBridge` (`0xfd0Bf71F60660E2f608ed56e1659C450eB113120`) `depositETH(200000, 0x)`:**
