@@ -25,6 +25,7 @@
 | `PaidGrantedRouter` **(v2 hardened)** | Stellar Testnet | `CBBAYNYDAJAYON2YV5DYBV7MEEUPU5WTPZWMY2GKWUZZN4YCUSBS4TZD` |
 | Shared v2 `routeHash` | Both | `0xdd8fb8d6fb7a8ec035bea649d36c35387eee85072834c014d7961b01c756ca3a` |
 | `GrantisPayoutPolicy` **(V4 on-chain)** | Stellar Testnet | `CAVA4KKDZ4BKYCX55NH7IG32OQHFOPU5UMNGDPY4RP6HZMGMDL25HUUQ` |
+| `GrantisWorkshopEscrow` **(V5 on-chain)** | Stellar Testnet | `CCUCYINDTIPGBZGIBVFYL7ZK24DDXMYERENOPYPQHI3CGFHVPGERUVBG` |
 | `PaidGrantedPass` **(v1 frozen/archived)** | Avalanche Fuji (`43113`) | `0xeA4673e5Add91ebcA740635C4dEAF6aa8013f389` |
 | `PaidGrantedRouter` **(v1 frozen/archived)** | Stellar Testnet | `CC24A5VBX2EGRLH5SREUES6NIULCZL56G2YDHPTY26V7IIUQVUJDTCRD` |
 | `@studio` payout `G`-account | Stellar Testnet | `GARWEYGOAWKEUAWSNCPO4ZQXFBDUZO2232HNHLSIRGSBM6LPCQDFYSBR` |
@@ -94,7 +95,7 @@ Promised: one 30-day pass for the student  ·  Seat price: 10
 - **V1–V2 — Live on testnet:** `@studio` & `@pilot` inbound `Fuji 1 → Stellar 27`, Axelar GMP fulfillment `Stellar → Fuji`, outbound round-trip `Stellar 27 → Fuji 1`, duplicate reverted `Error(Contract, #5)`.
 - **V3 — Live on testnet (`ord_c15d545bb494`):** `10` in to `@pilot` → `3` to guest instructor (`44f90a5d...bf05`, no pass issued) + `7` retained by `@pilot` + buyer pass extended `+30d` (`01eb01ed...0ac1`, `1800740966 → 1803332966`). See [`docs/v3-split-payout-receipt.md`](v3-split-payout-receipt.md).
 - **V4 — Proven live on Neon Postgres (`migrations/007_v4_payout_rules.sql`, 13 tables):** Atomic `SELECT ... FOR UPDATE` enforcement of `3 USDC/order`, `30 USDC/day` cap, expiry, and revocation. Sales #1–#10 allowed; **sale #11 blocked (`daily_cap_exceeded` → `manual_approval`)**; retry #10 idempotent. See [`docs/v4-delegation-cap-proof.md`](v4-delegation-cap-proof.md).
-- **V5 — Run or Refund (proposed, not built yet):** Order-specific Soroban escrow (`min_seats`, `cutoff`, `seat_price`, refund address).
+- **V5 — Run or Refund (live Soroban escrow):** Deployed at `CCUCYINDTIPGBZGIBVFYL7ZK24DDXMYERENOPYPQHI3CGFHVPGERUVBG` (`contracts/stellar-workshop-escrow`, **2/2** Cargo tests for both Run & Refund paths + live Testnet `BeforeCutoff`/`NotCanceled` proofs). See [`docs/v2-contract-deployments.md`](v2-contract-deployments.md).
 - **V6 — Sponsored Seats (proposed, not built yet):** Two-payer seat (`5` student + `5` sponsor = `10 USDC`), one-time eligibility proof per funding round (Semaphore / X-Ray, testnet-only).
 - **Before Dec 29, 2026 at 20:00 UTC:**
   1. Have an independent `@pilot` operator resolve a paid-but-pending order unaided and record their answer (*"Would you use this instead of what you do today?"*).

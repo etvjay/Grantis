@@ -10,6 +10,7 @@ All deployed v1 contracts remain **frozen and unchanged** on testnet as historic
 | **Hardened `PaidGrantedRouter` (v2)** | Stellar Testnet | `CBBAYNYDAJAYON2YV5DYBV7MEEUPU5WTPZWMY2GKWUZZN4YCUSBS4TZD` | `set_paused`, `is_paused`, `extend_ttl`, `extend_dispatch_ttl`, `rotate_operator`, atomic Axelar `pay_gas` + `call_contract` |
 | **Shared v2 `routeHash`** | Both | `0xdd8fb8d6fb7a8ec035bea649d36c35387eee85072834c014d7961b01c756ca3a` | Computed on-chain by v2 Fuji `configureTrustedRouter` |
 | **`GrantisPayoutPolicy` (V4)** | Stellar Testnet | `CAVA4KKDZ4BKYCX55NH7IG32OQHFOPU5UMNGDPY4RP6HZMGMDL25HUUQ` | On-chain per-order amount, daily cap, expiry, revocation, duplicate `order_key` guard, optional SAC custody payout (`execute_payout`), `set_paused`, persistent TTL extension |
+| **`GrantisWorkshopEscrow` (V5)** | Stellar Testnet | `CCUCYINDTIPGBZGIBVFYL7ZK24DDXMYERENOPYPQHI3CGFHVPGERUVBG` | *Run or Refund* escrow: holds seat deposits until cutoff, pays instructor+studio if `funded_seats >= min_seats`, otherwise cancels & refunds each payer's locked `refund_address`; idempotent `finalize` |
 
 ### Deployment & Configuration Transactions
 - Fuji `PaidGrantedPass` v2 deploy: [`0xda6ab10d8056f88c0c7e185121163a1bdb87bc790f9b182f46a53ea4f85eaf0d`](https://testnet.snowtrace.io/tx/0xda6ab10d8056f88c0c7e185121163a1bdb87bc790f9b182f46a53ea4f85eaf0d)
@@ -32,6 +33,13 @@ Rule: `3.0000000 USDC` (`30000000`) per order, `6.0000000 USDC/day` (`60000000`)
 | Post-revoke call | Rejected **`Error(Contract, #6)`** (`RuleRevoked`) |
 
 *(Full 10-allowed / #11-blocked test + real SAC vault transfer test pass in `cargo test --manifest-path contracts/stellar-payout-policy/Cargo.toml`.)*
+
+### Live On-Chain V5 Proof (`GrantisWorkshopEscrow`)
+- `initialize`: [`9fc58f61...bb95`](https://stellar.expert/explorer/testnet/tx/9fc58f6137544feb5c08194f3dcf2573d38824eaf8f0f06e6608ea9b6c4cbb95) (WASM `10,130 bytes`, hash `7ee44bd85242ba1025a5a141320f2468ecdf66263ab86a76e64b7ea88e1d6c19`)
+- `create_workshop` (`10 USDC` seat, `3 USDC` instructor share, `min_seats = 2`): [`ae75c91e...691b`](https://stellar.expert/explorer/testnet/tx/ae75c91e7b20115c5d1ace1b380909f88afa1cf06b0b91d1b6f34529d38d691b)
+- `finalize` before cutoff (`--send=no`): rejected **`Error(Contract, #9)`** (`BeforeCutoff`)
+- `claim_refund` while open (`--send=no`): rejected **`Error(Contract, #12)`** (`NotCanceled`)
+- Full Run path (`2 >= 2`: `6` instructor + `14` studio, late seat rejected, idempotent retry) & Refund path (`1 < 2`: exact `10` refunded, double-refund rejected) verified in `cargo test --manifest-path contracts/stellar-workshop-escrow/Cargo.toml` (**2/2**).
 
 ---
 
