@@ -1,0 +1,25 @@
+[package]
+name = "grantis-sponsored-cohort"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Soroban V7 Sponsored Cohorts: single contract combining V5 min_seats threshold and V6 5+5 student+sponsor funding"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = { version = "25" }
+
+[dev-dependencies]
+soroban-sdk = { version = "25", features = ["testutils"] }
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true

@@ -751,6 +751,254 @@ export class PgOrderStore {
       client.release();
     }
   }
+
+  // ---- V8: Standby Seats (one active offer per vacancy, zero funds held while waiting) ----
+  async issueStandbyOffer(params: {
+    offerId: string;
+    cohortId: string;
+    vacancyId: string;
+    recipientAddress: string;
+    expiresAt: string;
+    nowIso?: string;
+  }) {
+    const now = params.nowIso ?? new Date().toISOString();
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        "UPDATE standby_offers SET status = 'expired', resolved_at = $2 WHERE vacancy_id = $1 AND status = 'offered' AND expires_at <= $2",
+        [params.vacancyId, now]
+      );
+      const res = await client.query<Record<string, unknown>>(
+        `INSERT INTO standby_offers (offer_id, cohort_id, vacancy_id, recipient_address, status, expires_at)
+         VALUES ($1,$2,$3,$4,'offered',$5) RETURNING *`,
+        [params.offerId, params.cohortId, params.vacancyId, params.recipientAddress, params.expiresAt]
+      );
+      await client.query("COMMIT");
+      return res.rows[0];
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async acceptStandbyOffer(params: { offerId: string; fundingTxHash: string; nowIso?: string }) {
+    const now = params.nowIso ? new Date(params.nowIso) : new Date();
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const r = await client.query<Record<string, unknown>>(
+        "SELECT * FROM standby_offers WHERE offer_id = $1 FOR UPDATE",
+        [params.offerId]
+      );
+      const row = r.rows[0];
+      if (!row) {
+        await client.query("ROLLBACK");
+        return { accepted: false as const, reason: "offer_not_found" };
+      }
+      if (row.status === "accepted") {
+        await client.query("COMMIT");
+        return { accepted: true as const, idempotentReplay: true, offer: row };
+      }
+      if (row.status !== "offered" || now.getTime() > new Date(String(row.expires_at)).getTime()) {
+        await client.query(
+          "UPDATE standby_offers SET status = 'expired', resolved_at = $2 WHERE offer_id = $1 AND status = 'offered'",
+          [params.offerId, now.toISOString()]
+        );
+        await client.query("COMMIT");
+        return { accepted: false as const, reason: "offer_expired" };
+      }
+      const upd = await client.query<Record<string, unknown>>(
+        `UPDATE standby_offers SET status = 'accepted', funding_tx_hash = $2, resolved_at = $3
+         WHERE offer_id = $1 RETURNING *`,
+        [params.offerId, params.fundingTxHash, now.toISOString()]
+      );
+      await client.query("COMMIT");
+      return { accepted: true as const, idempotentReplay: false, offer: upd.rows[0] };
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  // ---- V9: New Date, Your Choice (one agreed outcome: moved OR refunded, never both) ----
+  async createRescheduleProposal(params: {
+    proposalId: string;
+    orderId: string;
+    oldDate: string;
+    newDate: string;
+    responseDeadline: string;
+    refundTerms: string;
+  }) {
+    const res = await this.pool.query<Record<string, unknown>>(
+      `INSERT INTO reschedule_proposals (proposal_id, order_id, old_date, new_date, response_deadline, refund_terms, status)
+       VALUES ($1,$2,$3,$4,$5,$6,'pending') RETURNING *`,
+      [
+        params.proposalId,
+        params.orderId,
+        params.oldDate,
+        params.newDate,
+        params.responseDeadline,
+        params.refundTerms,
+      ]
+    );
+    return res.rows[0];
+  }
+
+  async resolveRescheduleProposal(params: {
+    proposalId: string;
+    choice?: "move" | "refund";
+    nowIso?: string;
+  }) {
+    const now = params.nowIso ? new Date(params.nowIso) : new Date();
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const r = await client.query<Record<string, unknown>>(
+        "SELECT * FROM reschedule_proposals WHERE proposal_id = $1 FOR UPDATE",
+        [params.proposalId]
+      );
+      const row = r.rows[0];
+      if (!row) {
+        await client.query("ROLLBACK");
+        return { resolved: false as const, reason: "proposal_not_found" };
+      }
+      if (row.status !== "pending") {
+        await client.query("COMMIT");
+        return { resolved: true as const, idempotentReplay: true, status: String(row.status), proposal: row };
+      }
+      const pastDeadline = now.getTime() > new Date(String(row.response_deadline)).getTime();
+      const finalStatus = pastDeadline
+        ? "refunded"
+        : params.choice === "move"
+          ? "moved"
+          : "refunded";
+      const reason = pastDeadline
+        ? "no_reply_past_deadline"
+        : params.choice === "move"
+          ? "attendee_accepted_new_date"
+          : "attendee_declined_refund";
+      const upd = await client.query<Record<string, unknown>>(
+        `UPDATE reschedule_proposals SET status = $2, response_reason = $3, resolved_at = $4
+         WHERE proposal_id = $1 RETURNING *`,
+        [params.proposalId, finalStatus, reason, now.toISOString()]
+      );
+      await client.query("COMMIT");
+      return { resolved: true as const, idempotentReplay: false, status: finalStatus, reason, proposal: upd.rows[0] };
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  // ---- V10: Round Statement (read-only accounting, zero guessing) ----
+  async recordRoundLedgerEvent(params: {
+    eventId: string;
+    roundId: string;
+    eventType:
+      | "opening_fund"
+      | "sponsor_reserve"
+      | "sponsor_spend"
+      | "sponsor_release_available"
+      | "sponsor_withdraw"
+      | "student_payment"
+      | "student_refund";
+    amountUnits: string;
+    ledgerSequence?: number | null;
+    txHash?: string | null;
+    poReference?: string | null;
+  }) {
+    await this.pool.query(
+      `INSERT INTO round_ledger_events (event_id, round_id, event_type, amount_units, ledger_sequence, tx_hash, po_reference)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (event_id) DO NOTHING`,
+      [
+        params.eventId,
+        params.roundId,
+        params.eventType,
+        params.amountUnits,
+        params.ledgerSequence ?? null,
+        params.txHash ?? null,
+        params.poReference ?? null,
+      ]
+    );
+  }
+
+  async getRoundStatement(roundId: string) {
+    const res = await this.pool.query<{
+      event_type: string;
+      amount_units: string;
+      ledger_sequence: string | null;
+    }>(
+      "SELECT event_type, amount_units, ledger_sequence FROM round_ledger_events WHERE round_id = $1 ORDER BY created_at ASC",
+      [roundId]
+    );
+
+    let opening = 0n;
+    let available = 0n;
+    let reserved = 0n;
+    let spent = 0n;
+    let returned = 0n;
+    let studentNet = 0n;
+    let lastConfirmedLedger: number | null = null;
+
+    for (const row of res.rows) {
+      const amt = BigInt(row.amount_units);
+      if (row.ledger_sequence !== null) {
+        const seq = Number(row.ledger_sequence);
+        if (lastConfirmedLedger === null || seq > lastConfirmedLedger) {
+          lastConfirmedLedger = seq;
+        }
+      }
+      switch (row.event_type) {
+        case "opening_fund":
+          opening += amt;
+          available += amt;
+          break;
+        case "sponsor_reserve":
+          available -= amt;
+          reserved += amt;
+          break;
+        case "sponsor_spend":
+          reserved -= amt;
+          spent += amt;
+          break;
+        case "sponsor_release_available":
+          reserved -= amt;
+          available += amt;
+          break;
+        case "sponsor_withdraw":
+          available -= amt;
+          returned += amt;
+          break;
+        case "student_payment":
+          studentNet += amt;
+          break;
+        case "student_refund":
+          studentNet -= amt;
+          break;
+      }
+    }
+
+    const unexplained = opening - (available + reserved + spent + returned);
+    return {
+      roundId,
+      openingBudgetUnits: opening.toString(),
+      availableUnits: available.toString(),
+      reservedUnits: reserved.toString(),
+      spentUnits: spent.toString(),
+      returnedUnits: returned.toString(),
+      unexplainedBalanceUnits: unexplained.toString(),
+      studentContributionsNetUnits: studentNet.toString(),
+      lastConfirmedLedger,
+      eventCount: res.rows.length,
+    };
+  }
 }
 
 function mapPgRow(row: Record<string, unknown>): OrderRecord {
