@@ -131,7 +131,7 @@ function useCountdown(iso: string | null) {
 }
 
 export function App() {
-  const [tab, setTab] = useState<"checkout" | "receipt" | "ticket" | "studio" | "registry">("ticket");
+  const [tab, setTab] = useState<"checkout" | "receipt" | "ticket" | "studio" | "registry">("checkout");
   const [wallet, setWallet] = useState("0xf9da805f3d04A0E65B8FAbA6809C69311eE6017a");
   const [connectedWallet, setConnectedWallet] = useState<string | null>(null);
   const [siweStatus, setSiweStatus] = useState<string | null>(null);
