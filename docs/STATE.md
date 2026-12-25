@@ -55,16 +55,42 @@
 
 ---
 
-## 4. Next Roadmap (V3 & V4 — Proposed)
+## 4. One-Slide Receipt Diagram (V1–V4 Live/Proven; V5–V6 Proposed)
 
-- **V3 — Pay the people behind the sale (Split fulfillment on Stellar):**
-  A student pays `@studio` `10` test USDC on Fuji for a workshop. Once `10` arrives on Stellar, the studio approves a `3 USDC` payout to the guest instructor and keeps `7`. Same order receipt proves **one incoming payment and exactly one instructor payout**, even after a pause and retry.
-- **V4 — Rule-based payout delegation (not built yet):**
-  Studio sets the rule once (*"Pay this instructor 3 USDC per settled workshop order, up to 30 USDC/day, until Friday"*). Enforced on Stellar and revocable. On the 11th sale, payment is recorded but payout stops for manual approval instead of exceeding the cap.
-- **V5 — Run or Refund (not built yet):**
-  Order-specific Soroban escrow for a workshop (`min_seats`, `cutoff`, `seat_price`, refund address). Count only settled funds; late arrivals are refundable, not seats. At cutoff: either the class runs (instructor + studio payouts + passes) or buyers reclaim exact funds. Retry finalization is a no-op.
-- **V6 — Sponsored Seats (not built yet):**
-  Two-payer seat (`5` student + `5` sponsor = `10 USDC`), one-time eligibility proof per funding round (Semaphore / X-Ray, testnet-only), seat counts only when both shares are reserved. If canceled, student gets `5` (not `10`) and sponsor budget rises by `5`. Zero name, income, or tax document on-chain.
+Amounts are in test USDC.
+
+```
+@studio  /  WORKSHOP RECEIPT  /  ONE ORDER
+Promised: one 30-day pass for the student  ·  Seat price: 10
+│
+├─ Who funded the seat?
+│  Standard: student 10   |   V6 sponsored (proposed): student 5 + sponsor 5
+│  For a sponsored seat, show "aid approved," not income documents.
+│
+├─ May the class run?                                      V5 (proposed)
+│  Hold funds until cutoff. Count only fully funded seats.
+│  ├─ Fewer than 2 → refund each payer's share; no payout or pass.
+│  └─ 2 or more    → release funds and fulfill each booking below.
+│
+├─ What does this student get?                          V1–V2 (live on testnet)
+│  Paid → studio approves → Fuji confirms → pass active until expiry.
+│  If pending: resume this order; no second charge or extra 30 days.
+│
+└─ Who gets paid for this seat?                         V3–V4 (live / Neon-proven)
+   Instructor 3 · studio 7. The instructor gets money, not a pass.
+   With a 30/day instructor cap, payout #11 waits for approval;
+   the student's payment is still confirmed.
+```
+
+- **Receipt:** *"10 USDC received · 30-day pass pending studio approval · no need to pay again."* After Fuji confirms, replace *"pending"* with *"active until [expiry]."* The receipt explains what happened. **It is not the pass:** forwarding it must not give anyone access.
+- **How passes are issued:** Worker verifies the **specific order** via `getOrderGrant(orderKey)` (so a repeat buyer's older pass never marks a new order `granted`); buyer access checks SIWE wallet ownership + merchant grant + `getPass(wallet)`.
+
+### Roadmap Status
+- **V1–V2 — Live on testnet:** `@studio` & `@pilot` inbound `Fuji 1 → Stellar 27`, Axelar GMP fulfillment `Stellar → Fuji`, outbound round-trip `Stellar 27 → Fuji 1`, duplicate reverted `Error(Contract, #5)`.
+- **V3 — Live on testnet (`ord_c15d545bb494`):** `10` in to `@pilot` → `3` to guest instructor (`44f90a5d...bf05`, no pass issued) + `7` retained by `@pilot` + buyer pass extended `+30d` (`01eb01ed...0ac1`, `1800740966 → 1803332966`). See [`docs/v3-split-payout-receipt.md`](v3-split-payout-receipt.md).
+- **V4 — Proven live on Neon Postgres (`migrations/007_v4_payout_rules.sql`, 13 tables):** Atomic `SELECT ... FOR UPDATE` enforcement of `3 USDC/order`, `30 USDC/day` cap, expiry, and revocation. Sales #1–#10 allowed; **sale #11 blocked (`daily_cap_exceeded` → `manual_approval`)**; retry #10 idempotent. See [`docs/v4-delegation-cap-proof.md`](v4-delegation-cap-proof.md).
+- **V5 — Run or Refund (proposed, not built yet):** Order-specific Soroban escrow (`min_seats`, `cutoff`, `seat_price`, refund address).
+- **V6 — Sponsored Seats (proposed, not built yet):** Two-payer seat (`5` student + `5` sponsor = `10 USDC`), one-time eligibility proof per funding round (Semaphore / X-Ray, testnet-only).
 - **Before Dec 29, 2026 at 20:00 UTC:**
   1. Have an independent `@pilot` operator resolve a paid-but-pending order unaided and record their answer (*"Would you use this instead of what you do today?"*).
   2. Switch [`etvjay/Grantis`](https://github.com/etvjay/Grantis) to **Public** and submit repo URL, `README.md`, contract IDs, and tx hashes.

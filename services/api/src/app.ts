@@ -570,6 +570,91 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
         return;
       }
 
+      if (req.method === "POST" && path === "/v1/payout-rules") {
+        if (!isAuthorizedOperator(req)) {
+          sendJson(res, 401, { error: "unauthorized_operator" });
+          return;
+        }
+        if (!("createPayoutRule" in store)) {
+          sendJson(res, 501, { error: "payout_rules_require_postgres" });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (
+          typeof body.merchantHandle !== "string" ||
+          typeof body.recipientG !== "string" ||
+          typeof body.amountPerOrderUnits !== "string" ||
+          typeof body.dailyCapUnits !== "string" ||
+          typeof body.expiresAt !== "string"
+        ) {
+          sendJson(res, 400, { error: "invalid_payout_rule_payload" });
+          return;
+        }
+        const created = await store.createPayoutRule({
+          ruleId: `rule_${randomBytes(6).toString("hex")}`,
+          merchantHandle: body.merchantHandle,
+          recipientG: body.recipientG,
+          amountPerOrderUnits: body.amountPerOrderUnits,
+          dailyCapUnits: body.dailyCapUnits,
+          expiresAt: body.expiresAt,
+        });
+        sendJson(res, 201, { rule: created });
+        return;
+      }
+
+      const revokeRuleMatch = path.match(/^\/v1\/payout-rules\/([^/]+)\/revoke$/);
+      if (req.method === "POST" && revokeRuleMatch) {
+        if (!isAuthorizedOperator(req)) {
+          sendJson(res, 401, { error: "unauthorized_operator" });
+          return;
+        }
+        if (!("revokePayoutRule" in store)) {
+          sendJson(res, 501, { error: "payout_rules_require_postgres" });
+          return;
+        }
+        try {
+          const updated = await store.revokePayoutRule(decodeURIComponent(revokeRuleMatch[1]));
+          sendJson(res, 200, updated);
+        } catch {
+          sendJson(res, 404, { error: "rule_not_found" });
+        }
+        return;
+      }
+
+      const executeRuleMatch = path.match(/^\/v1\/payout-rules\/([^/]+)\/execute$/);
+      if (req.method === "POST" && executeRuleMatch) {
+        if (!isAuthorizedOperator(req)) {
+          sendJson(res, 401, { error: "unauthorized_operator" });
+          return;
+        }
+        if (!("evaluateAndReservePayoutRule" in store)) {
+          sendJson(res, 501, { error: "payout_rules_require_postgres" });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (typeof body.orderId !== "string" || typeof body.amountUnits !== "string") {
+          sendJson(res, 400, { error: "invalid_execute_payload" });
+          return;
+        }
+        const order = await store.getOrderById(body.orderId);
+        if (!order) {
+          sendJson(res, 404, { error: "order_not_found" });
+          return;
+        }
+        if (order.paymentStatus !== "paid") {
+          sendJson(res, 409, { error: "order_not_paid" });
+          return;
+        }
+        const outcome = await store.evaluateAndReservePayoutRule({
+          ruleId: decodeURIComponent(executeRuleMatch[1]),
+          orderId: body.orderId,
+          amountUnits: body.amountUnits,
+          executionId: `exec_${randomBytes(6).toString("hex")}`,
+        });
+        sendJson(res, outcome.allowed ? 200 : 409, outcome);
+        return;
+      }
+
       if (req.method === "GET" && path === "/v1/config") {
         sendJson(res, 200, {
           merchantHandle: config.merchantHandle,

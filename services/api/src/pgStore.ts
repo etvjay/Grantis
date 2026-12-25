@@ -578,6 +578,163 @@ export class PgOrderStore {
       },
     };
   }
+
+  async createPayoutRule(params: {
+    ruleId: string;
+    merchantHandle: string;
+    recipientG: string;
+    amountPerOrderUnits: string;
+    dailyCapUnits: string;
+    expiresAt: string;
+  }) {
+    const handle = params.merchantHandle.startsWith("@")
+      ? params.merchantHandle.toLowerCase()
+      : `@${params.merchantHandle.toLowerCase()}`;
+    const res = await this.pool.query<Record<string, unknown>>(
+      `INSERT INTO payout_rules (rule_id, merchant_handle, recipient_g, amount_per_order_units, daily_cap_units, expires_at, revoked)
+       VALUES ($1,$2,$3,$4,$5,$6,FALSE)
+       RETURNING *`,
+      [
+        params.ruleId,
+        handle,
+        params.recipientG,
+        params.amountPerOrderUnits,
+        params.dailyCapUnits,
+        params.expiresAt,
+      ]
+    );
+    const r = res.rows[0];
+    return {
+      ruleId: String(r.rule_id),
+      merchantHandle: String(r.merchant_handle),
+      recipientG: String(r.recipient_g),
+      amountPerOrderUnits: String(r.amount_per_order_units),
+      dailyCapUnits: String(r.daily_cap_units),
+      expiresAt: new Date(String(r.expires_at)).toISOString(),
+      revoked: Boolean(r.revoked),
+    };
+  }
+
+  async revokePayoutRule(ruleId: string) {
+    const res = await this.pool.query<{ rule_id: string; revoked: boolean }>(
+      "UPDATE payout_rules SET revoked = TRUE WHERE rule_id = $1 RETURNING rule_id, revoked",
+      [ruleId]
+    );
+    if (!res.rows[0]) throw new Error(`rule_not_found: ${ruleId}`);
+    return { ruleId: res.rows[0].rule_id, revoked: res.rows[0].revoked };
+  }
+
+  /**
+   * Atomically checks rule revocation, expiry, exact per-order amount, and daily cap
+   * under a row lock (SELECT ... FOR UPDATE). Stops the 11th sale for manual approval.
+   */
+  async evaluateAndReservePayoutRule(params: {
+    ruleId: string;
+    orderId: string;
+    amountUnits: string;
+    executionId: string;
+    dayBucket?: string;
+    nowIso?: string;
+  }): Promise<
+    | {
+        allowed: true;
+        idempotentReplay: boolean;
+        executionId: string;
+        spentTodayUnits: string;
+        remainingDailyUnits: string;
+      }
+    | {
+        allowed: false;
+        reason: "rule_not_found" | "rule_revoked" | "rule_expired" | "amount_mismatch" | "daily_cap_exceeded";
+        action: "manual_approval";
+        spentTodayUnits?: string;
+        remainingDailyUnits?: string;
+      }
+  > {
+    const now = params.nowIso ? new Date(params.nowIso) : new Date();
+    const dayBucket = params.dayBucket ?? now.toISOString().slice(0, 10);
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const ruleRes = await client.query<Record<string, unknown>>(
+        "SELECT * FROM payout_rules WHERE rule_id = $1 FOR UPDATE",
+        [params.ruleId]
+      );
+      const rule = ruleRes.rows[0];
+      if (!rule) {
+        await client.query("ROLLBACK");
+        return { allowed: false, reason: "rule_not_found", action: "manual_approval" };
+      }
+      if (Boolean(rule.revoked)) {
+        await client.query("ROLLBACK");
+        return { allowed: false, reason: "rule_revoked", action: "manual_approval" };
+      }
+      if (now.getTime() > new Date(String(rule.expires_at)).getTime()) {
+        await client.query("ROLLBACK");
+        return { allowed: false, reason: "rule_expired", action: "manual_approval" };
+      }
+      const perOrder = BigInt(String(rule.amount_per_order_units));
+      const dailyCap = BigInt(String(rule.daily_cap_units));
+      const requested = BigInt(params.amountUnits);
+      if (requested !== perOrder) {
+        await client.query("ROLLBACK");
+        return { allowed: false, reason: "amount_mismatch", action: "manual_approval" };
+      }
+
+      // Idempotent retry for the same (rule_id, order_id)
+      const prevRes = await client.query<Record<string, unknown>>(
+        "SELECT * FROM payout_rule_executions WHERE rule_id = $1 AND order_id = $2",
+        [params.ruleId, params.orderId]
+      );
+      const sumRes = await client.query<{ total: string | null }>(
+        "SELECT SUM(CAST(amount_units AS NUMERIC))::TEXT AS total FROM payout_rule_executions WHERE rule_id = $1 AND day_bucket = $2 AND status <> 'failed'",
+        [params.ruleId, dayBucket]
+      );
+      const spent = BigInt(sumRes.rows[0]?.total ?? "0");
+
+      if (prevRes.rows[0]) {
+        await client.query("COMMIT");
+        return {
+          allowed: true,
+          idempotentReplay: true,
+          executionId: String(prevRes.rows[0].execution_id),
+          spentTodayUnits: spent.toString(),
+          remainingDailyUnits: (dailyCap > spent ? dailyCap - spent : 0n).toString(),
+        };
+      }
+
+      if (spent + requested > dailyCap) {
+        await client.query("ROLLBACK");
+        return {
+          allowed: false,
+          reason: "daily_cap_exceeded",
+          action: "manual_approval",
+          spentTodayUnits: spent.toString(),
+          remainingDailyUnits: (dailyCap > spent ? dailyCap - spent : 0n).toString(),
+        };
+      }
+
+      await client.query(
+        `INSERT INTO payout_rule_executions (execution_id, rule_id, order_id, day_bucket, amount_units, status)
+         VALUES ($1,$2,$3,$4,$5,'reserved')`,
+        [params.executionId, params.ruleId, params.orderId, dayBucket, requested.toString()]
+      );
+      const newSpent = spent + requested;
+      await client.query("COMMIT");
+      return {
+        allowed: true,
+        idempotentReplay: false,
+        executionId: params.executionId,
+        spentTodayUnits: newSpent.toString(),
+        remainingDailyUnits: (dailyCap > newSpent ? dailyCap - newSpent : 0n).toString(),
+      };
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
 }
 
 function mapPgRow(row: Record<string, unknown>): OrderRecord {
