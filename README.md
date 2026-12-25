@@ -3,6 +3,7 @@
 [![track](https://img.shields.io/badge/Stellar%20Hacks-Full%20Orbit-141413)](#for-the-judges)
 [![CI](https://github.com/etvjay/Grantis/actions/workflows/ci.yml/badge.svg)](https://github.com/etvjay/Grantis/actions/workflows/ci.yml)
 [![verify](https://img.shields.io/badge/live%20checks-24%20passed%2C%200%20failed-1f7a4d)](#check-it-yourself-in-90-seconds)
+[![Sourcify](https://img.shields.io/badge/Sourcify-Fuji%20v2%20exact__match-1f7a4d)](https://repo.sourcify.dev/43113/0x580347826406e936213645e79E71434EF7C0593e)
 [![ts](https://img.shields.io/badge/TS%20tests-24%20passing-1f7a4d)](#quickstart)
 [![forge](https://img.shields.io/badge/forge%20tests-11%20passing-1f7a4d)](#quickstart)
 [![cargo](https://img.shields.io/badge/soroban%20tests-13%20passing-1f7a4d)](#quickstart)
@@ -144,7 +145,7 @@ All deployments are **testnet-only**. Original v1 contracts are **frozen and arc
 | --- | --- | --- | --- |
 | `PaidGrantedPass` (v1) | Avalanche Fuji | [`0xeA4673e5Add91ebcA740635C4dEAF6aa8013f389`](https://testnet.snowtrace.io/address/0xeA4673e5Add91ebcA740635C4dEAF6aa8013f389) | Frozen archive (original `@studio`, `@pilot`, V3 grant proofs) |
 | `PaidGrantedRouter` (v1) | Stellar Testnet | [`CC24A5VBX2EGRLH5SREUES6NIULCZL56G2YDHPTY26V7IIUQVUJDTCRD`](https://stellar.expert/explorer/testnet/contract/CC24A5VBX2EGRLH5SREUES6NIULCZL56G2YDHPTY26V7IIUQVUJDTCRD) | Frozen archive |
-| `PaidGrantedPass` (v2 hardened) | Avalanche Fuji | [`0x580347826406e936213645e79E71434EF7C0593e`](https://testnet.snowtrace.io/address/0x580347826406e936213645e79E71434EF7C0593e) | Active hardened |
+| `PaidGrantedPass` (v2 hardened) | Avalanche Fuji | [`0x580347826406e936213645e79E71434EF7C0593e`](https://testnet.snowtrace.io/address/0x580347826406e936213645e79E71434EF7C0593e) | Active hardened · [Sourcify `exact_match`](https://repo.sourcify.dev/43113/0x580347826406e936213645e79E71434EF7C0593e) |
 | `PaidGrantedRouter` (v2 hardened) | Stellar Testnet | [`CBBAYNYDAJAYON2YV5DYBV7MEEUPU5WTPZWMY2GKWUZZN4YCUSBS4TZD`](https://stellar.expert/explorer/testnet/contract/CBBAYNYDAJAYON2YV5DYBV7MEEUPU5WTPZWMY2GKWUZZN4YCUSBS4TZD) | Active hardened |
 | `GrantisPayoutPolicy` (V4) | Stellar Testnet | [`CAVA4KKDZ4BKYCX55NH7IG32OQHFOPU5UMNGDPY4RP6HZMGMDL25HUUQ`](https://stellar.expert/explorer/testnet/contract/CAVA4KKDZ4BKYCX55NH7IG32OQHFOPU5UMNGDPY4RP6HZMGMDL25HUUQ) | Live (per-order & daily cap) |
 | `GrantisWorkshopEscrow` (V5) | Stellar Testnet | [`CCUCYINDTIPGBZGIBVFYL7ZK24DDXMYERENOPYPQHI3CGFHVPGERUVBG`](https://stellar.expert/explorer/testnet/contract/CCUCYINDTIPGBZGIBVFYL7ZK24DDXMYERENOPYPQHI3CGFHVPGERUVBG) | Live (run-or-refund escrow) |
@@ -254,4 +255,4 @@ Tracked honestly so judges and contributors know what is still external or in fl
 - **Repository visibility:** Switch `etvjay/Grantis` from Private to Public before the **Dec 29, 2026 at 20:00 UTC** deadline.
 - **Public hosted demo & walkthrough video:** Deploy `@grantis/web` + API and record a 90-second end-to-end walkthrough video.
 - **In-flight multi-chain routes:** Complete Base Sepolia (`d6 → d27`) settlement after Iris V2 finality and run the canonical Fuji Axelar GMP unlock for Ethereum Sepolia (`d0 → d27`).
-- **Contract verification & human QA:** Verify `PaidGrantedPass` (v2) source on Snowtrace/Sourcify, complete Freighter browser-wallet signing, and run desktop/mobile visual inspection of `SplitTicket`.
+- **Human QA:** Complete Freighter browser-wallet signing and run desktop/mobile visual inspection of `Checkout`, `Receipt`, and `SplitTicket`. (Active `PaidGrantedPass` v2 is already verified `exact_match` on [Sourcify](https://repo.sourcify.dev/43113/0x580347826406e936213645e79E71434EF7C0593e).)
