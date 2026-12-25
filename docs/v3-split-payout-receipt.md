@@ -20,6 +20,12 @@ Invariant: **One incoming `10 USDC` payment → paused at `pending_approval` →
    - [`de71e4362f83bffd9cb3ded237a04f925d833f7f035a9e2ce0ef16cb85830d62`](https://stellar.expert/explorer/testnet/tx/de71e4362f83bffd9cb3ded237a04f925d833f7f035a9e2ce0ef16cb85830d62)
 3. **Approved split payout (`3.0000000` USDC from `@pilot` → guest instructor):**
    - [`44f90a5d1081e2548ae4bd5e161909e0fa6e7dffcb845820e6e3a4f6e13dbf05`](https://stellar.expert/explorer/testnet/tx/44f90a5d1081e2548ae4bd5e161909e0fa6e7dffcb845820e6e3a4f6e13dbf05)
+4. **Buyer 30-day pass grant approved & delivered (`Stellar → Fuji` via Axelar GMP):**
+   - Stellar `approve_and_dispatch`: [`01eb01ed081b0086e1586378eb5e1c5701db35d8774c214346f3f722adee0ac1`](https://stellar.expert/explorer/testnet/tx/01eb01ed081b0086e1586378eb5e1c5701db35d8774c214346f3f722adee0ac1)
+   - Axelarscan GMP: [`01eb01ed081b0086e1586378eb5e1c5701db35d8774c214346f3f722adee0ac1`](https://testnet.axelarscan.io/gmp/01eb01ed081b0086e1586378eb5e1c5701db35d8774c214346f3f722adee0ac1)
+   - Duplicate dispatch probe (`--send=no`): rejected with `Error(Contract, #5)` (`OrderAlreadyDispatched`)
+   - Live Fuji `getPass` before (block `63245941`): `active: true`, `expiresAt: 1800740966` (`2027-01-23T21:49:26.000Z`)
+   - Live Fuji `getOrderGrant(orderKey)` after (block `63245974`): `exists: true`, `durationSeconds: 2592000`, `expiresAt: 1803332966` (`2027-02-22T21:49:26.000Z` — exact `+2592000s` extension)
 
 ## Database-Level Idempotency Proof (`migrations/006_v3_payout_splits.sql`)
 
