@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { RegistryTab } from "./RegistryTab";
+import { SplitTicket } from "./SplitTicket";
 import {
   enrollStudioPasskey,
   isWebAuthnSupported,
@@ -130,7 +131,7 @@ function useCountdown(iso: string | null) {
 }
 
 export function App() {
-  const [tab, setTab] = useState<"checkout" | "receipt" | "studio" | "registry">("checkout");
+  const [tab, setTab] = useState<"checkout" | "receipt" | "ticket" | "studio" | "registry">("ticket");
   const [wallet, setWallet] = useState("0xf9da805f3d04A0E65B8FAbA6809C69311eE6017a");
   const [connectedWallet, setConnectedWallet] = useState<string | null>(null);
   const [siweStatus, setSiweStatus] = useState<string | null>(null);
@@ -359,6 +360,12 @@ export function App() {
               onClick={() => setTab("checkout")}
             >
               Checkout
+            </button>
+            <button
+              className={`tab ${tab === "ticket" ? "active" : ""}`}
+              onClick={() => setTab("ticket")}
+            >
+              Split Ticket
             </button>
             <button
               className={`tab ${tab === "receipt" ? "active" : ""}`}
@@ -747,6 +754,8 @@ export function App() {
           )}
         </div>
       )}
+
+      {tab === "ticket" && <SplitTicket />}
 
       {tab === "registry" && (
         <RegistryTab
