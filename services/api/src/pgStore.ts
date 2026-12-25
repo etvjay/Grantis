@@ -633,6 +633,7 @@ export class PgOrderStore {
     orderId: string;
     amountUnits: string;
     executionId: string;
+    expectedMerchantHandle?: string;
     dayBucket?: string;
     nowIso?: string;
   }): Promise<
@@ -645,7 +646,13 @@ export class PgOrderStore {
       }
     | {
         allowed: false;
-        reason: "rule_not_found" | "rule_revoked" | "rule_expired" | "amount_mismatch" | "daily_cap_exceeded";
+        reason:
+          | "rule_not_found"
+          | "merchant_mismatch"
+          | "rule_revoked"
+          | "rule_expired"
+          | "amount_mismatch"
+          | "daily_cap_exceeded";
         action: "manual_approval";
         spentTodayUnits?: string;
         remainingDailyUnits?: string;
@@ -664,6 +671,15 @@ export class PgOrderStore {
       if (!rule) {
         await client.query("ROLLBACK");
         return { allowed: false, reason: "rule_not_found", action: "manual_approval" };
+      }
+      if (params.expectedMerchantHandle) {
+        const expected = params.expectedMerchantHandle.startsWith("@")
+          ? params.expectedMerchantHandle.toLowerCase()
+          : `@${params.expectedMerchantHandle.toLowerCase()}`;
+        if (String(rule.merchant_handle).toLowerCase() !== expected) {
+          await client.query("ROLLBACK");
+          return { allowed: false, reason: "merchant_mismatch", action: "manual_approval" };
+        }
       }
       if (Boolean(rule.revoked)) {
         await client.query("ROLLBACK");

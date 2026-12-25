@@ -583,11 +583,22 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
         if (
           typeof body.merchantHandle !== "string" ||
           typeof body.recipientG !== "string" ||
+          !/^G[A-Z2-7]{55}$/.test(body.recipientG) ||
           typeof body.amountPerOrderUnits !== "string" ||
+          !/^\d+$/.test(body.amountPerOrderUnits) ||
           typeof body.dailyCapUnits !== "string" ||
-          typeof body.expiresAt !== "string"
+          !/^\d+$/.test(body.dailyCapUnits) ||
+          typeof body.expiresAt !== "string" ||
+          Number.isNaN(Date.parse(body.expiresAt))
         ) {
           sendJson(res, 400, { error: "invalid_payout_rule_payload" });
+          return;
+        }
+        if (
+          BigInt(body.amountPerOrderUnits) <= 0n ||
+          BigInt(body.dailyCapUnits) < BigInt(body.amountPerOrderUnits)
+        ) {
+          sendJson(res, 400, { error: "invalid_payout_rule_amounts" });
           return;
         }
         const created = await store.createPayoutRule({
@@ -596,7 +607,7 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
           recipientG: body.recipientG,
           amountPerOrderUnits: body.amountPerOrderUnits,
           dailyCapUnits: body.dailyCapUnits,
-          expiresAt: body.expiresAt,
+          expiresAt: new Date(body.expiresAt).toISOString(),
         });
         sendJson(res, 201, { rule: created });
         return;
@@ -632,7 +643,12 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
           return;
         }
         const body = await readJsonBody(req);
-        if (typeof body.orderId !== "string" || typeof body.amountUnits !== "string") {
+        if (
+          typeof body.orderId !== "string" ||
+          typeof body.amountUnits !== "string" ||
+          !/^\d+$/.test(body.amountUnits) ||
+          BigInt(body.amountUnits) <= 0n
+        ) {
           sendJson(res, 400, { error: "invalid_execute_payload" });
           return;
         }
@@ -650,6 +666,7 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
           orderId: body.orderId,
           amountUnits: body.amountUnits,
           executionId: `exec_${randomBytes(6).toString("hex")}`,
+          expectedMerchantHandle: order.merchantHandle,
         });
         sendJson(res, outcome.allowed ? 200 : 409, outcome);
         return;
