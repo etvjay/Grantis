@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  LIVE_V6_TESTNET_RECEIPTS,
   SPLIT_RECEIPT_FIXTURES,
   type SeatState,
   type SplitReceipt,
@@ -90,8 +91,28 @@ function EvidenceDrawer({ receipt }: { receipt: SplitReceipt }) {
           <strong>Evidence level:</strong> {receipt.evidenceLabel}
         </div>
         <div>
-          <strong>Tx:</strong> {receipt.txHash ?? "Fixture — no live transaction submitted"}
+          <strong>Tx:</strong>{" "}
+          {receipt.explorerUrl && receipt.txHash ? (
+            <a href={receipt.explorerUrl} target="_blank" rel="noreferrer">
+              {receipt.txHash.slice(0, 12)}...{receipt.txHash.slice(-8)}
+            </a>
+          ) : (
+            receipt.txHash ?? "Fixture — no live transaction submitted"
+          )}
         </div>
+        {receipt.stepLinks && receipt.stepLinks.length > 0 && (
+          <div style={{ marginTop: 4, display: "grid", gap: 3 }}>
+            <strong>Confirmed steps:</strong>
+            {receipt.stepLinks.map((s) => (
+              <div key={s.txHash}>
+                • {s.label}:{" "}
+                <a href={s.url} target="_blank" rel="noreferrer">
+                  {s.txHash.slice(0, 10)}...{s.txHash.slice(-6)}
+                </a>
+              </div>
+            ))}
+          </div>
+        )}
         <div style={{ marginTop: 4 }}>{receipt.evidenceNote}</div>
       </div>
     </details>
@@ -99,12 +120,14 @@ function EvidenceDrawer({ receipt }: { receipt: SplitReceipt }) {
 }
 
 export function SplitTicket() {
-  const [fixtureState, setFixtureState] = useState<SeatState>("reserved");
+  const [sourceMode, setSourceMode] = useState<"example" | "live">("live");
+  const [fixtureState, setFixtureState] = useState<SeatState>("canceled");
   const [withdrawn, setWithdrawn] = useState(false);
 
-  const base = SPLIT_RECEIPT_FIXTURES[fixtureState];
+  const sourceMap = sourceMode === "live" ? LIVE_V6_TESTNET_RECEIPTS : SPLIT_RECEIPT_FIXTURES;
+  const base = sourceMap[fixtureState];
   const receipt: SplitReceipt =
-    fixtureState === "canceled" && withdrawn
+    sourceMode === "example" && fixtureState === "canceled" && withdrawn
       ? {
           ...base,
           withdrawnToSponsor: true,
@@ -135,6 +158,28 @@ export function SplitTicket() {
   return (
     <section className="ticket-shell" aria-label="Workshop ticket split receipt">
       <div className="ticket-controls" role="tablist" aria-label="Receipt state fixtures">
+        <button
+          type="button"
+          className={`ticket-chip ${sourceMode === "live" ? "active" : ""}`}
+          onClick={() => {
+            setSourceMode("live");
+            setFixtureState("canceled");
+            setWithdrawn(false);
+          }}
+        >
+          Live V6 Testnet
+        </button>
+        <button
+          type="button"
+          className={`ticket-chip ${sourceMode === "example" ? "active" : ""}`}
+          onClick={() => {
+            setSourceMode("example");
+            setFixtureState("reserved");
+            setWithdrawn(false);
+          }}
+        >
+          Example (5+5=10)
+        </button>
         {(["reserved", "completed", "canceled"] as SeatState[]).map((st) => (
           <button
             key={st}

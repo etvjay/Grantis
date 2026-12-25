@@ -672,6 +672,122 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
         return;
       }
 
+      if (req.method === "POST" && path === "/v1/standby-offers") {
+        if (!isAuthorizedOperator(req)) {
+          sendJson(res, 401, { error: "unauthorized_operator" });
+          return;
+        }
+        if (!("issueStandbyOffer" in store)) {
+          sendJson(res, 501, { error: "standby_requires_postgres" });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (
+          typeof body.cohortId !== "string" ||
+          typeof body.vacancyId !== "string" ||
+          typeof body.recipientAddress !== "string" ||
+          typeof body.expiresAt !== "string" ||
+          Number.isNaN(Date.parse(body.expiresAt))
+        ) {
+          sendJson(res, 400, { error: "invalid_standby_offer_payload" });
+          return;
+        }
+        try {
+          const offer = await store.issueStandbyOffer({
+            offerId: `off_${randomBytes(6).toString("hex")}`,
+            cohortId: body.cohortId,
+            vacancyId: body.vacancyId,
+            recipientAddress: body.recipientAddress,
+            expiresAt: new Date(body.expiresAt).toISOString(),
+          });
+          sendJson(res, 201, { offer });
+        } catch {
+          sendJson(res, 409, { error: "active_offer_exists_for_vacancy" });
+        }
+        return;
+      }
+
+      const acceptStandbyMatch = path.match(/^\/v1\/standby-offers\/([^/]+)\/accept$/);
+      if (req.method === "POST" && acceptStandbyMatch) {
+        if (!("acceptStandbyOffer" in store)) {
+          sendJson(res, 501, { error: "standby_requires_postgres" });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (typeof body.fundingTxHash !== "string" || !/^(0x)?[0-9a-fA-F]{64}$/.test(body.fundingTxHash)) {
+          sendJson(res, 400, { error: "invalid_funding_tx_hash" });
+          return;
+        }
+        const result = await store.acceptStandbyOffer({
+          offerId: decodeURIComponent(acceptStandbyMatch[1]),
+          fundingTxHash: body.fundingTxHash,
+        });
+        sendJson(res, result.accepted ? 200 : 409, result);
+        return;
+      }
+
+      if (req.method === "POST" && path === "/v1/reschedule-proposals") {
+        if (!isAuthorizedOperator(req)) {
+          sendJson(res, 401, { error: "unauthorized_operator" });
+          return;
+        }
+        if (!("createRescheduleProposal" in store)) {
+          sendJson(res, 501, { error: "reschedule_requires_postgres" });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (
+          typeof body.orderId !== "string" ||
+          typeof body.oldDate !== "string" ||
+          typeof body.newDate !== "string" ||
+          typeof body.responseDeadline !== "string" ||
+          typeof body.refundTerms !== "string"
+        ) {
+          sendJson(res, 400, { error: "invalid_reschedule_payload" });
+          return;
+        }
+        const proposal = await store.createRescheduleProposal({
+          proposalId: `prop_${randomBytes(6).toString("hex")}`,
+          orderId: body.orderId,
+          oldDate: new Date(body.oldDate).toISOString(),
+          newDate: new Date(body.newDate).toISOString(),
+          responseDeadline: new Date(body.responseDeadline).toISOString(),
+          refundTerms: body.refundTerms,
+        });
+        sendJson(res, 201, { proposal });
+        return;
+      }
+
+      const resolveRescheduleMatch = path.match(/^\/v1\/reschedule-proposals\/([^/]+)\/resolve$/);
+      if (req.method === "POST" && resolveRescheduleMatch) {
+        if (!("resolveRescheduleProposal" in store)) {
+          sendJson(res, 501, { error: "reschedule_requires_postgres" });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const choice =
+          body.choice === "move" || body.choice === "refund" ? body.choice : undefined;
+        const result = await store.resolveRescheduleProposal({
+          proposalId: decodeURIComponent(resolveRescheduleMatch[1]),
+          choice,
+        });
+        sendJson(res, result.resolved ? 200 : 404, result);
+        return;
+      }
+
+      const roundStatementMatch = path.match(/^\/v1\/rounds\/([^/]+)\/statement$/);
+      if (req.method === "GET" && roundStatementMatch) {
+        if (!("getRoundStatement" in store)) {
+          sendJson(res, 501, { error: "round_statement_requires_postgres" });
+          return;
+        }
+        const statement = await store.getRoundStatement(
+          decodeURIComponent(roundStatementMatch[1])
+        );
+        sendJson(res, 200, { statement });
+        return;
+      }
+
       if (req.method === "GET" && path === "/v1/config") {
         sendJson(res, 200, {
           merchantHandle: config.merchantHandle,
