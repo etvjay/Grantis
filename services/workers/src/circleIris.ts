@@ -4,7 +4,7 @@ import {
   contractStrkeyToBytes32,
   parseCctpForwarderHookData,
   parseRawCctpV2Message,
-} from "@paid-to-granted/protocol";
+} from "@grantis/protocol";
 
 export interface IrisMessageRecord {
   status: string;

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { OrderStore, PgOrderStore, readLiveFujiAccess, readLiveOrderGrant } from "@paid-to-granted/api";
+import { OrderStore, PgOrderStore, readLiveFujiAccess, readLiveOrderGrant } from "@grantis/api";
 import { pollIrisForFujiBurn } from "./circleIris.js";
 
 const orderId = process.argv[2];

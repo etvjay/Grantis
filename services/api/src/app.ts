@@ -8,7 +8,7 @@ import {
   deriveMuxedAddress,
   isSupportedOrderRoute,
   prepareDepositForBurnWithHookParams,
-} from "@paid-to-granted/protocol";
+} from "@grantis/protocol";
 import { SiweAuthService, generateReceiptToken, hashReceiptToken } from "./auth.js";
 import { buildStellarToml, resolveFederationName } from "./federation.js";
 import {

@@ -1,4 +1,4 @@
-import { readLiveFujiAccess, type OrderStore } from "@paid-to-granted/api";
+import { readLiveFujiAccess, type OrderStore } from "@grantis/api";
 import { pollIrisForFujiBurn } from "./circleIris.js";
 
 export interface WorkerTickConfig {

@@ -1,5 +1,5 @@
 {
-  "name": "@paid-to-granted/protocol",
+  "name": "@grantis/protocol",
   "version": "0.1.0",
   "type": "module",
   "main": "./dist/index.js",

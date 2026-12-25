@@ -228,7 +228,7 @@ importers:
 
   services/api:
     dependencies:
-      '@paid-to-granted/protocol':
+      '@grantis/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
       pg:
@@ -250,10 +250,10 @@ importers:
 
   services/workers:
     dependencies:
-      '@paid-to-granted/api':
+      '@grantis/api':
         specifier: workspace:*
         version: link:../api
-      '@paid-to-granted/protocol':
+      '@grantis/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
       '@stellar/stellar-sdk':

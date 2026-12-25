@@ -48,7 +48,7 @@ First compute the exact `routeHash` matching both Solidity and TypeScript:
 
 ```bash
 node -e '
-import("@paid-to-granted/protocol").then(({ computeRouteHash }) => {
+import("@grantis/protocol").then(({ computeRouteHash }) => {
   console.log(computeRouteHash({
     sourceChain: "stellar-2026-q1-2",
     destinationChain: "Avalanche",

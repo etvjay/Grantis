@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
-import { OrderStore, createApiServer, type ApiConfig } from "@paid-to-granted/api";
+import { OrderStore, createApiServer, type ApiConfig } from "@grantis/api";
 import {
   CCTP_DOMAIN_AVALANCHE,
   CCTP_DOMAIN_STELLAR,
   buildCctpForwarderHookData,
   contractStrkeyToBytes32,
-} from "@paid-to-granted/protocol";
+} from "@grantis/protocol";
 import { runWorkerTick } from "./runner.js";
 import { reconcileStellarSettlement } from "./stellarSettlement.js";
 

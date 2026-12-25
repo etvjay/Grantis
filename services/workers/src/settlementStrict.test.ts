@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { OrderStore } from "@paid-to-granted/api";
+import { OrderStore } from "@grantis/api";
 import {
   PASS_DURATION_30_DAYS_SECONDS,
   computeOrderKey,
   computeRouteHash,
   deriveMuxedAddress,
-} from "@paid-to-granted/protocol";
+} from "@grantis/protocol";
 import { reconcileStellarSettlement } from "./stellarSettlement.js";
 
 const FORWARDER = "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ";

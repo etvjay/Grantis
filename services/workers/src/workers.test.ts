@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { OrderStore } from "@paid-to-granted/api";
+import { OrderStore } from "@grantis/api";
 import {
   CCTP_DOMAIN_AVALANCHE,
   CCTP_DOMAIN_STELLAR,
@@ -10,7 +10,7 @@ import {
   computeRouteHash,
   contractStrkeyToBytes32,
   deriveMuxedAddress,
-} from "@paid-to-granted/protocol";
+} from "@grantis/protocol";
 import { pollIrisForFujiBurn } from "./circleIris.js";
 import { reconcileStellarSettlement, recordFujiGrantConfirmed } from "./stellarSettlement.js";
 

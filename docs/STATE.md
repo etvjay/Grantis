@@ -17,16 +17,21 @@
 
 ---
 
-## 2. Verified Live Testnet Baseline (Deployed Contracts Frozen)
+## 2. Live Testnet Deployments (v2 + V4 Active; v1 Frozen & Archived)
 
 | Component | Network | Address / Proof |
 | --- | --- | --- |
-| `PaidGrantedPass` (deployed v1, unchanged) | Avalanche Fuji (`43113`) | `0xeA4673e5Add91ebcA740635C4dEAF6aa8013f389` |
-| `PaidGrantedRouter` (deployed v1, unchanged) | Stellar Testnet | `CC24A5VBX2EGRLH5SREUES6NIULCZL56G2YDHPTY26V7IIUQVUJDTCRD` |
-| Shared `routeHash` | Both | `0xbbeef3e9c69438532cb7fbf05979ad885a6f5f9d77e2f9e6199e49cd917d35c5` |
+| `PaidGrantedPass` **(v2 hardened)** | Avalanche Fuji (`43113`) | `0x580347826406e936213645e79E71434EF7C0593e` |
+| `PaidGrantedRouter` **(v2 hardened)** | Stellar Testnet | `CBBAYNYDAJAYON2YV5DYBV7MEEUPU5WTPZWMY2GKWUZZN4YCUSBS4TZD` |
+| Shared v2 `routeHash` | Both | `0xdd8fb8d6fb7a8ec035bea649d36c35387eee85072834c014d7961b01c756ca3a` |
+| `GrantisPayoutPolicy` **(V4 on-chain)** | Stellar Testnet | `CAVA4KKDZ4BKYCX55NH7IG32OQHFOPU5UMNGDPY4RP6HZMGMDL25HUUQ` |
+| `PaidGrantedPass` **(v1 frozen/archived)** | Avalanche Fuji (`43113`) | `0xeA4673e5Add91ebcA740635C4dEAF6aa8013f389` |
+| `PaidGrantedRouter` **(v1 frozen/archived)** | Stellar Testnet | `CC24A5VBX2EGRLH5SREUES6NIULCZL56G2YDHPTY26V7IIUQVUJDTCRD` |
 | `@studio` payout `G`-account | Stellar Testnet | `GARWEYGOAWKEUAWSNCPO4ZQXFBDUZO2232HNHLSIRGSBM6LPCQDFYSBR` |
 | `@pilot` payout `G`-account | Stellar Testnet | `GDDIRLAED22NWKI5GUCWTXF6NR4OUTCGI7Q2JVG2WW56HVXFFDHMF3V5` |
-| Neon Postgres | `aws-us-east-2` | Project `wispy-haze-04230548` (migrations `001`–`004`, 8 live tables) |
+| Neon Postgres | `aws-us-east-2` | Project `wispy-haze-04230548` (migrations `001`–`007`, 13 live tables) |
+
+Full deployment & live on-chain V4 proof details: [`docs/v2-contract-deployments.md`](v2-contract-deployments.md).
 
 ### Proven Live On-Chain Flows
 1. **Inbound `@studio` (`Fuji 1 → Stellar 27`):** `0x99d7a5ea...0f40` → Iris complete → Stellar `mint_and_forward` `5a1db138...3257` (`10.0000000` USDC, tag `1`).

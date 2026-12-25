@@ -1,18 +1,18 @@
 {
-  "name": "paid-to-granted",
+  "name": "grantis",
   "private": true,
   "version": "0.1.0",
   "packageManager": "pnpm@12.30.1",
   "scripts": {
-    "build:protocol": "pnpm --filter @paid-to-granted/protocol build",
-    "test:protocol": "pnpm --filter @paid-to-granted/protocol test",
-    "test:api": "pnpm --filter @paid-to-granted/api test",
-    "test:workers": "pnpm --filter @paid-to-granted/workers test",
-    "build:web": "pnpm --filter @paid-to-granted/web build",
-    "start:api": "pnpm --filter @paid-to-granted/api start",
-    "start:worker": "pnpm --filter @paid-to-granted/workers start",
+    "build:protocol": "pnpm --filter @grantis/protocol build",
+    "test:protocol": "pnpm --filter @grantis/protocol test",
+    "test:api": "pnpm --filter @grantis/api test",
+    "test:workers": "pnpm --filter @grantis/workers test",
+    "build:web": "pnpm --filter @grantis/web build",
+    "start:api": "pnpm --filter @grantis/api start",
+    "start:worker": "pnpm --filter @grantis/workers start",
     "recover:order": "node services/workers/dist/recoverOrder.js",
-    "dev:web": "pnpm --filter @paid-to-granted/web dev",
+    "dev:web": "pnpm --filter @grantis/web dev",
     "dev:demo": "pnpm start:api & pnpm dev:web",
     "test:all": "pnpm test:protocol && pnpm test:api && pnpm test:workers && pnpm build:web"
   }

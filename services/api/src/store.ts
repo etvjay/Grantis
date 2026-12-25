@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import type { GrantStatus, PaymentStatus } from "@paid-to-granted/protocol";
+import type { GrantStatus, PaymentStatus } from "@grantis/protocol";
 
 export interface OrderRecord {
   id: string;

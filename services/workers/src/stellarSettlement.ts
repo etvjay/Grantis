@@ -1,5 +1,5 @@
-import { computeSettlementRef } from "@paid-to-granted/protocol";
-import type { OrderRecord, OrderStore } from "@paid-to-granted/api";
+import { computeSettlementRef } from "@grantis/protocol";
+import type { OrderRecord, OrderStore } from "@grantis/api";
 
 /**
  * Shape of CctpForwarder `mint_and_forward` contract event on Stellar,
