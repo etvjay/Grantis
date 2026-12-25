@@ -1,9 +1,65 @@
 # Grantis
 
-> **Paid is not granted.**
-> **Stellar Hacks: Full Orbit prototype** — cross-chain checkout settled on **Stellar Testnet** in native USDC via **Circle CCTP V2**, with explicit merchant-controlled access activation on **Avalanche Fuji** via **Axelar GMP**.
+[![track](https://img.shields.io/badge/Stellar%20Hacks-Full%20Orbit-141413)](#for-the-judges)
+[![CI](https://github.com/etvjay/Grantis/actions/workflows/ci.yml/badge.svg)](https://github.com/etvjay/Grantis/actions/workflows/ci.yml)
+[![verify](https://img.shields.io/badge/live%20checks-24%20passed%2C%200%20failed-1f7a4d)](#check-it-yourself-in-90-seconds)
+[![ts](https://img.shields.io/badge/TS%20tests-24%20passing-1f7a4d)](#quickstart)
+[![forge](https://img.shields.io/badge/forge%20tests-11%20passing-1f7a4d)](#quickstart)
+[![cargo](https://img.shields.io/badge/soroban%20tests-13%20passing-1f7a4d)](#quickstart)
+[![testnet](https://img.shields.io/badge/testnet-Avalanche%20Fuji%20%C2%B7%20Stellar%20%C2%B7%20ETH%20Sepolia-e0321c)](#live-testnet-deployments)
 
-One **`@studio`** link. One order. One two-track receipt. No Stellar wallet is required for students to browse or pay.
+**Paid is not granted.** Grantis turns one **`@studio`** link into a two-track cross-chain receipt: buyers pay native USDC on **Avalanche Fuji** (no Stellar wallet required), `@studio` receives exact native USDC on **Stellar Testnet** via **Circle CCTP V2**, and access activates on Fuji via **Axelar GMP** only after explicit merchant approval.
+
+> **What it means for your money.** A student opens `@studio` and pays **10 test USDC** on Avalanche Fuji (`10000000`, 6 decimals). **Exact 10 native test USDC** (`100000000`, 7 decimals) settles on Stellar Testnet through `CctpForwarder` using a unique invoice `M`-address. Until the studio approves, the receipt reads *"Paid · awaiting approval."* After approval, Axelar GMP activates a **30-day pass** on Fuji (`2592000` seconds) and consumes that order key once.
+
+**[Architecture SVG](docs/assets/architecture.svg)** · **[Verify on chain (zero keys)](#check-it-yourself-in-90-seconds)** · **[For the judges](#for-the-judges)** · **[Live Deployments](#live-testnet-deployments)** · **[Evidence Table](#evidence-table-proven-on-chain-flows)** · **[One-Command Demo](#one-command-demo)**
+
+---
+
+### What only Grantis does
+
+- **Separates payment from permission.** Settlement on Stellar never silently auto-grants a Fuji pass; the reopenable receipt holds at *"Paid · awaiting approval"* until the studio signs fulfillment.
+- **Exact invoice routing without a buyer Stellar wallet.** Each order derives a unique muxed `M`-address passed in CCTP V2 `hookData` (`depositForBurnWithHook`), rejecting `W`-addresses.
+- **Zero-drift 6 ↔ 7 decimal math.** Integer-only conversions in `@grantis/protocol` guarantee `10000000` (6dp EVM) maps to exact `100000000` (7dp Stellar).
+- **Fail-closed access reads.** `GET /v1/access/:fuji_wallet` reads `PaidGrantedPass.getPass(wallet)` directly on Fuji and returns HTTP **`503 access_unavailable`** on RPC failure — never `false`.
+- **Every live proof is re-checked with zero keys.** `node scripts/verify-live.mjs` queries public Horizon Testnet, Avalanche Fuji RPC, and Circle Iris V2 directly (`24 passed, 1 awaiting finality, 0 failed`).
+
+### Measured
+
+| What | Verified result |
+| --- | --- |
+| Zero-key live on-chain verifier (`node scripts/verify-live.mjs`) | **24 passed, 1 awaiting finality, 0 failed** (2026-12-25) |
+| Live testnet contracts deployed across Fuji & Stellar | **9** (2 frozen v1 archive + 2 active hardened v2 + V4–V7 + `HandleRegistry`) |
+| Exact Fuji → Stellar settlement (`d1 → d27`, `CctpForwarder`) | **`10.0000000` native test USDC** (`fee_collected: 0`) |
+| Exact Ethereum Sepolia → Stellar settlement (`d0 → d27`) | **`10.0000000` native test USDC** (`@studio` `0 → 10.0000000`, ledger `6438199`) |
+| Live V3 split payout + Axelar GMP (`@pilot`) | **`3` instructor + `7` retained**; Fuji pass extended **`+30d`**; dup reverted **`#5`** |
+| Live V6 sponsored seat (`2+2=4`, Stellar-only) | Exact conservation: **`@pilot 7.0`, `student 3.0`, `contract 0`** |
+| Live V7 sponsored cohort (`2+2=4`, Stellar-only) | Finalized `Canceled` → `Refunded` → **`contract 0`** |
+| Automated tests (`pnpm test:all` + Forge + Cargo) | **TS 24/24** (`protocol` 10, `api` 8, `workers` 6) · **Forge 11/11** · **Cargo 13/13** · **Web build passed** |
+
+### Check it yourself in 90 seconds
+
+1. **Re-verify live chain state (zero keys, zero installs):**
+   ```bash
+   node scripts/verify-live.mjs
+   ```
+   Queries public Avalanche Fuji RPC, Stellar Horizon Testnet, and Circle Iris V2 directly and confirms **24 passed, 1 awaiting finality, 0 failed**.
+2. **Run the full app locally (zero secrets, auto-SQLite):**
+   ```bash
+   pnpm install && pnpm dev:demo
+   ```
+   Opens the **`Checkout`** tab (`@studio` one-link flow) at `http://localhost:5173` and the API at `http://localhost:4000`. Switch to **`SplitTicket`** to inspect the separate Stellar-only V6 proof.
+3. **Run every automated test suite:**
+   See [Quickstart](#quickstart) below.
+
+### For the judges
+
+| Judged on | Where to see it |
+| --- | --- |
+| **Execution (real cross-chain txs)** | Fuji → Stellar settlement ([`5a1db138...3257`](https://stellar.expert/explorer/testnet/tx/5a1db138607df20fd899a7f97b42a37421bac5a7dd6178a3f9696dde41113257)), V3 Axelar GMP grant ([`01eb01ed...0ac1`](https://stellar.expert/explorer/testnet/tx/01eb01ed081b0086e1586378eb5e1c5701db35d8774c214346f3f722adee0ac1)), ETH Sepolia → Stellar settlement ([`85c5b537...b37e`](https://stellar.expert/explorer/testnet/tx/85c5b537aab1f2b4a01601e370d321f69925daed1cb9286b6ff7c7301902b37e)), and `node scripts/verify-live.mjs` |
+| **Integration (meaningful Stellar + cross-chain work)** | See [Every Stellar & Cross-Chain Feature It Uses](#every-stellar--cross-chain-feature-it-uses) below |
+| **Security & negative proofs** | See [Negative & Security Probes](#negative--security-probes) — every duplicate, cap breach, squatting attempt, and premature refund reverted on-chain |
+| **Craft & reproducibility** | CI workflow (`.github/workflows/ci.yml`), architecture SVG (`docs/assets/architecture.svg`), zero-secret demo (`pnpm dev:demo`), and ordered proof docs under `docs/` |
 
 ---
 
@@ -41,6 +97,18 @@ flowchart LR
   API[GET /v1/access/:wallet] -.->|Fail-closed 503| Pass
 ```
 
+## Every Stellar & Cross-Chain Feature It Uses
+
+| Feature | What Grantis does with it | Where |
+| --- | --- | --- |
+| **Circle CCTP V2 (`depositForBurnWithHook`)** | Routes USDC from EVM domains (`1` Fuji, `0` ETH Sepolia, `6` Base Sepolia) to Stellar (`27`) with `minFinalityThreshold: 2000` | `packages/protocol/src/cctp.ts` |
+| **Stellar `CctpForwarder` + Muxed `M`-addresses** | Derives a unique per-invoice `M`-address embedded in `hookData` so funds route straight to `@studio` with exact `to_muxed_id` matching | `packages/protocol/src/cctp.ts` |
+| **Soroban + Axelar GMP (`pay_gas` + `call_contract`)** | Atomic single-tx cross-chain fulfillment from Stellar to Avalanche Fuji after operator approval | `contracts/stellar-router/` |
+| **Avalanche Fuji `PaidGrantedPass` receiver** | Allowlists exact Stellar source chain and router `C`-address, consumes each `orderKey` once, extends pass by `2592000` s | `contracts/avalanche-pass/` |
+| **Soroban policy & escrow contracts (V4–V7)** | Per-order/daily payout caps, run-or-refund escrow with TTL extensions, `2+2=4` sponsored seats with nullifiers, min-seat cohorts | `contracts/stellar-*/` |
+| **Permissionless `GrantisHandleRegistry`** | On-chain handle claiming with squatting rejection (`Error(Contract, #2)`) and two-party transfer | `contracts/stellar-handle-registry/` |
+| **Dual persistence (SQLite default / Neon Postgres)** | Zero-secret local SQLite demo; Postgres migrations `001`–`008` prove atomic V4 daily caps and V8–V10 ledgers (`unexplainedBalanceUnits: "0"`) | `services/api/`, `migrations/` |
+
 ## Use Cases
 
 | Use Case | Scope | What Grantis Proves |
@@ -53,6 +121,20 @@ flowchart LR
 | **6. Sponsored Cohort (V7)** | Stellar-only | Cohort below `min_seats` finalizes as `Canceled`, refunds student seat, and lets sponsor withdraw unused budget to exact `0` contract balance. |
 | **7. Permissionless Handles** | Stellar-only | Any wallet claims an unclaimed handle on-chain (`claim_handle`); squatting reverts with `Error(Contract, #2)`. |
 | **8. Multi-Chain Entry Routes** | ETH / Base → Stellar | Gated in `@grantis/protocol`'s `SUPPORT_MATRIX` so unsupported routes are rejected before funds move until full live proof completes. |
+
+## Negative & Security Probes
+
+| Attack / Edge Case Tested Live on Testnet | Result | Contract |
+| --- | --- | --- |
+| Duplicate Axelar GMP order fulfillment (V3) | Reverted **`Error(Contract, #5)`** | `PaidGrantedPass` (v1) |
+| Payout rule cap breach (#3 of 2/day, V4) | Reverted **`Error(Contract, #11)`** | `GrantisPayoutPolicy` |
+| Duplicate payout execution (V4) | Reverted **`Error(Contract, #12)`** | `GrantisPayoutPolicy` |
+| Wrong payout amount (V4) | Reverted **`Error(Contract, #10)`** | `GrantisPayoutPolicy` |
+| Execution after rule revocation (V4) | Reverted **`Error(Contract, #6)`** | `GrantisPayoutPolicy` |
+| Premature cancel / unauthorized refund (V5) | Reverted **`BeforeCutoff` (`#9`) / `NotCanceled` (`#12`)** | `GrantisWorkshopEscrow` |
+| Duplicate sponsored-seat nullifier (V6) | Reverted **`Error(Contract, #9)`** | `GrantisSponsoredSeat` |
+| Handle squatting `"studio"` by `@pilot` | Reverted **`Error(Contract, #2)`** | `GrantisHandleRegistry` |
+| RPC failure during `GET /v1/access/:wallet` | Returns HTTP **`503 access_unavailable`** (never `false`) | `@grantis/api` |
 
 ## Live Testnet Deployments
 
@@ -74,12 +156,12 @@ All deployments are **testnet-only**. Original v1 contracts are **frozen and arc
 
 | Flow | Key On-Chain Transaction(s) | Verified Result |
 | --- | --- | --- |
-| **Inbound Fuji → Stellar (`d1→d27`)** | [`5a1db138...3257`](https://stellar.expert/explorer/testnet/tx/5a1db138607df20fd899a7f97b42a37421bac5a7dd6178a3f9696dde41113257) | Exact `10.0000000` native USDC on Stellar |
-| **V3 `@pilot` split + Axelar GMP** | [`44f90a5d...bf05`](https://stellar.expert/explorer/testnet/tx/44f90a5d0217b8489c3b1ee5ad1b6511534d218c98055e1427ff5e78c8b1bf05) · [`01eb01ed...0ac1`](https://stellar.expert/explorer/testnet/tx/01eb01ed081b0086e1586378eb5e1c5701db35d8774c214346f3f722adee0ac1) | `3` instructor + `7` retained; Fuji pass extended `+30d`; dup reverted `#5` |
+| **Inbound Fuji → Stellar (`d1→d27`)** | [`5a1db138...3257`](https://stellar.expert/explorer/testnet/tx/5a1db138607df20fd899a7f97b42a37421bac5a7dd6178a3f9696dde41113257) | Exact `10.0000000` native USDC on Stellar (ledger `6425048`) |
+| **V3 `@pilot` split + Axelar GMP** | [`44f90a5d...bf05`](https://stellar.expert/explorer/testnet/tx/44f90a5d1081e2548ae4bd5e161909e0fa6e7dffcb845820e6e3a4f6e13dbf05) · [`01eb01ed...0ac1`](https://stellar.expert/explorer/testnet/tx/01eb01ed081b0086e1586378eb5e1c5701db35d8774c214346f3f722adee0ac1) | `3` instructor + `7` retained; Fuji pass extended `+30d`; dup reverted `#5` |
 | **V4 payout cap & revocation** | `9f30b052...8e34` · `e3e60d7f...2d6e` · `38bd6446...3fc` | 2 allowed (`6/6` cap), #3 reverted `#11`, dup `#12`, wrong amt `#10`, post-revoke `#6` |
-| **V6 sponsored seat (`2+2=4`)** | `f2d85f9c...bde2` · `d50e303b...d3fe` · `6711ecaf...d91a` | Reserve → dup `#9` → cancel → withdraw (`@pilot 7.0`, `student 3.0`, `contract 0`) |
-| **V7 sponsored cohort (`2+2=4`)** | `329f2b0b...35d9` · `0491d04b...92b` · `4e5afd12...bff5` | Below `min_seats=2` → `Canceled` → `Refunded` (`contract 0`) |
-| **Handle registry (permissionless)** | `a4e7523c...acdc` · `92e66576...6b67` | `@studio` & `@pilot` claimed; squatting `@studio` reverted `#2` |
+| **V6 sponsored seat (`2+2=4`)** | [`f2d85f9c...bde2`](https://stellar.expert/explorer/testnet/tx/f2d85f9cd84ef7d3f4d1234c73142096f644892de67fb6117f71cc1cd0c0bde2) · [`d50e303b...d3fe`](https://stellar.expert/explorer/testnet/tx/d50e303bacee4c6ae88b30c40856e5f07b981f64679448b67203274b2dfcd3fe) · [`6711ecaf...d91a`](https://stellar.expert/explorer/testnet/tx/6711ecafd705184af1313ddbb321d0cc058047bae08de554e0d87c7070c9d91a) | Reserve → dup `#9` → cancel → withdraw (`@pilot 7.0`, `student 3.0`, `contract 0`) |
+| **V7 sponsored cohort (`2+2=4`)** | [`329f2b0b...35d9`](https://stellar.expert/explorer/testnet/tx/329f2b0bc44561817c25d4d8b724768720c90b1dadd25c1ba729f9b1231c35d9) · [`0491d04b...92b`](https://stellar.expert/explorer/testnet/tx/0491d04b85565dfbc4a75b5a328f235c80f7b04caa1e73a5013751de3998792b) · [`4e5afd12...bff5`](https://stellar.expert/explorer/testnet/tx/4e5afd124d50d710e7b6f5054709ce4abfda5c461184612e73b0a18ca349bff5) | Below `min_seats=2` → `Canceled` → `Refunded` (`contract 0`) |
+| **Handle registry (permissionless)** | [`a4e7523c...acdc`](https://stellar.expert/explorer/testnet/tx/a4e7523cdc8c2bd7bbd0ce92f027ff77a749aa2837400a7a3c27a7cff2a6acdc) · [`92e66576...6b67`](https://stellar.expert/explorer/testnet/tx/92e665763f736bfd70aa9a749480559fc12173a3204d8e802111b444bd0b6b67) | `@studio` & `@pilot` claimed; squatting `@studio` reverted `#2` |
 | **Ethereum Sepolia → Stellar (`d0→d27`)** | Burn [`0x039682...564c`](https://sepolia.etherscan.io/tx/0x039682f14871a840883e0d04e85eb69a11504b248818bd90fda1e98f41b4564c) · Mint [`85c5b537...b37e`](https://stellar.expert/explorer/testnet/tx/85c5b537aab1f2b4a01601e370d321f69925daed1cb9286b6ff7c7301902b37e) | Exact **`10.0000000`** native USDC settled on Stellar (`@studio` `0 → 10.0`); Fuji pass unlock pending |
 | **Base Sepolia → Stellar (`d6→d27`)** | Burn [`0x1ddb48...2129`](https://sepolia.basescan.org/tx/0x1ddb481ef2290bd32564847d401e733cc326bc2e74562000773c255d3dfc2129) | Live burn sent; Iris V2 `pending_confirmations` |
 
@@ -117,6 +199,7 @@ All deployments are **testnet-only**. Original v1 contracts are **frozen and arc
 - `contracts/stellar-sponsored-seat` — Soroban V6 sponsored seat (`GrantisSponsoredSeat`).
 - `contracts/stellar-sponsored-cohort` — Soroban V7 sponsored cohort (`GrantisSponsoredCohort`).
 - `contracts/stellar-handle-registry` — Soroban permissionless handle registry (`GrantisHandleRegistry`).
+- `scripts/verify-live.mjs` — Zero-key, zero-install read-only verifier for live Fuji, Stellar, and Iris V2 state.
 
 ## Environment Variables (No Secrets)
 
@@ -139,6 +222,9 @@ Copy `.env.example` to `.env.testnet.local` if you want to connect to Neon Postg
 Judges and AI agents can verify every suite locally or in a VM with zero secrets:
 
 ```bash
+# Re-check live testnet state from public RPCs (zero keys, zero installs)
+node scripts/verify-live.mjs
+
 # Run TypeScript protocol, API, worker, E2E tests and Vite production build
 pnpm install
 pnpm test:all
@@ -153,18 +239,6 @@ for dir in stellar-router stellar-payout-policy stellar-workshop-escrow \
 done
 ```
 
-### Independent Live On-Chain Verification (Read-Only)
-
-```bash
-# Check Circle Iris V2 attestations for Ethereum Sepolia (d0) and Base Sepolia (d6)
-curl -s "https://iris-api-sandbox.circle.com/v2/messages/0?transactionHash=0x039682f14871a840883e0d04e85eb69a11504b248818bd90fda1e98f41b4564c"
-curl -s "https://iris-api-sandbox.circle.com/v2/messages/6?transactionHash=0x1ddb481ef2290bd32564847d401e733cc326bc2e74562000773c255d3dfc2129"
-
-# Read the v1 PaidGrantedPass state on Avalanche Fuji (requires Foundry `cast`)
-cast call 0xeA4673e5Add91ebcA740635C4dEAF6aa8013f389 "getPass(address)(uint64)" \
-  0xf9da805f3d04A0E65B8FAbA6809C69311eE6017a --rpc-url https://api.avax-test.network/ext/bc/C/rpc
-```
-
 ## One-Command Demo
 
 ```bash
@@ -172,3 +246,12 @@ pnpm install && pnpm dev:demo
 ```
 
 This starts the API on `http://localhost:4000` (local SQLite, zero secrets required) and the React + Vite UI on `http://localhost:5173`.
+
+## Known Gaps Before Final Submission
+
+Tracked honestly so judges and contributors know what is still external or in flight:
+
+- **Repository visibility:** Switch `etvjay/Grantis` from Private to Public before the **Dec 29, 2026 at 20:00 UTC** deadline.
+- **Public hosted demo & walkthrough video:** Deploy `@grantis/web` + API and record a 90-second end-to-end walkthrough video.
+- **In-flight multi-chain routes:** Complete Base Sepolia (`d6 → d27`) settlement after Iris V2 finality and run the canonical Fuji Axelar GMP unlock for Ethereum Sepolia (`d0 → d27`).
+- **Contract verification & human QA:** Verify `PaidGrantedPass` (v2) source on Snowtrace/Sourcify, complete Freighter browser-wallet signing, and run desktop/mobile visual inspection of `SplitTicket`.

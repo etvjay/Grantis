@@ -14,6 +14,7 @@
     "recover:order": "node services/workers/dist/recoverOrder.js",
     "dev:web": "pnpm --filter @grantis/web dev",
     "dev:demo": "pnpm start:api & pnpm dev:web",
+    "verify:live": "node scripts/verify-live.mjs",
     "test:all": "pnpm test:protocol && pnpm test:api && pnpm test:workers && pnpm build:web"
   }
 }
