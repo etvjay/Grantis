@@ -1,0 +1,67 @@
+# Grantis — Unified Concept, Story & Current State
+
+**Last saved:** 2026-12-25
+**Repo:** [`etvjay/Grantis`](https://github.com/etvjay/Grantis) (**main**, currently private; switch to public before Dec 29, 2026 at 20:00 UTC)
+**Hackathon:** Stellar Hacks: Full Orbit — *The '26 Mixtape* ("Stellar got connected": Circle CCTP V2 + Axelar GMP)
+**Core invariant:** **Paid is not granted.** Payment completion and fulfillment completion are separate facts tied to one order and one reopenable receipt.
+
+---
+
+## 1. Unified Story (Concept, Problem, Purpose)
+
+- **Concept:** Grantis sells **fulfilled outcomes**, not a bridge transfer. A studio shares one checkout link. A buyer pays USDC from a supported wallet, the studio receives exact USDC on Stellar, and the order is complete only when the studio fulfills what it promised (in v1/v2: an active 30-day access pass on Avalanche Fuji).
+- **Use of the ID (`@studio`, `@pilot`):** Identifies the **merchant**, never controls the buyer's wallet. Lets a studio share one stable name instead of a payout `G`-account, network name, and pass contract. Each invoice freezes those terms and derives a unique numeric tag on the Stellar `M`-address so identical `10 USDC` sales stay distinct. Neither the handle nor the receipt link grants access; only the verified active pass (and SIWE session ownership) does.
+- **Problem it solves:** *"I paid, but I still can't get in."* Payment and fulfillment are distinct events. Grantis binds both to one order so the buyer knows whether to wait and the studio knows whether to approve/retry without screenshots, guesswork, or charging twice.
+- **Why it isn't Avalanche-only:** Circle CCTP V2 supports native USDC on Base, Ethereum, Arbitrum, Avalanche, and Stellar. Today, **Avalanche Fuji ↔ Stellar Testnet** is the proven live route. Base Sepolia is the logical next payment source (keeping Stellar settlement and the Fuji pass) — unsupported combinations are rejected *before* funds move.
+- **Hackathon framing:** *"Pay on one chain, unlock a membership on another"* alone is weak (Unlock already offers that). Grantis's decisive demo is **what happens after something goes wrong**: the buyer paid, the pass is still inactive, and the studio finishes the original order without a second charge or a duplicate 30-day grant.
+
+---
+
+## 2. Verified Live Testnet Baseline (Deployed Contracts Frozen)
+
+| Component | Network | Address / Proof |
+| --- | --- | --- |
+| `PaidGrantedPass` (deployed v1, unchanged) | Avalanche Fuji (`43113`) | `0xeA4673e5Add91ebcA740635C4dEAF6aa8013f389` |
+| `PaidGrantedRouter` (deployed v1, unchanged) | Stellar Testnet | `CC24A5VBX2EGRLH5SREUES6NIULCZL56G2YDHPTY26V7IIUQVUJDTCRD` |
+| Shared `routeHash` | Both | `0xbbeef3e9c69438532cb7fbf05979ad885a6f5f9d77e2f9e6199e49cd917d35c5` |
+| `@studio` payout `G`-account | Stellar Testnet | `GARWEYGOAWKEUAWSNCPO4ZQXFBDUZO2232HNHLSIRGSBM6LPCQDFYSBR` |
+| `@pilot` payout `G`-account | Stellar Testnet | `GDDIRLAED22NWKI5GUCWTXF6NR4OUTCGI7Q2JVG2WW56HVXFFDHMF3V5` |
+| Neon Postgres | `aws-us-east-2` | Project `wispy-haze-04230548` (migrations `001`–`004`, 8 live tables) |
+
+### Proven Live On-Chain Flows
+1. **Inbound `@studio` (`Fuji 1 → Stellar 27`):** `0x99d7a5ea...0f40` → Iris complete → Stellar `mint_and_forward` `5a1db138...3257` (`10.0000000` USDC, tag `1`).
+2. **Fulfillment (`Stellar → Fuji` via Axelar GMP):** `533d4753...4ed2` → Fuji `getPass` `active: true`, `expiresAt: 1800740966` (`2027-01-23T21:49:26.000Z`, exact `2592000s`).
+3. **Outbound round-trip (`Stellar 27 → Fuji 1`):** Approve `9be1f746...ef1be` → Burn `247f5449...7dd2` → Iris complete → Fuji `receiveMessage` `0x61008433...ec70` (`20.000000` USDC restored).
+4. **Inbound `@pilot` isolation (`Fuji 1 → Stellar 27`):** Burn `0x7fcbebc8...48d84` → Stellar `mint_and_forward` `e3c3fb5d...9793` (`@pilot` `10.0000000`, `@studio` remained `0.0000000`).
+5. **Members-only resource gate (`GET /v1/members/pilot/resource`):** Requires SIWE wallet-ownership session (`HttpOnly; SameSite=Strict` cookie or Bearer) + merchant-scoped unexpired grant + live Fuji `getPass(sessionWallet)`. `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `POST /v1/auth/logout`.
+6. **Durable worker & recovery:** `services/workers/src/daemon.ts` runs full async Postgres reconciliation and resumes durable cursors from Neon; `pnpm recover:order <id>` recovers stalled orders without another burn.
+
+---
+
+## 3. Repository Code Checkpoint (`main` at `d2ec6bb`)
+
+- `packages/protocol`: **10/10** tests passed (unit math, `M`-address, CCTP V2 codec, ABI grant payload, outbound helper, `SUPPORT_MATRIX`).
+- `services/api`: **8/8** tests passed (orders, unpaid guard, live Fuji access `503` guard, SIWE auth, `OPERATOR_API_TOKEN` guard, members-only SIWE gate, delegation policy evaluator, SEP-2 federation, Ed25519 private membership credentials).
+- `services/workers`: **6/6** tests passed (two-track E2E, strict SAC/deadline verifier, real ledger `6425048` XDR map decoder, Iris poller).
+- `contracts/avalanche-pass`: **11/11** Forge tests passed (source code includes `setPaused` + two-step `transferAdmin`/`acceptAdmin` for future separately versioned deploy; live testnet remains v1).
+- `contracts/stellar-router`: **3/3** Cargo tests passed (source code includes `set_paused` + `extend_ttl`; live testnet remains v1).
+- `apps/web`: TypeScript + Vite build passed (Checkout with privacy notice, Receipt, Studio Queue with passkey UI, Registry & Support Matrix tab).
+
+### Key Documentation
+- [`README.md`](../README.md) — Audience, env vars (no secrets), one-command `pnpm dev:demo`
+- [`docs/live-testnet-proof.md`](live-testnet-proof.md) — Complete ordered `@studio` + outbound proofs with Snowtrace / Stellar Expert / Axelarscan links
+- [`docs/pilot-e2e-receipt.md`](pilot-e2e-receipt.md) — Redacted `@pilot` settlement & isolation proof
+- [`docs/privacy-and-data-map.md`](privacy-and-data-map.md) — Public vs. off-chain data map, decision gate, retention, GDPR checklist
+
+---
+
+## 4. Next Roadmap (V3 & V4 — Proposed)
+
+- **V3 — Pay the people behind the sale (Split fulfillment on Stellar):**
+  A student pays `@studio` `10` test USDC on Fuji for a workshop. Once `10` arrives on Stellar, the studio approves a `3 USDC` payout to the guest instructor and keeps `7`. Same order receipt proves **one incoming payment and exactly one instructor payout**, even after a pause and retry.
+- **V4 — Rule-based payout delegation:**
+  Studio sets the rule once (*"Pay this instructor 3 USDC per settled workshop order, up to 30 USDC/day, until Friday"*). On the 11th sale, payment is recorded but payout stops for manual approval instead of exceeding the cap.
+- **Before Dec 29, 2026 at 20:00 UTC:**
+  1. Have an independent `@pilot` operator resolve a paid-but-pending order unaided and record their answer (*"Would you use this instead of what you do today?"*).
+  2. Switch [`etvjay/Grantis`](https://github.com/etvjay/Grantis) to **Public** and submit repo URL, `README.md`, contract IDs, and tx hashes.
+  3. Optional: record short walkthrough video (Checkout → paid-but-pending Receipt → Studio Queue → active Fuji pass).
