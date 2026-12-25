@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" width="980" height="420" role="img" aria-label="Grantis Cross-Chain Architecture Diagram">
+  <defs>
+    <style>
+      .bg { fill: #0f1419; }
+      .panel { fill: #161d24; stroke: #2b3847; stroke-width: 1.5; rx: 12; }
+      .panel-accent { fill: #15221d; stroke: #2f855a; stroke-width: 1.5; rx: 12; }
+      .panel-amber { fill: #231e14; stroke: #b7791f; stroke-width: 1.5; rx: 12; }
+      .title { font: 700 20px system-ui, -apple-system, sans-serif; fill: #f3f6f9; }
+      .subtitle { font: 500 12px system-ui, -apple-system, sans-serif; fill: #9fb0c2; }
+      .box-title { font: 700 13px system-ui, -apple-system, sans-serif; fill: #f3f6f9; }
+      .box-text { font: 500 11px system-ui, -apple-system, sans-serif; fill: #c6d2de; }
+      .badge { font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #7ee787; }
+      .badge-amber { font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #f6ad55; }
+      .edge-label { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #e6edf3; }
+      .edge-sub { font: 500 9.5px system-ui, -apple-system, sans-serif; fill: #9fb0c2; }
+      .line-blue { stroke: #58a6ff; stroke-width: 2.2; fill: none; }
+      .line-green { stroke: #3fb950; stroke-width: 2.2; fill: none; }
+      .line-amber { stroke: #d29922; stroke-width: 2; stroke-dasharray: 5 4; fill: none; }
+    </style>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#58a6ff"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3fb950"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d29922"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="980" height="420" rx="16"/>
+
+  <!-- Header -->
+  <text x="32" y="38" class="title">Grantis — "Paid is not granted."</text>
+  <text x="32" y="58" class="subtitle">Cross-chain checkout settled on Stellar Testnet via Circle CCTP V2, explicitly approved via Axelar GMP before activating access on Avalanche Fuji.</text>
+
+  <!-- Primary Flow Container -->
+  <rect x="24" y="76" width="932" height="218" class="panel" opacity="0.55"/>
+  <text x="40" y="98" class="badge">PRIMARY FLOW · @studio ONE-LINK CHECKOUT (NO STELLAR WALLET NEEDED FOR BUYER)</text>
+
+  <!-- Node 1: Buyer on EVM -->
+  <rect x="40" y="114" width="188" height="126" class="panel"/>
+  <text x="54" y="138" class="box-title">1. Buyer (EVM Wallet)</text>
+  <text x="54" y="157" class="box-text">Opens @studio link</text>
+  <text x="54" y="174" class="box-text">Pays 10 test USDC</text>
+  <text x="54" y="191" class="box-text">(6 decimals: 10000000)</text>
+  <text x="54" y="213" class="badge">LIVE: Fuji (d1)</text>
+  <text x="54" y="227" class="badge-amber">IN FLIGHT: ETH(d0) Base(d6)</text>
+
+  <!-- Edge 1 -> 2: CCTP V2 -->
+  <path d="M 228 164 L 308 164" class="line-blue" marker-end="url(#arrow-blue)"/>
+  <text x="268" y="146" text-anchor="middle" class="edge-label">CCTP V2</text>
+  <text x="268" y="158" text-anchor="middle" class="edge-sub">d1 → d27 (f=2000)</text>
+  <text x="268" y="180" text-anchor="middle" class="edge-sub">hookData: M-addr</text>
+
+  <!-- Node 2: Stellar Testnet Settlement -->
+  <rect x="312" y="114" width="212" height="126" class="panel-accent"/>
+  <text x="326" y="138" class="box-title">2. Stellar Testnet</text>
+  <text x="326" y="157" class="box-text">CctpForwarder mints</text>
+  <text x="326" y="174" class="box-text">exact 10 native test USDC</text>
+  <text x="326" y="191" class="box-text">(7 decimals: 100000000)</text>
+  <text x="326" y="213" class="box-text">Matched by invoice M-address</text>
+  <text x="326" y="228" class="badge">C-addr: CA66Q2...4VSZ</text>
+
+  <!-- Edge 2 -> 3: Operator approval -->
+  <path d="M 524 164 L 604 164" class="line-green" marker-end="url(#arrow-green)"/>
+  <text x="564" y="146" text-anchor="middle" class="edge-label">Approve</text>
+  <text x="564" y="158" text-anchor="middle" class="edge-sub">Receipt: "Paid ·</text>
+  <text x="564" y="180" text-anchor="middle" class="edge-sub">awaiting approval"</text>
+
+  <!-- Node 3: Soroban Router -->
+  <rect x="608" y="114" width="144" height="126" class="panel-accent"/>
+  <text x="622" y="138" class="box-title">3. Soroban Router</text>
+  <text x="622" y="157" class="box-text">PaidGrantedRouter</text>
+  <text x="622" y="174" class="box-text">pay_gas +</text>
+  <text x="622" y="190" class="box-text">call_contract</text>
+  <text x="622" y="206" class="box-text">(1 atomic tx)</text>
+  <text x="622" y="228" class="badge">v2: CBBAYN...4TZD</text>
+
+  <!-- Edge 3 -> 4: Axelar GMP -->
+  <path d="M 752 164 L 814 164" class="line-green" marker-end="url(#arrow-green)"/>
+  <text x="783" y="146" text-anchor="middle" class="edge-label">Axelar</text>
+  <text x="783" y="158" text-anchor="middle" class="edge-sub">GMP</text>
+  <text x="783" y="180" text-anchor="middle" class="edge-sub">ABI payload</text>
+
+  <!-- Node 4: Fuji Pass -->
+  <rect x="818" y="114" width="122" height="126" class="panel"/>
+  <text x="830" y="138" class="box-title">4. Fuji Pass</text>
+  <text x="830" y="157" class="box-text">PaidGrantedPass</text>
+  <text x="830" y="174" class="box-text">1-time orderKey</text>
+  <text x="830" y="191" class="box-text">+30 day access</text>
+  <text x="830" y="208" class="box-text">(2592000 sec)</text>
+  <text x="830" y="228" class="badge">v2: 0x5803...593e</text>
+
+  <!-- Bottom Guarantee bar inside primary box -->
+  <text x="40" y="274" class="edge-sub">READ PATH:  GET /v1/access/:fuji_wallet  →  reads PaidGrantedPass.getPass(wallet) directly on Fuji  ·  returns HTTP 503 access_unavailable on read failure (never false).</text>
+
+  <!-- Secondary Stellar-Only Modules -->
+  <rect x="24" y="310" width="932" height="88" class="panel-amber" opacity="0.7"/>
+  <text x="40" y="330" class="badge-amber">SECONDARY STELLAR-ONLY MODULES (EXPLICITLY SEPARATE · NOT BRIDGED BACK TO FUJI)</text>
+
+  <rect x="40" y="340" width="170" height="44" class="panel"/>
+  <text x="52" y="359" class="box-title" style="font-size:11.5px;">V4 PayoutPolicy</text>
+  <text x="52" y="375" class="box-text" style="font-size:10px;">Per-order &amp; daily cap</text>
+
+  <rect x="224" y="340" width="170" height="44" class="panel"/>
+  <text x="236" y="359" class="box-title" style="font-size:11.5px;">V5 WorkshopEscrow</text>
+  <text x="236" y="375" class="box-text" style="font-size:10px;">Run-or-refund cutoff</text>
+
+  <rect x="408" y="340" width="174" height="44" class="panel"/>
+  <text x="420" y="359" class="box-title" style="font-size:11.5px;">V6 SponsoredSeat</text>
+  <text x="420" y="375" class="box-text" style="font-size:10px;">2+2=4 split · nullifier</text>
+
+  <rect x="596" y="340" width="174" height="44" class="panel"/>
+  <text x="608" y="359" class="box-title" style="font-size:11.5px;">V7 SponsoredCohort</text>
+  <text x="608" y="375" class="box-text" style="font-size:10px;">Min-seat cohort refund</text>
+
+  <rect x="784" y="340" width="156" height="44" class="panel"/>
+  <text x="796" y="359" class="box-title" style="font-size:11.5px;">HandleRegistry</text>
+  <text x="796" y="375" class="box-text" style="font-size:10px;">Permissionless claims</text>
+</svg>
