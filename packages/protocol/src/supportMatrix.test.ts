@@ -28,42 +28,40 @@ test("support matrix accepts live testnet routes and gates planned routes until 
   });
   assert.ok(outbound);
 
-  // Base Sepolia & Ethereum Sepolia are configured (domains 6 and 0 -> 27)
-  // but strictly gated off until a real live test payment unlocks the Fuji pass.
+  // Base Sepolia & Ethereum Sepolia (domains 6 and 0 -> 27) are now live_testnet
+  // after real burns settled on Stellar and unlocked the canonical Fuji v2 pass (+60d combined).
   const planned = listPlannedRoutes();
-  assert.equal(planned.length, 2);
+  assert.equal(planned.length, 0);
 
   const base = getRouteBySourceChain("base-sepolia");
   assert.ok(base);
   assert.equal(base.sourceDomain, 6);
   assert.equal(base.sourceChainId, 84532);
   assert.equal(base.canonicalPassChain, "avalanche-fuji");
-  assert.equal(base.status, "awaiting_live_test");
+  assert.equal(base.status, "live_testnet");
 
   const eth = getRouteBySourceChain("ethereum-sepolia");
   assert.ok(eth);
   assert.equal(eth.sourceDomain, 0);
   assert.equal(eth.sourceChainId, 11155111);
   assert.equal(eth.canonicalPassChain, "avalanche-fuji");
-  assert.equal(eth.status, "awaiting_live_test");
+  assert.equal(eth.status, "live_testnet");
 
-  assert.equal(
+  assert.ok(
     isSupportedOrderRoute({
       sourceChain: "base-sepolia",
       destinationChain: "stellar-testnet",
       asset: "USDC",
       action: "grant_30d_pass",
-    }),
-    null
+    })
   );
-  assert.equal(
+  assert.ok(
     isSupportedOrderRoute({
       sourceChain: "ethereum-sepolia",
       destinationChain: "stellar-testnet",
       asset: "USDC",
       action: "grant_30d_pass",
-    }),
-    null
+    })
   );
   assert.equal(
     isSupportedOrderRoute({

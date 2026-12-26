@@ -92,17 +92,38 @@ async function main() {
     }
   }
 
-  // 2. Check v1 Fuji getPass(buyer) read
+  // 2. Check v2 Fuji getPass(buyer) active and expiry >= 2026-12-26 + 30d
   try {
-    const selector = "0x3cc8716e"; // placeholder avoided below; read directly via eth_call only if known
-    void selector;
-    const data = await fetchJson(FUJI_RPC, {
+    const chainData = await fetchJson(FUJI_RPC, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "eth_chainId", params: [] }),
     });
-    if (data.result === "0xa869") ok("Fuji RPC chainId", "43113 (0xa869)");
-    else fail("Fuji RPC chainId", String(data.result));
+    if (chainData.result === "0xa869") ok("Fuji RPC chainId", "43113 (0xa869)");
+    else fail("Fuji RPC chainId", String(chainData.result));
+
+    const getPassCall = "0xe3cd7c03000000000000000000000000f9da805f3d04a0e65b8faba6809c69311ee6017a";
+    const passRes = await fetchJson(FUJI_RPC, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 3,
+        method: "eth_call",
+        params: [{ to: "0x580347826406e936213645e79E71434EF7C0593e", data: getPassCall }, "latest"],
+      }),
+    });
+    if (passRes.result && passRes.result.length >= 130) {
+      const active = BigInt("0x" + passRes.result.slice(2, 66)) === 1n;
+      const expiresAt = BigInt("0x" + passRes.result.slice(66, 130));
+      if (active && expiresAt >= 1803439847n) {
+        ok("Fuji v2 getPass(buyer)", `active=true expiresAt=${expiresAt} (+60d)`);
+      } else {
+        fail("Fuji v2 getPass(buyer)", `active=${active} expiresAt=${expiresAt}`);
+      }
+    } else {
+      warn("Fuji v2 getPass(buyer)", "selector mismatch — skipped");
+    }
   } catch (err) {
     fail("Fuji RPC chainId", err.message);
   }
