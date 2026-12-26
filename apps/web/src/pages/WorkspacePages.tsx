@@ -1,0 +1,213 @@
+import { useEffect, useState } from "react";
+import {
+  ArrowCounterClockwiseIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  CopyIcon,
+  HourglassIcon,
+  IdentificationBadgeIcon,
+  ReceiptIcon,
+} from "@phosphor-icons/react";
+import {
+  loadDemoOrders,
+  resetDemoOrders,
+  statusBadgeKey,
+  statusHeadline,
+  updateDemoOrderStatus,
+  type DemoOrder,
+} from "../state/demoOrders";
+import { WorkspaceHeader } from "../components/AppHeader";
+
+interface WorkspaceProps {
+  onNavigate: (to: string) => void;
+  connectedWallet: string | null;
+  connectedChainLabel: string | null;
+  freighterAddress: string | null;
+  onConnectEvm: () => void;
+  onConnectFreighter: () => void;
+}
+
+function useSyncedOrders() {
+  const [orders, setOrders] = useState<DemoOrder[]>(() => loadDemoOrders());
+  useEffect(() => {
+    const sync = () => setOrders(loadDemoOrders());
+    window.addEventListener("storage", sync);
+    window.addEventListener("grantis-orders-updated", sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("grantis-orders-updated", sync);
+    };
+  }, []);
+  return orders;
+}
+
+export function BuyerTicketsPage(props: WorkspaceProps) {
+  const orders = useSyncedOrders();
+  const pending = orders.filter((o) => o.status === "paid_awaiting_approval" || o.status === "confirming");
+  const active = orders.filter((o) => o.status === "active");
+
+  return (
+    <div className="gr-app-shell">
+      <WorkspaceHeader workspace="tickets" {...props} />
+      <main className="gr-app-inner">
+        <div className="gr-demo-banner">Demo workspace · local browser state</div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16, marginBottom: 24 }}>
+          <div>
+            <span className="gr-eyebrow">Buyer workspace</span>
+            <h1 className="gr-display gr-display-md" style={{ marginTop: 6 }}>My tickets</h1>
+          </div>
+          <button type="button" className="gr-btn-copper" onClick={() => props.onNavigate("/@studio")}>
+            Pay @studio pass
+          </button>
+        </div>
+
+        <div className="gr-plate" data-level="1" style={{ padding: 20, marginBottom: 18 }}>
+          <h2 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 500 }}>
+            Pending approval ({pending.length})
+          </h2>
+          {pending.length === 0 ? (
+            <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)" }}>
+              No pending tickets yet. Open <span className="gr-mono">/@studio</span> to create one.
+            </p>
+          ) : (
+            pending.map((o) => (
+              <div key={o.orderId} className="gr-aud-row">
+                <div>
+                  <div className="gr-mono" style={{ fontSize: 13 }}>{o.orderId}</div>
+                  <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>@{o.handle} · {o.sourceChainLabel}</div>
+                </div>
+                <div>
+                  <span className="gr-state" data-state={statusBadgeKey(o.status)}>
+                    <HourglassIcon size={15} aria-hidden="true" />
+                    {statusHeadline(o.status)}
+                  </span>
+                </div>
+                <button type="button" className="gr-inline-link" onClick={() => props.onNavigate(`/r/${o.orderId}`)}>
+                  Open receipt <ArrowRightIcon size={13} aria-hidden="true" />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="gr-plate" data-level="1" style={{ padding: 20 }}>
+          <h2 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 500 }}>
+            Active passes ({active.length})
+          </h2>
+          {active.length === 0 ? (
+            <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)" }}>
+              No active passes yet.
+            </p>
+          ) : (
+            active.map((o) => (
+              <div key={o.orderId} className="gr-aud-row">
+                <div>
+                  <div className="gr-mono" style={{ fontSize: 13 }}>{o.orderId}</div>
+                  <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>@{o.handle} · Avalanche Fuji (+30d)</div>
+                </div>
+                <div>
+                  <span className="gr-state" data-state="active">
+                    <IdentificationBadgeIcon size={16} aria-hidden="true" />
+                    Access active
+                  </span>
+                </div>
+                <button type="button" className="gr-inline-link" onClick={() => props.onNavigate(`/r/${o.orderId}`)}>
+                  Open receipt <ArrowRightIcon size={13} aria-hidden="true" />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export function StudioQueuePage(props: WorkspaceProps) {
+  const orders = useSyncedOrders();
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  async function copyShareLink() {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/@studio`);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      // Ignore clipboard failures.
+    }
+  }
+
+  return (
+    <div className="gr-app-shell">
+      <WorkspaceHeader workspace="studio" {...props} />
+      <main className="gr-app-inner">
+        <div className="gr-demo-banner">Demo studio queue · synced across tabs</div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16, marginBottom: 24 }}>
+          <div>
+            <span className="gr-eyebrow gr-eyebrow-copper">Studio workspace · @studio</span>
+            <h1 className="gr-display gr-display-md" style={{ marginTop: 6 }}>Approval queue</h1>
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" className="gr-btn-copper" onClick={copyShareLink}>
+              {copiedLink ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
+              {copiedLink ? "Copied /@studio link" : "Copy checkout link"}
+            </button>
+            <button type="button" className="gr-btn-ghost" onClick={resetDemoOrders}>
+              <ArrowCounterClockwiseIcon size={15} />
+              Reset demo
+            </button>
+          </div>
+        </div>
+
+        <div className="gr-plate" data-level="1" style={{ padding: 20 }}>
+          {orders.map((o) => (
+            <div key={o.orderId} className="gr-aud-row" style={{ gridTemplateColumns: "1.4fr 1.2fr auto" }}>
+              <div>
+                <div className="gr-mono" style={{ fontSize: 13.5 }}>{o.orderId}</div>
+                <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
+                  {o.amountUsdc} USDC from {o.sourceChainLabel} → Fuji {o.buyerWallet}
+                </div>
+              </div>
+              <div>
+                <span className="gr-state" data-state={statusBadgeKey(o.status)}>
+                  <ReceiptIcon size={15} aria-hidden="true" />
+                  {statusHeadline(o.status)}
+                </span>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                {o.status === "paid_awaiting_approval" && (
+                  <>
+                    <button
+                      type="button"
+                      className="gr-btn-copper"
+                      style={{ padding: "6px 12px", fontSize: 12.5 }}
+                      onClick={() => updateDemoOrderStatus(o.orderId, "active")}
+                    >
+                      Approve &amp; dispatch (demo)
+                    </button>
+                    <button
+                      type="button"
+                      className="gr-btn-ghost"
+                      style={{ padding: "6px 10px", fontSize: 12.5 }}
+                      onClick={() => updateDemoOrderStatus(o.orderId, "declined")}
+                    >
+                      Decline
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="gr-btn-ghost"
+                  style={{ padding: "6px 10px", fontSize: 12.5 }}
+                  onClick={() => props.onNavigate(`/r/${o.orderId}`)}
+                >
+                  Receipt
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </main>
+    </div>
+  );
+}

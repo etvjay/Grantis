@@ -9,8 +9,16 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/newsreader": "^6.0.0",
+    "@fontsource/instrument-serif": "^6.0.0",
+    "@phosphor-icons/react": "2.1.10",
+    "@stellar/freighter-api": "^6.0.2",
+    "geist": "^1.10.0",
+    "lucide-react": "^1.96.0",
+    "motion": "^15.0.3",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "viem": "^2.58.15"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",

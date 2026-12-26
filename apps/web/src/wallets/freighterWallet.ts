@@ -1,0 +1,94 @@
+import {
+  getNetwork,
+  isConnected,
+  requestAccess,
+  signTransaction,
+} from "@stellar/freighter-api";
+
+export const STELLAR_TESTNET_PASSPHRASE = "Test SDF Network ; September 2015";
+export const STELLAR_TESTNET_RPC_URL = "https://soroban-testnet.stellar.org";
+
+export interface FreighterSession {
+  address: string;
+  network: string;
+  networkPassphrase: string;
+  isTestnet: boolean;
+}
+
+export async function connectFreighterWallet(): Promise<FreighterSession> {
+  const conn = await isConnected();
+  if (conn.error || !conn.isConnected) {
+    throw new Error(
+      "Freighter browser extension not detected. You can still browse receipts and proofs with no wallet."
+    );
+  }
+
+  const access = await requestAccess();
+  if (access.error || !access.address) {
+    throw new Error(access.error?.message || "Freighter access was declined.");
+  }
+
+  const net = await getNetwork();
+  if (net.error) {
+    throw new Error(net.error.message || "Could not read Freighter network.");
+  }
+
+  const isTestnet = net.networkPassphrase === STELLAR_TESTNET_PASSPHRASE;
+  return {
+    address: access.address,
+    network: net.network,
+    networkPassphrase: net.networkPassphrase,
+    isTestnet,
+  };
+}
+
+export async function signStellarTransactionXdr(
+  transactionXdr: string,
+  address: string
+): Promise<{ signedTxXdr: string; signerAddress: string }> {
+  const res = await signTransaction(transactionXdr, {
+    networkPassphrase: STELLAR_TESTNET_PASSPHRASE,
+    address,
+  });
+  if (res.error || !res.signedTxXdr) {
+    throw new Error(res.error?.message || "Freighter declined to sign the transaction.");
+  }
+  return {
+    signedTxXdr: res.signedTxXdr,
+    signerAddress: res.signerAddress || address,
+  };
+}
+
+export async function submitSignedStellarXdr(
+  signedTxXdr: string,
+  rpcUrl: string = STELLAR_TESTNET_RPC_URL
+): Promise<{ txHash: string; status: string }> {
+  const res = await fetch(rpcUrl, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "sendTransaction",
+      params: { transaction: signedTxXdr },
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Soroban RPC returned HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as {
+    result?: { hash?: string; status?: string; errorResultXdr?: string };
+    error?: { message?: string };
+  };
+  if (data.error?.message) {
+    throw new Error(data.error.message);
+  }
+  const hash = data.result?.hash;
+  if (!hash) {
+    throw new Error("Soroban RPC did not return a transaction hash.");
+  }
+  return {
+    txHash: hash,
+    status: data.result?.status ?? "PENDING",
+  };
+}
