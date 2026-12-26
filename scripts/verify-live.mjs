@@ -29,6 +29,7 @@ const STELLAR_TXS = [
   ["HandleRegistry claim @studio", "a4e7523cdc8c2bd7bbd0ce92f027ff77a749aa2837400a7a3c27a7cff2a6acdc"],
   ["HandleRegistry claim @pilot", "92e665763f736bfd70aa9a749480559fc12173a3204d8e802111b444bd0b6b67"],
   ["ETH Sepolia->Stellar CctpForwarder.mint_and_forward", "85c5b537aab1f2b4a01601e370d321f69925daed1cb9286b6ff7c7301902b37e"],
+  ["Base Sepolia->Stellar CctpForwarder.mint_and_forward", "7333aebb78aed6d7b7412e0f0997bf3734833dfece8d9bff72e4244729ea04b2"],
 ];
 
 const STELLAR_ACCOUNTS = [
@@ -44,7 +45,7 @@ const FUJI_CONTRACTS = [
 
 const IRIS_BURNS = [
   ["Ethereum Sepolia (d0->d27)", 0, "0x039682f14871a840883e0d04e85eb69a11504b248818bd90fda1e98f41b4564c", true],
-  ["Base Sepolia (d6->d27)", 6, "0x1ddb481ef2290bd32564847d401e733cc326bc2e74562000773c255d3dfc2129", false],
+  ["Base Sepolia (d6->d27)", 6, "0x1ddb481ef2290bd32564847d401e733cc326bc2e74562000773c255d3dfc2129", true],
 ];
 
 let passed = 0;

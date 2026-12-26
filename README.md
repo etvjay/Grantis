@@ -2,7 +2,7 @@
 
 [![track](https://img.shields.io/badge/Stellar%20Hacks-Full%20Orbit-141413)](#for-the-judges)
 [![CI](https://github.com/etvjay/Grantis/actions/workflows/ci.yml/badge.svg)](https://github.com/etvjay/Grantis/actions/workflows/ci.yml)
-[![verify](https://img.shields.io/badge/live%20checks-24%20passed%2C%200%20failed-1f7a4d)](#check-it-yourself-in-90-seconds)
+[![verify](https://img.shields.io/badge/live%20checks-26%20passed%2C%200%20failed-1f7a4d)](#check-it-yourself-in-90-seconds)
 [![Sourcify](https://img.shields.io/badge/Sourcify-Fuji%20v2%20exact__match-1f7a4d)](https://repo.sourcify.dev/43113/0x580347826406e936213645e79E71434EF7C0593e)
 [![ts](https://img.shields.io/badge/TS%20tests-24%20passing-1f7a4d)](#quickstart)
 [![forge](https://img.shields.io/badge/forge%20tests-11%20passing-1f7a4d)](#quickstart)
@@ -29,10 +29,11 @@
 
 | What | Verified result |
 | --- | --- |
-| Zero-key live on-chain verifier (`node scripts/verify-live.mjs`) | **24 passed, 1 awaiting finality, 0 failed** (2026-12-25) |
+| Zero-key live on-chain verifier (`node scripts/verify-live.mjs`) | **26 passed, 0 awaiting finality, 0 failed** (2026-12-26) |
 | Live testnet contracts deployed across Fuji & Stellar | **9** (2 frozen v1 archive + 2 active hardened v2 + V4–V7 + `HandleRegistry`) |
 | Exact Fuji → Stellar settlement (`d1 → d27`, `CctpForwarder`) | **`10.0000000` native test USDC** (`fee_collected: 0`) |
 | Exact Ethereum Sepolia → Stellar settlement (`d0 → d27`) | **`10.0000000` native test USDC** (`@studio` `0 → 10.0000000`, ledger `6438199`) |
+| Exact Base Sepolia → Stellar settlement (`d6 → d27`) | **`10.0000000` native test USDC** (`@studio` `10.0 → 20.0000000`, ledger `6446404`) |
 | Live V3 split payout + Axelar GMP (`@pilot`) | **`3` instructor + `7` retained**; Fuji pass extended **`+30d`**; dup reverted **`#5`** |
 | Live V6 sponsored seat (`2+2=4`, Stellar-only) | Exact conservation: **`@pilot 7.0`, `student 3.0`, `contract 0`** |
 | Live V7 sponsored cohort (`2+2=4`, Stellar-only) | Finalized `Canceled` → `Refunded` → **`contract 0`** |
@@ -164,7 +165,7 @@ All deployments are **testnet-only**. Original v1 contracts are **frozen and arc
 | **V7 sponsored cohort (`2+2=4`)** | [`329f2b0b...35d9`](https://stellar.expert/explorer/testnet/tx/329f2b0bc44561817c25d4d8b724768720c90b1dadd25c1ba729f9b1231c35d9) · [`0491d04b...92b`](https://stellar.expert/explorer/testnet/tx/0491d04b85565dfbc4a75b5a328f235c80f7b04caa1e73a5013751de3998792b) · [`4e5afd12...bff5`](https://stellar.expert/explorer/testnet/tx/4e5afd124d50d710e7b6f5054709ce4abfda5c461184612e73b0a18ca349bff5) | Below `min_seats=2` → `Canceled` → `Refunded` (`contract 0`) |
 | **Handle registry (permissionless)** | [`a4e7523c...acdc`](https://stellar.expert/explorer/testnet/tx/a4e7523cdc8c2bd7bbd0ce92f027ff77a749aa2837400a7a3c27a7cff2a6acdc) · [`92e66576...6b67`](https://stellar.expert/explorer/testnet/tx/92e665763f736bfd70aa9a749480559fc12173a3204d8e802111b444bd0b6b67) | `@studio` & `@pilot` claimed; squatting `@studio` reverted `#2` |
 | **Ethereum Sepolia → Stellar (`d0→d27`)** | Burn [`0x039682...564c`](https://sepolia.etherscan.io/tx/0x039682f14871a840883e0d04e85eb69a11504b248818bd90fda1e98f41b4564c) · Mint [`85c5b537...b37e`](https://stellar.expert/explorer/testnet/tx/85c5b537aab1f2b4a01601e370d321f69925daed1cb9286b6ff7c7301902b37e) | Exact **`10.0000000`** native USDC settled on Stellar (`@studio` `0 → 10.0`); Fuji pass unlock pending |
-| **Base Sepolia → Stellar (`d6→d27`)** | Burn [`0x1ddb48...2129`](https://sepolia.basescan.org/tx/0x1ddb481ef2290bd32564847d401e733cc326bc2e74562000773c255d3dfc2129) | Live burn sent; Iris V2 `pending_confirmations` |
+| **Base Sepolia → Stellar (`d6→d27`)** | Burn [`0x1ddb48...2129`](https://sepolia.basescan.org/tx/0x1ddb481ef2290bd32564847d401e733cc326bc2e74562000773c255d3dfc2129) · Mint [`7333aebb...04b2`](https://stellar.expert/explorer/testnet/tx/7333aebb78aed6d7b7412e0f0997bf3734833dfece8d9bff72e4244729ea04b2) | Exact **`10.0000000`** native USDC settled on Stellar (`@studio` `10.0 → 20.0`); Fuji pass unlock pending |
 
 ## Multi-Chain CCTP V2 Route Matrix (`@grantis/protocol`)
 
@@ -173,7 +174,7 @@ All deployments are **testnet-only**. Original v1 contracts are **frozen and arc
 | Avalanche Fuji → Stellar | `43113` | `1 → 27` | `live_testnet` |
 | Stellar → Avalanche Fuji | — | `27 → 1` | `live_testnet` |
 | Ethereum Sepolia → Stellar | `11155111` | `0 → 27` | `awaiting_live_test` (settled live on Stellar `85c5b537...b37e`; canonical Fuji pass unlock pending) |
-| Base Sepolia → Stellar | `84532` | `6 → 27` | `awaiting_live_test` (live burn sent, awaiting Iris finality) |
+| Base Sepolia → Stellar | `84532` | `6 → 27` | `awaiting_live_test` (settled live on Stellar `7333aebb...04b2`; canonical Fuji pass unlock pending) |
 
 ## Proof Documentation
 
@@ -254,5 +255,5 @@ Tracked honestly so judges and contributors know what is still external or in fl
 
 - **Repository visibility:** Switch `etvjay/Grantis` from Private to Public before the **Dec 29, 2026 at 20:00 UTC** deadline.
 - **Public hosted demo & walkthrough video:** Deploy `@grantis/web` + API and record a 90-second end-to-end walkthrough video.
-- **In-flight multi-chain routes:** Complete Base Sepolia (`d6 → d27`) settlement after Iris V2 finality and run the canonical Fuji Axelar GMP unlock for Ethereum Sepolia (`d0 → d27`).
+- **In-flight multi-chain routes:** Both Ethereum Sepolia (`d0 → d27`) and Base Sepolia (`d6 → d27`) settled live on Stellar (`@studio` holds `20.0000000` native test USDC); both still need the canonical Fuji Axelar GMP pass unlock before flipping to `live_testnet`.
 - **Human QA:** Complete Freighter browser-wallet signing and run desktop/mobile visual inspection of `Checkout`, `Receipt`, and `SplitTicket`. (Active `PaidGrantedPass` v2 is already verified `exact_match` on [Sourcify](https://repo.sourcify.dev/43113/0x580347826406e936213645e79E71434EF7C0593e).)
