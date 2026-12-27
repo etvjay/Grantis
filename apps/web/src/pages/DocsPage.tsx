@@ -62,10 +62,10 @@ const DOC_SECTIONS: DocSection[] = [
     id: "contracts",
     group: "Architecture",
     title: "Live Testnet Contracts",
-    shortDesc: "Active v2 + V4–V7 + Protocol 30 PQC & ZK deployments on Stellar & Avalanche Fuji.",
+    shortDesc: "Active Stellar & Avalanche Fuji deployments, including Protocol 30 PQC & Groth16 ZK.",
     toc: [
       { id: "active-deployments", label: "Active deployments" },
-      { id: "archived-v1", label: "Archived v1" },
+      { id: "archived-v1", label: "Archived history" },
     ],
   },
   {
@@ -469,47 +469,72 @@ export function DocsPage({
 
           {current.id === "sdk" && (
             <>
-              <div className="gd-callout warn" id="sdk-install">
-                <strong>Package hosting status:</strong> <code>@grantis-stellar/sdk</code> (v0.1.0) is
-                prepared for npm publishing with subpath exports (<code>.</code>,{" "}
-                <code>./merchant</code>, <code>./settlement</code>, <code>./user</code>). Install
-                from the monorepo workspace or run <code>pnpm --filter @grantis-stellar/sdk build</code>{" "}
-                until published to npm.
+              <div className="gd-callout" id="sdk-install">
+                <strong>Published on npm:</strong> Install{" "}
+                <code>@grantis-stellar/sdk@0.1.0</code> directly from npm (depends on{" "}
+                <code>@grantis-stellar/protocol@0.1.0</code>). Subpath exports:{" "}
+                <code>.</code>, <code>./merchant</code>, <code>./settlement</code>, and{" "}
+                <code>./user</code>.
               </div>
               <CodeBlock
-                label="quickstart.ts"
+                label="install"
+                code={`npm install @grantis-stellar/sdk\n# or\npnpm add @grantis-stellar/sdk`}
+              />
+              <CodeBlock
+                label="quickstart.ts (verified live against Neon API + Fuji RPC)"
                 code={`import { createGrantisClient } from "@grantis-stellar/sdk";
 
 const grantis = createGrantisClient({
   baseUrl: "https://br-raspy-firefly-bo6ef3rf-api.compute.c-11.us-east-2.aws.neon.tech",
 });
 
-// Check live health & routes
+// 1. Live health & supported CCTP V2 routes (4 live_testnet routes)
 const health = await grantis.user.getHealth();
-const routes = await grantis.settlement.getSupportedRoutes();`}
+const { routes } = await grantis.settlement.getSupportedRoutes();
+
+// 2. Exact 6 <-> 7 decimal integer conversion (10 USDC)
+const stellarUnits = grantis.settlement.toStellarUnits(10_000_000n); // 100000000n
+
+// 3. Public two-track receipt lookup (no auth required)
+const { order } = await grantis.user.getReceipt("ord_1f1363869171");
+
+// 4. Verify hybrid Ed25519 + ML-DSA-65 (FIPS 204) attestation locally
+const { attestation } = await grantis.settlement.getOrderAttestation("ord_1f1363869171");
+const pqc = grantis.settlement.verifyAttestationLocal(attestation); // { valid: true, ... }`}
               />
 
               <h2 className="gd-h2" id="sdk-merchant">Merchant client (<code>@grantis-stellar/sdk/merchant</code>)</h2>
+              <p className="gd-p">
+                Pass <code>operatorToken</code> to <code>createGrantisClient()</code> for protected
+                studio actions (approval challenge/submit, payout caps, standby offers, ZK cohort
+                registration).
+              </p>
               <CodeBlock
                 label="merchant.ts"
                 code={`const studio = await grantis.merchant.resolveHandle("@studio");
 const { orders } = await grantis.merchant.listOrders({ grantStatus: "awaiting_approval" });
+
+// Approve an order after payment settles (explicit operator action)
 const challenge = await grantis.merchant.getApprovalChallenge(orderId);
-await grantis.merchant.submitApprovalTx(orderId, stellarTxHash);`}
+await grantis.merchant.submitApprovalTx(orderId, stellarTxHash);
+
+// Enforce daily spending caps & register sponsored ZK cohort roots
+await grantis.merchant.createPayoutRule({ /* maxPerOrder, maxPerDay */ });
+await grantis.merchant.registerZkCohort("cohort_winter_2026", merkleRootHex);`}
               />
 
               <h2 className="gd-h2" id="sdk-settlement">Settlement client (<code>@grantis-stellar/sdk/settlement</code>)</h2>
               <CodeBlock
                 label="settlement.ts"
-                code={`// Exact 6 <-> 7 decimal conversion (10 USDC)
-const stellarUnits = grantis.settlement.toStellarUnits(10_000_000n); // 100_000_000n
+                code={`// Fail-closed access read on Avalanche Fuji
+// Throws on HTTP 503 access_unavailable — never returns false on RPC error
+const access = await grantis.settlement.verifyAccess("0x000000000000000000000000000000000000dead");
+// -> { active: false, source: "avalanche-fuji-direct", checkedBlock: 63396775 }
 
-// Fail-closed access check (throws on HTTP 503, never returns false on RPC failure)
-const access = await grantis.settlement.verifyAccess("0x...");
-
-// Hybrid Ed25519 + ML-DSA-65 attestation verification
-const { attestation } = await grantis.settlement.getOrderAttestation(orderId);
-const verified = grantis.settlement.verifyAttestationLocal(attestation);`}
+// Verify receipt attestation locally or remotely
+const { attestation } = await grantis.settlement.getOrderAttestation("ord_1f1363869171");
+const verified = grantis.settlement.verifyAttestationLocal(attestation);
+// -> { valid: true, ed25519Valid: true, mlDsa65Valid: true }`}
               />
 
               <h2 className="gd-h2" id="sdk-user">User client (<code>@grantis-stellar/sdk/user</code>)</h2>
@@ -520,9 +545,16 @@ const { order, receiptToken } = await grantis.user.createOrder({
   buyerFujiWallet: "0x...",
   merchantHandle: "@studio",
 });
-const receipt = await grantis.user.getReceipt(orderId, receiptToken);
+const receipt = await grantis.user.getReceipt(order.id, receiptToken);
 
-// Build & verify sponsored-seat eligibility proof
+// Failure path: missing order rejects with status 404
+try {
+  await grantis.user.getReceipt("does-not-exist");
+} catch (err) {
+  console.error(err.status); // 404
+}
+
+// Build & verify single-use sponsored-seat eligibility proof
 const { proof } = grantis.user.buildEligibilityProof({
   cohortId: "cohort_01",
   secretHex,
@@ -553,7 +585,7 @@ const zkResult = await grantis.user.verifyEligibilityProof("cohort_01", proof);`
                   </thead>
                   <tbody>
                     <tr><td className="gd-mono">GET</td><td className="gd-mono">/health</td><td>Liveness probe</td></tr>
-                    <tr><td className="gd-mono">GET</td><td className="gd-mono">/v1/routes</td><td>Supported CCTP V2 + Axelar routes</td></tr>
+                    <tr><td className="gd-mono">GET</td><td className="gd-mono">/v1/routes</td><td>Supported CCTP V2 + Axelar routes (4 live)</td></tr>
                     <tr><td className="gd-mono">POST</td><td className="gd-mono">/v1/orders</td><td>Create order + unique M-address + receipt token</td></tr>
                     <tr><td className="gd-mono">GET</td><td className="gd-mono">/v1/orders/:id</td><td>Public two-track receipt (no auth required)</td></tr>
                     <tr><td className="gd-mono">GET</td><td className="gd-mono">/v1/access/:wallet</td><td>Live Fuji pass read (fail-closed HTTP 503)</td></tr>
@@ -563,6 +595,20 @@ const zkResult = await grantis.user.verifyEligibilityProof("cohort_01", proof);`
                   </tbody>
                 </table>
               </div>
+              <CodeBlock
+                label="curl (verified happy + failure responses)"
+                code={`API="https://br-raspy-firefly-bo6ef3rf-api.compute.c-11.us-east-2.aws.neon.tech"
+
+# Happy: public two-track receipt (200)
+curl -sS "$API/v1/orders/ord_1f1363869171"
+
+# Happy: direct Fuji pass read (200, source: avalanche-fuji-direct)
+curl -sS "$API/v1/access/0x000000000000000000000000000000000000dead"
+
+# Failure: unknown order (404)
+curl -i -sS "$API/v1/orders/does-not-exist"
+# -> HTTP/2 404 {"error":"order_not_found"}`}
+              />
               <h2 className="gd-h2" id="api-errors">Error codes</h2>
               <p className="gd-p">
                 <code>404 order_not_found</code> when an order ID does not exist.{" "}

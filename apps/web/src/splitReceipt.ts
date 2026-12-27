@@ -42,7 +42,7 @@ export const SPONSORED_CONTRACT_ID =
 
 export const LIVE_V6_TESTNET_RECEIPTS: Record<SeatState, SplitReceipt> = {
   reserved: {
-    id: "#V6-LIVE",
+    id: "#SEAT-LIVE",
     merchantHandle: "@studio",
     workshopTitle: "SPONSORED SEAT (LIVE)",
     networkLabel: "STELLAR TESTNET",
@@ -87,7 +87,7 @@ export const LIVE_V6_TESTNET_RECEIPTS: Record<SeatState, SplitReceipt> = {
     ],
   },
   completed: {
-    id: "#V6-LIVE",
+    id: "#SEAT-LIVE",
     merchantHandle: "@studio",
     workshopTitle: "SPONSORED SEAT (UNIT TEST)",
     networkLabel: "STELLAR TESTNET",
@@ -118,7 +118,7 @@ export const LIVE_V6_TESTNET_RECEIPTS: Record<SeatState, SplitReceipt> = {
     txHash: null,
   },
   canceled: {
-    id: "#V6-LIVE",
+    id: "#SEAT-LIVE",
     merchantHandle: "@studio",
     workshopTitle: "SPONSORED SEAT (LIVE)",
     networkLabel: "STELLAR TESTNET",

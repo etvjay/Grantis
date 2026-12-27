@@ -13,7 +13,7 @@
 
 > **What it means for your money.** A student opens `@studio` and pays **10 test USDC** on Avalanche Fuji (`10000000`, 6 decimals). **Exact 10 native test USDC** (`100000000`, 7 decimals) settles on Stellar Testnet through `CctpForwarder` using a unique invoice `M`-address. Until the studio approves, the receipt reads *"Paid · awaiting approval."* After approval, Axelar GMP activates a **30-day pass** on Fuji (`2592000` seconds) and consumes that order key once.
 
-**[Architecture SVG](docs/assets/architecture.svg)** · **[Verify on chain (zero keys)](#check-it-yourself-in-90-seconds)** · **[For the judges](#for-the-judges)** · **[Live Deployments](#live-testnet-deployments)** · **[Evidence Table](#evidence-table-proven-on-chain-flows)** · **[One-Command Demo](#one-command-demo)**
+**[Live App](https://usegrantis.vercel.app)** · **[Docs & SDK](https://usegrantis.vercel.app/docs)** · **[npm SDK](https://www.npmjs.com/package/@grantis-stellar/sdk)** · **[Architecture SVG](docs/assets/architecture.svg)** · **[Verify on chain (zero keys)](#check-it-yourself-in-90-seconds)** · **[Evidence Table](#evidence-table-proven-on-chain-flows)**
 
 ---
 
@@ -29,8 +29,11 @@
 
 | What | Verified result |
 | --- | --- |
-| Zero-key live on-chain verifier (`node scripts/verify-live.mjs`) | **29 passed, 0 awaiting finality, 0 failed** (2026-12-26) |
-| Live testnet contracts deployed across Fuji & Stellar | **9** (2 frozen v1 archive + 2 active hardened v2 + V4–V7 + `HandleRegistry`) |
+| Zero-key live on-chain verifier (`node scripts/verify-live.mjs`) | **29 passed, 0 awaiting finality, 0 failed** (2026-12-27) |
+| Live hosted app & API | Web: **`https://usegrantis.vercel.app`** · API: Neon Functions (`aws-us-east-2`) |
+| Published npm packages | **`@grantis-stellar/protocol@0.1.0`** & **`@grantis-stellar/sdk@0.1.0`** (smoke-tested from npm) |
+| Live testnet contracts deployed across Fuji & Stellar | **11** (2 frozen v1 archive + hardened v2 + payout/escrow/seat/cohort/handles + Protocol 30 PQC + Groth16 ZK) |
+| Protocol 30 PQC & Groth16 ZK proofs | Hybrid **Ed25519 + ML-DSA-65** tx [`9ea2ffe9…ec1eb`](https://stellar.expert/explorer/testnet/tx/9ea2ffe93c15844f28e635ea2a5ad95015b724b84d0e15571607e3caf3aec1eb) · **Circom 2.2.2 BN254 Groth16** tx [`f76bb22a…91f4`](https://stellar.expert/explorer/testnet/tx/f76bb22a5bd70d8bfaf3ad73baaac6f9ddf275dc8ff88470e6031e5581bd91f4) |
 | Exact Fuji → Stellar settlement (`d1 → d27`, `CctpForwarder`) | **`10.0000000` native test USDC** (`fee_collected: 0`) |
 | Exact Ethereum Sepolia → Stellar settlement (`d0 → d27`) | **`10.0000000` native test USDC** (`@studio` `0 → 10.0000000`, ledger `6438199`) |
 | Exact Base Sepolia → Stellar settlement (`d6 → d27`) | **`10.0000000` native test USDC** (`@studio` `10.0 → 20.0000000`, ledger `6446404`) |
@@ -254,5 +257,5 @@ This starts the API on `http://localhost:4000` (local SQLite, zero secrets requi
 Tracked honestly so judges and contributors know what is still external or in flight:
 
 - **Repository visibility:** Switch `etvjay/Grantis` from Private to Public before the **Dec 29, 2026 at 20:00 UTC** deadline.
-- **Public hosted demo & walkthrough video:** Deploy `@grantis/web` + API and record a 90-second end-to-end walkthrough video.
-- **Human QA:** Complete Freighter browser-wallet signing and run desktop/mobile visual inspection of `Checkout`, `Receipt`, and `SplitTicket`. (All 4 CCTP V2 routes are now `live_testnet`, and `PaidGrantedPass` v2 is verified `exact_match` on [Sourcify](https://repo.sourcify.dev/43113/0x580347826406e936213645e79E71434EF7C0593e).)
+- **Walkthrough video & token hygiene:** Optionally record a ~90-second end-to-end walkthrough video and revoke the temporary npm token used for initial publish.
+- **Human QA:** Complete independent `@pilot` operator wallet signing on a paid-but-pending order and final desktop/mobile visual pass. (Hosted web + API, npm packages `@grantis-stellar/protocol@0.1.0` / `@grantis-stellar/sdk@0.1.0`, all 4 CCTP V2 routes, Protocol 30 PQC, Circom 2.2.2 BN254 Groth16 ZK, and Sourcify `exact_match` are all live.)

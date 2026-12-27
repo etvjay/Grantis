@@ -16,7 +16,7 @@ import { MarketingHeader } from "./components/AppHeader";
 import { BlurWords, PillBloom, ScrollBeam } from "./components/MotionPrimitives";
 import { DualRailPlate } from "./components/DualRailPlate";
 import { Link } from "./routing/router";
-import { PQC_READINESS, getPrivyOnboardingConfig } from "./wallets/privyOnboarding";
+import { getPrivyOnboardingConfig } from "./wallets/privyOnboarding";
 
 interface OverviewLandingProps {
   onNavigate: (to: string) => void;
@@ -26,12 +26,88 @@ const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
 const STELLAR_SETTLEMENT_URL =
   "https://stellar.expert/explorer/testnet/tx/85c5b537aab1f2b4a01601e370d321f69925daed1cb9286b6ff7c7301902b37e";
+const FUJI_SETTLEMENT_URL =
+  "https://stellar.expert/explorer/testnet/tx/5a1db138607df20fd899a7f97b42a37421bac5a7dd6178a3f9696dde41113257";
+const BASE_SETTLEMENT_URL =
+  "https://stellar.expert/explorer/testnet/tx/7333aebb78aed6d7b7412e0f0997bf3734833dfece8d9bff72e4244729ea04b2";
+const AXELAR_GRANT_URL =
+  "https://stellar.expert/explorer/testnet/tx/207cac90505c69e2ae6788f86294504d1d8f34caa616dfa3ce53846988b27b00";
+const PQC_TX_URL =
+  "https://stellar.expert/explorer/testnet/tx/9ea2ffe93c15844f28e635ea2a5ad95015b724b84d0e15571607e3caf3aec1eb";
+const ZK_TX_URL =
+  "https://stellar.expert/explorer/testnet/tx/f76bb22a5bd70d8bfaf3ad73baaac6f9ddf275dc8ff88470e6031e5581bd91f4";
+const SEAT_CANCEL_URL =
+  "https://stellar.expert/explorer/testnet/tx/6711ecafd705184af1313ddbb321d0cc058047bae08de554e0d87c7070c9d91a";
 const STELLAR_ROUTER_URL =
   "https://stellar.expert/explorer/testnet/contract/CBBAYNYDAJAYON2YV5DYBV7MEEUPU5WTPZWMY2GKWUZZN4YCUSBS4TZD";
 const SOURCIFY_FUJI_V2_URL =
   "https://repo.sourcify.dev/43113/0x580347826406e936213645e79E71434EF7C0593e";
+const NPM_SDK_URL = "https://www.npmjs.com/package/@grantis-stellar/sdk";
 const GITHUB_REPO_URL = "https://github.com/etvjay/Grantis";
 const VERIFY_CMD = "node scripts/verify-live.mjs";
+
+const EVIDENCE_ROWS = [
+  {
+    type: "Happy",
+    label: "Avalanche Fuji → Stellar settlement",
+    result: "Exact 10.0000000 USDC settled via CctpForwarder (ledger 6425048)",
+    url: FUJI_SETTLEMENT_URL,
+  },
+  {
+    type: "Happy",
+    label: "Ethereum Sepolia → Stellar settlement",
+    result: "Exact 10.0000000 USDC settled; Iris V2 complete (ledger 6438199)",
+    url: STELLAR_SETTLEMENT_URL,
+  },
+  {
+    type: "Happy",
+    label: "Base Sepolia → Stellar settlement",
+    result: "Exact 10.0000000 USDC settled; Iris V2 complete (ledger 6446404)",
+    url: BASE_SETTLEMENT_URL,
+  },
+  {
+    type: "Happy",
+    label: "Axelar GMP pass activation",
+    result: "Fuji pass active=true, +30d per approval (expiresAt 1803439847)",
+    url: AXELAR_GRANT_URL,
+  },
+  {
+    type: "Happy",
+    label: "Hybrid ML-DSA-65 + Ed25519 attestation",
+    result: "Real FIPS 204 signature verified on Soroban Protocol 30",
+    url: PQC_TX_URL,
+  },
+  {
+    type: "Happy",
+    label: "Circom 2.2.2 BN254 Groth16 ZK proof",
+    result: "Real Poseidon Merkle + nullifier proof verified on Soroban",
+    url: ZK_TX_URL,
+  },
+  {
+    type: "Happy",
+    label: "Sponsored seat conservation (cancel)",
+    result: "2 student + 2 sponsor = 4 USDC → 2 refunded, 2 restored, contract 0",
+    url: SEAT_CANCEL_URL,
+  },
+  {
+    type: "Guard",
+    label: "Fail-closed access API outage",
+    result: "GET /v1/access/:wallet returns HTTP 503 access_unavailable (never false)",
+    url: null,
+  },
+  {
+    type: "Guard",
+    label: "Duplicate grant, cap breach & squatting",
+    result: "Reverted on-chain: dup #5, cap #11, dup nullifier #9, squat #2",
+    url: null,
+  },
+  {
+    type: "Guard",
+    label: "ZK replay & tampered Merkle root",
+    result: "Reverted on-chain: replay Error(Contract, #4), bad root Error(Contract, #3)",
+    url: ZK_TX_URL,
+  },
+] as const;
 
 const PROBLEMS = [
   {
@@ -75,7 +151,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Is a sponsored cohort cancellation bridged back to Fuji?",
-    a: "No. Sponsored Seat (V6) and Sponsored Cohort (V7) are separate Stellar Testnet flows, not reversals of @studio checkout. On cancellation, 2 USDC returns to the student and 2 USDC restores to the sponsor budget on Stellar, leaving 0 in the contract.",
+    a: "No. Sponsored Seats and Sponsored Cohorts are separate Stellar Testnet flows, not reversals of @studio checkout. On cancellation, 2 USDC returns to the student and 2 USDC restores to the sponsor budget on Stellar, leaving 0 in the contract.",
   },
   {
     q: "Why do the two amounts have different decimal places?",
@@ -86,8 +162,12 @@ const FAQ_ITEMS = [
     a: "No mainnet deployment or security audit is claimed. This is a testnet-only prototype built for Stellar Hacks: Full Orbit. The Sourcify source match and test suites are verifiable evidence, not substitutes for an audit.",
   },
   {
+    q: "Can I integrate Grantis from my own app?",
+    a: "Yes. Install @grantis-stellar/sdk from npm (npm install @grantis-stellar/sdk) and call the live Neon Function API directly. Full copy-paste examples for merchant, settlement, and user flows are in /docs/sdk.",
+  },
+  {
     q: "Can I verify the demo without API keys?",
-    a: "Yes. Run `node scripts/verify-live.mjs` to re-check public RPCs and Horizon Testnet against the reported 29 passed, 0 failed. The static preview also works with zero wallets or secrets.",
+    a: "Yes. Run `node scripts/verify-live.mjs` to re-check public RPCs and Horizon Testnet against the verified 29 passed, 0 failed. The live receipt at /r/ord_1f1363869171 also works with zero wallets or secrets.",
   },
 ] as const;
 
@@ -157,7 +237,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                   className="gr-btn-light gr-btn-light-lg"
                   onClick={() => onNavigate("/@studio")}
                 >
-                  Open /@studio checkout
+                  Try /@studio checkout
                 </button>
               </PillBloom>
               <motion.button
@@ -167,9 +247,20 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.48, delay: 0.54, ease: EASE_OUT }}
-                onClick={() => onNavigate("/r/gr_pending_01")}
+                onClick={() => onNavigate("/r/ord_1f1363869171")}
               >
-                Inspect sample receipt
+                Inspect live receipt
+              </motion.button>
+              <motion.button
+                type="button"
+                className="gr-btn-ghost"
+                style={{ padding: "12px 20px", fontSize: 14 }}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.48, delay: 0.58, ease: EASE_OUT }}
+                onClick={() => onNavigate("/docs/sdk")}
+              >
+                SDK &amp; API Docs
               </motion.button>
             </div>
 
@@ -333,7 +424,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                   <div className="gr-step-meta-box">
                     <strong>Verify:</strong> Soroban{" "}
                     <span className="gr-mono">PaidGrantedRouter</span> → Axelar GMP → Fuji{" "}
-                    <span className="gr-mono">PaidGrantedPass</span> v2. Outage reads return{" "}
+                    <span className="gr-mono">PaidGrantedPass</span>. Outage reads return{" "}
                     <span className="gr-mono">HTTP 503</span>.
                   </div>
                 </div>
@@ -379,11 +470,11 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                   <GitForkIcon size={24} weight="duotone" color="var(--gr-copper-ink)" aria-hidden="true" />
                   <span className="gr-card-kicker">Collaborators &amp; policy</span>
                 </div>
-                <h3>Splits &amp; Payout Caps (V3–V4)</h3>
+                <h3>Splits &amp; Payout Caps</h3>
                 <ul>
-                  <li><strong>V3 @pilot split:</strong> 3 USDC instructor + 7 USDC studio on Stellar before +30d Fuji pass.</li>
-                  <li><strong>V4 caps:</strong> 3 USDC/order and atomic 6 USDC/day cap enforced on-chain + Neon Postgres.</li>
-                  <li>Duplicate fulfillments and cap breaches revert on-chain.</li>
+                  <li><strong>Instructor split:</strong> 3 USDC instructor + 7 USDC studio on Stellar before +30d Fuji pass.</li>
+                  <li><strong>Spending caps:</strong> 3 USDC/order and atomic 6 USDC/day cap enforced on-chain + Neon Postgres.</li>
+                  <li>Duplicate fulfillments, wrong amounts, and cap breaches revert on-chain.</li>
                 </ul>
                 <button type="button" className="gr-inline-link" onClick={() => onNavigate("/app/studio")}>
                   Open Studio Queue <ArrowRightIcon size={13} aria-hidden="true" />
@@ -395,10 +486,10 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                   <UsersFourIcon size={24} weight="duotone" color="var(--gr-teal-ink)" aria-hidden="true" />
                   <span className="gr-card-kicker">Separate · Stellar Testnet only</span>
                 </div>
-                <h3>Sponsored Seats &amp; Cohorts (V6–V7)</h3>
+                <h3>Sponsored Seats &amp; Cohorts</h3>
                 <ul>
-                  <li><strong>V6 Seat:</strong> 2 student + 2 sponsor = 4 USDC held per order.</li>
-                  <li><strong>V7 Cohort:</strong> On cancel, 2 refunded to student, 2 restored to sponsor, contract 0.</li>
+                  <li><strong>Per-order split:</strong> 2 student + 2 sponsor = 4 USDC held with single-use nullifier.</li>
+                  <li><strong>Exact refund:</strong> On cancel, 2 returns to student, 2 restores to sponsor, contract 0.</li>
                   <li>Stellar Testnet only — not bridged back to Fuji.</li>
                 </ul>
                 <button type="button" className="gr-inline-link" onClick={() => onNavigate("/app/studio/ticket")}>
@@ -409,16 +500,16 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               <div className="gr-glass-panel gr-offer-card">
                 <div className="gr-offer-card-head">
                   <AtIcon size={24} weight="duotone" color="var(--gr-copper-ink)" aria-hidden="true" />
-                  <span className="gr-card-kicker">Ownership &amp; verification</span>
+                  <span className="gr-card-kicker">Identity, PQC &amp; ZK</span>
                 </div>
-                <h3>Handle Registry &amp; Zero-Key Proof</h3>
+                <h3>Handles &amp; Cryptographic Proofs</h3>
                 <ul>
                   <li><span className="gr-mono">GrantisHandleRegistry</span> rejects squatting (<span className="gr-mono">#2</span>) with two-party transfer.</li>
-                  <li>Default zero-secret SQLite demo or Neon Postgres migrations <span className="gr-mono">001</span>–<span className="gr-mono">008</span>.</li>
-                  <li><span className="gr-mono">{VERIFY_CMD}</span> checks live state with no API keys (29/29 passed).</li>
+                  <li>Hybrid <strong>Ed25519 + ML-DSA-65</strong> attestations verified on Soroban Protocol 30.</li>
+                  <li>Real <strong>Circom 2.2.2 BN254 Groth16</strong> eligibility proofs verified live on-chain.</li>
                 </ul>
-                <button type="button" className="gr-inline-link" onClick={() => onNavigate("/app/studio/registry")}>
-                  Open Handle Registry <ArrowRightIcon size={13} aria-hidden="true" />
+                <button type="button" className="gr-inline-link" onClick={() => onNavigate("/docs/proofs")}>
+                  View Proof Docs <ArrowRightIcon size={13} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -506,50 +597,106 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               <div className="gr-verify-card">
                 <div className="gr-card-kicker">Live verifier</div>
                 <div className="gr-verify-stat gr-tabular">29/29 passed</div>
-                <p>0 failed in reported run. Run <span className="gr-mono">{VERIFY_CMD}</span> with zero API keys.</p>
+                <p>0 failed on 2026-12-27. Run <span className="gr-mono">{VERIFY_CMD}</span> with zero API keys.</p>
               </div>
               <div className="gr-verify-card">
                 <div className="gr-card-kicker">Contract source</div>
                 <div className="gr-verify-stat">exact_match</div>
-                <p>PaidGrantedPass v2 on Sourcify. Source match, not a security audit.</p>
+                <p>PaidGrantedPass verified on Sourcify. Source match, not a security audit.</p>
               </div>
               <div className="gr-verify-card">
-                <div className="gr-card-kicker">Testnet deployment</div>
-                <div className="gr-verify-stat gr-tabular">9 contracts</div>
-                <p>Deployed across Avalanche Fuji and Stellar Testnet (not mainnet).</p>
+                <div className="gr-card-kicker">Published SDK</div>
+                <div className="gr-verify-stat gr-tabular">v0.1.0</div>
+                <p>
+                  <a href={NPM_SDK_URL} target="_blank" rel="noreferrer" className="gr-inline-link">
+                    @grantis-stellar/sdk <ArrowUpRightIcon size={12} aria-hidden="true" />
+                  </a>{" "}
+                  live on npm with verified smoke test.
+                </p>
               </div>
               <div className="gr-verify-card">
                 <div className="gr-card-kicker">Automated suites</div>
-                <div className="gr-verify-stat gr-tabular">24 · 11 · 13</div>
-                <p>TypeScript 24/24, Forge 11/11, Soroban Cargo 13/13.</p>
+                <div className="gr-verify-stat gr-tabular">29 · 11 · 13</div>
+                <p>TS 29/29 (protocol 14, sdk 1, api 8, workers 6), Forge 11/11, Cargo 13/13.</p>
+              </div>
+            </div>
+
+            <div className="gr-glass-panel" style={{ padding: 20, marginTop: 18 }}>
+              <div className="gr-card-kicker" style={{ marginBottom: 12 }}>
+                Verified Happy &amp; Failure Path Evidence
+              </div>
+              <div style={{ display: "grid", gap: 10 }}>
+                {EVIDENCE_ROWS.map((row) => (
+                  <div
+                    key={row.label}
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "68px minmax(0, 1fr) auto",
+                      gap: 12,
+                      alignItems: "center",
+                      paddingBottom: 8,
+                      borderBottom: "1px solid rgba(255,255,255,0.08)",
+                      fontSize: 13,
+                    }}
+                  >
+                    <span
+                      className="gr-state"
+                      data-state={row.type === "Happy" ? "settled" : "closed"}
+                      style={{ justifyContent: "center", fontSize: 11, padding: "2px 8px" }}
+                    >
+                      {row.type}
+                    </span>
+                    <div style={{ color: "rgba(243,244,246,0.9)" }}>
+                      <strong>{row.label}</strong>
+                      <div style={{ color: "rgba(243,244,246,0.68)", fontSize: 12.5 }}>{row.result}</div>
+                    </div>
+                    {row.url ? (
+                      <a
+                        href={row.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="gr-inline-link"
+                        style={{ whiteSpace: "nowrap" }}
+                      >
+                        Explorer <ArrowUpRightIcon size={12} aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <span className="gr-mono" style={{ fontSize: 11, color: "rgba(243,244,246,0.55)" }}>
+                        verified
+                      </span>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
 
             <div className="gr-scope-grid">
               <div className="gr-glass-panel" style={{ padding: 20 }}>
                 <span className="gr-state" data-state="settled" style={{ marginBottom: 10 }}>
-                  Hybrid PQC enforced
+                  Hybrid PQC live
                 </span>
                 <p style={{ margin: 0, fontSize: 13, color: "rgba(243,244,246,0.8)", lineHeight: 1.5 }}>
-                  {PQC_READINESS.liveToday}
+                  Ed25519 + FIPS 204 ML-DSA-65 verified both locally via{" "}
+                  <span className="gr-mono">@grantis-stellar/sdk</span> and on-chain on Soroban Protocol 30.
                 </p>
               </div>
               <div className="gr-glass-panel" style={{ padding: 20 }}>
                 <span className="gr-state" data-state="waiting" style={{ marginBottom: 10 }}>
                   <GaugeIcon size={14} aria-hidden="true" />
-                  Privy ready
+                  Privy active
                 </span>
                 <p style={{ margin: 0, fontSize: 13, color: "rgba(243,244,246,0.8)", lineHeight: 1.5 }}>
-                  Real <span className="gr-mono">@privy-io/react-auth</span> provider mounted when{" "}
-                  <span className="gr-mono">VITE_PRIVY_APP_ID</span> is set ({privyConfig.statusLabel}).
+                  Real <span className="gr-mono">@privy-io/react-auth</span> provider mounted with{" "}
+                  <span className="gr-mono">VITE_PRIVY_APP_ID</span> ({privyConfig.statusLabel}).
                 </p>
               </div>
               <div className="gr-glass-panel" style={{ padding: 20 }}>
-                <span className="gr-state" data-state="closed" style={{ marginBottom: 10 }}>
-                  ZK &amp; Protocol 30
+                <span className="gr-state" data-state="settled" style={{ marginBottom: 10 }}>
+                  Groth16 ZK live
                 </span>
                 <p style={{ margin: 0, fontSize: 13, color: "rgba(243,244,246,0.8)", lineHeight: 1.5 }}>
-                  ZK Merkle + nullifier verifier is enforced off-chain today. {PQC_READINESS.stellarProtocol30}
+                  Real Circom 2.2.2 + snarkjs BN254 Poseidon Merkle proof verified live on{" "}
+                  <span className="gr-mono">GrantisSponsoredSeatZk</span>. Replay and bad-root proofs revert.
                 </p>
               </div>
             </div>

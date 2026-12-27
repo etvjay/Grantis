@@ -167,7 +167,7 @@ export function SplitTicket() {
             setWithdrawn(false);
           }}
         >
-          Live V6 Testnet
+          Live Testnet
         </button>
         <button
           type="button"
