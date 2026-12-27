@@ -14,7 +14,7 @@ import {
   verifyHybridReceiptAttestation,
   type HybridReceiptAttestation,
   type SponsoredEligibilityProof,
-} from "@grantis/protocol";
+} from "@grantis-stellar/protocol";
 import { SiweAuthService, generateReceiptToken, hashReceiptToken } from "./auth.js";
 import { buildStellarToml, resolveFederationName } from "./federation.js";
 import {

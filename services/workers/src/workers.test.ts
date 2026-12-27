@@ -10,7 +10,7 @@ import {
   computeRouteHash,
   contractStrkeyToBytes32,
   deriveMuxedAddress,
-} from "@grantis/protocol";
+} from "@grantis-stellar/protocol";
 import { pollIrisForFujiBurn } from "./circleIris.js";
 import { reconcileStellarSettlement, recordFujiGrantConfirmed } from "./stellarSettlement.js";
 

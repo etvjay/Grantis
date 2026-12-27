@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { OrderStore, PgOrderStore, readLiveOrderGrant } from "@grantis/api";
-import { computeSettlementRef } from "@grantis/protocol";
+import { computeSettlementRef } from "@grantis-stellar/protocol";
 import { pollIrisForFujiBurn } from "./circleIris.js";
 import { runWorkerTick } from "./runner.js";
 import { fetchStellarLatestLedger, pollStellarForwardEvents } from "./stellarRpcPoller.js";

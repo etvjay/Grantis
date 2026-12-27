@@ -203,7 +203,7 @@ importers:
       '@fontsource/instrument-serif':
         specifier: ^6.0.0
         version: 6.0.0
-      '@grantis/protocol':
+      '@grantis-stellar/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
       '@phosphor-icons/react':
@@ -280,7 +280,7 @@ importers:
 
   packages/sdk:
     dependencies:
-      '@grantis/protocol':
+      '@grantis-stellar/protocol':
         specifier: workspace:*
         version: link:../protocol
     devDependencies:
@@ -293,7 +293,7 @@ importers:
 
   services/api:
     dependencies:
-      '@grantis/protocol':
+      '@grantis-stellar/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
       pg:
@@ -315,12 +315,12 @@ importers:
 
   services/workers:
     dependencies:
+      '@grantis-stellar/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
       '@grantis/api':
         specifier: workspace:*
         version: link:../api
-      '@grantis/protocol':
-        specifier: workspace:*
-        version: link:../../packages/protocol
       '@stellar/stellar-sdk':
         specifier: ^14.2.0
         version: 14.6.1(debug@4.4.3)

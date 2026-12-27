@@ -14,7 +14,7 @@ import {
   type HybridSigningKeyPair,
   type ReceiptAttestationPayload,
   type EncryptedInvoiceEnvelope,
-} from "@grantis/protocol";
+} from "@grantis-stellar/protocol";
 import { createHttpClient, type GrantisClientOptions, type HttpClient } from "./http.js";
 
 export interface LiveAccessResponse {

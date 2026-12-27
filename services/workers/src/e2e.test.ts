@@ -7,7 +7,7 @@ import {
   CCTP_DOMAIN_STELLAR,
   buildCctpForwarderHookData,
   contractStrkeyToBytes32,
-} from "@grantis/protocol";
+} from "@grantis-stellar/protocol";
 import { runWorkerTick } from "./runner.js";
 import { reconcileStellarSettlement } from "./stellarSettlement.js";
 

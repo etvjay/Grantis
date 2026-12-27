@@ -1,4 +1,4 @@
-# `@grantis/sdk`
+# `@grantis-stellar/sdk`
 
 TypeScript SDK for building on top of **Grantis** (*"One link. One order. One proof."*).
 
@@ -6,15 +6,15 @@ TypeScript SDK for building on top of **Grantis** (*"One link. One order. One pr
 
 | Import | Audience | Capabilities |
 | --- | --- | --- |
-| `@grantis/sdk` | Full app / platform | Unified `createGrantisClient()` exposing `merchant`, `settlement`, `user`, `core`, `pqc`, and `zk` |
-| `@grantis/sdk/merchant` | Business / studio backend | `@studio` handle resolution, order queue, approval challenge/tx, payout rules & daily caps, standby/reschedule/statements, ZK cohort registration |
-| `@grantis/sdk/settlement` | Payments / verification | CCTP V2 route matrix, exact `6 ↔ 7` dp integer USDC math, `M`-address burn helper, fail-closed `verifyAccess()` (`503` never `false`), hybrid PQC (`Ed25519 + ML-DSA-65`) receipt attestations, `ML-KEM-768` invoice encryption |
-| `@grantis/sdk/user` | Student / buyer app | Checkout order creation, reopenable receipts (`payment` vs `grant`), SIWE wallet auth, protected member resources, ZK sponsored-seat eligibility proofs |
+| `@grantis-stellar/sdk` | Full app / platform | Unified `createGrantisClient()` exposing `merchant`, `settlement`, `user`, `core`, `pqc`, and `zk` |
+| `@grantis-stellar/sdk/merchant` | Business / studio backend | `@studio` handle resolution, order queue, approval challenge/tx, payout rules & daily caps, standby/reschedule/statements, ZK cohort registration |
+| `@grantis-stellar/sdk/settlement` | Payments / verification | CCTP V2 route matrix, exact `6 ↔ 7` dp integer USDC math, `M`-address burn helper, fail-closed `verifyAccess()` (`503` never `false`), hybrid PQC (`Ed25519 + ML-DSA-65`) receipt attestations, `ML-KEM-768` invoice encryption |
+| `@grantis-stellar/sdk/user` | Student / buyer app | Checkout order creation, reopenable receipts (`payment` vs `grant`), SIWE wallet auth, protected member resources, ZK sponsored-seat eligibility proofs |
 
 ## Quickstart
 
 ```ts
-import { createGrantisClient } from "@grantis/sdk";
+import { createGrantisClient } from "@grantis-stellar/sdk";
 
 const grantis = createGrantisClient({
   baseUrl: "http://localhost:8787",

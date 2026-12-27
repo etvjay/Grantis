@@ -1,4 +1,4 @@
-import { computeSettlementRef } from "@grantis/protocol";
+import { computeSettlementRef } from "@grantis-stellar/protocol";
 import type { OrderRecord, OrderStore } from "@grantis/api";
 
 /**

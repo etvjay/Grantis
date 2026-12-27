@@ -4,7 +4,7 @@ import {
   deriveEligibilityCommitment,
   type SponsoredEligibilityProof,
   type ZkVerificationResult,
-} from "@grantis/protocol";
+} from "@grantis-stellar/protocol";
 import { createHttpClient, type GrantisClientOptions, type HttpClient } from "./http.js";
 
 export interface CreateOrderRequest {

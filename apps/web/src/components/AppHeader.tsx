@@ -293,7 +293,7 @@ export function WorkspaceHeader({
                 >
                   <span>
                     <strong>Docs &amp; SDK</strong>
-                    <small>Guides, API, and @grantis/sdk</small>
+                    <small>Guides, API, and @grantis-stellar/sdk</small>
                   </span>
                 </Link>
               </div>

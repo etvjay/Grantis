@@ -10,7 +10,7 @@ import {
   deriveEligibilityCommitment,
   buildCohortMerkleTree,
   createZkVerifierAdapter,
-} from "@grantis/protocol";
+} from "@grantis-stellar/protocol";
 import { createHttpClient, type GrantisClientOptions } from "./http.js";
 import { createMerchantClient, type MerchantClient } from "./merchant.js";
 import { createSettlementClient, type SettlementClient } from "./settlement.js";

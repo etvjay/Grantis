@@ -1,5 +1,5 @@
 {
-  "name": "@grantis/sdk",
+  "name": "@grantis-stellar/sdk",
   "version": "0.1.0",
   "description": "Unified Grantis TypeScript SDK for merchant workflows, cross-chain CCTP V2 + Axelar settlement, PQC attestations, and Groth16 ZK eligibility proofs.",
   "license": "MIT",
@@ -39,7 +39,7 @@
     "test": "pnpm build && node --test dist/**/*.test.js"
   },
   "dependencies": {
-    "@grantis/protocol": "workspace:*"
+    "@grantis-stellar/protocol": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Address, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
-import { deriveMuxedAddress } from "@grantis/protocol";
+import { deriveMuxedAddress } from "@grantis-stellar/protocol";
 import {
   MINT_AND_FORWARD_TOPIC_XDR,
   decodeCctpForwardEvent,

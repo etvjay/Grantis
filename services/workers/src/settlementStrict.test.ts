@@ -6,7 +6,7 @@ import {
   computeOrderKey,
   computeRouteHash,
   deriveMuxedAddress,
-} from "@grantis/protocol";
+} from "@grantis-stellar/protocol";
 import { reconcileStellarSettlement } from "./stellarSettlement.js";
 
 const FORWARDER = "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ";

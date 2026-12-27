@@ -71,7 +71,7 @@ const DOC_SECTIONS: DocSection[] = [
   {
     id: "sdk",
     group: "SDKs",
-    title: "@grantis/sdk",
+    title: "@grantis-stellar/sdk",
     shortDesc: "Unified TypeScript SDK for merchant, settlement, and user workflows.",
     toc: [
       { id: "sdk-install", label: "Install & exports" },
@@ -243,7 +243,7 @@ export function DocsPage({
                   <p>Clone, run the full 29-test suite, or hit the live Neon Function API.</p>
                 </Link>
                 <Link to="/docs/sdk" onNavigate={onNavigate} className="gd-card">
-                  <h3>@grantis/sdk</h3>
+                  <h3>@grantis-stellar/sdk</h3>
                   <p>Merchant, settlement (PQC + fail-closed), and user (ZK + receipts) clients.</p>
                 </Link>
                 <Link to="/docs/architecture" onNavigate={onNavigate} className="gd-card">
@@ -470,15 +470,15 @@ export function DocsPage({
           {current.id === "sdk" && (
             <>
               <div className="gd-callout warn" id="sdk-install">
-                <strong>Package hosting status:</strong> <code>@grantis/sdk</code> (v0.1.0) is
+                <strong>Package hosting status:</strong> <code>@grantis-stellar/sdk</code> (v0.1.0) is
                 prepared for npm publishing with subpath exports (<code>.</code>,{" "}
                 <code>./merchant</code>, <code>./settlement</code>, <code>./user</code>). Install
-                from the monorepo workspace or run <code>pnpm --filter @grantis/sdk build</code>{" "}
+                from the monorepo workspace or run <code>pnpm --filter @grantis-stellar/sdk build</code>{" "}
                 until published to npm.
               </div>
               <CodeBlock
                 label="quickstart.ts"
-                code={`import { createGrantisClient } from "@grantis/sdk";
+                code={`import { createGrantisClient } from "@grantis-stellar/sdk";
 
 const grantis = createGrantisClient({
   baseUrl: "https://br-raspy-firefly-bo6ef3rf-api.compute.c-11.us-east-2.aws.neon.tech",
@@ -489,7 +489,7 @@ const health = await grantis.user.getHealth();
 const routes = await grantis.settlement.getSupportedRoutes();`}
               />
 
-              <h2 className="gd-h2" id="sdk-merchant">Merchant client (<code>@grantis/sdk/merchant</code>)</h2>
+              <h2 className="gd-h2" id="sdk-merchant">Merchant client (<code>@grantis-stellar/sdk/merchant</code>)</h2>
               <CodeBlock
                 label="merchant.ts"
                 code={`const studio = await grantis.merchant.resolveHandle("@studio");
@@ -498,7 +498,7 @@ const challenge = await grantis.merchant.getApprovalChallenge(orderId);
 await grantis.merchant.submitApprovalTx(orderId, stellarTxHash);`}
               />
 
-              <h2 className="gd-h2" id="sdk-settlement">Settlement client (<code>@grantis/sdk/settlement</code>)</h2>
+              <h2 className="gd-h2" id="sdk-settlement">Settlement client (<code>@grantis-stellar/sdk/settlement</code>)</h2>
               <CodeBlock
                 label="settlement.ts"
                 code={`// Exact 6 <-> 7 decimal conversion (10 USDC)
@@ -512,7 +512,7 @@ const { attestation } = await grantis.settlement.getOrderAttestation(orderId);
 const verified = grantis.settlement.verifyAttestationLocal(attestation);`}
               />
 
-              <h2 className="gd-h2" id="sdk-user">User client (<code>@grantis/sdk/user</code>)</h2>
+              <h2 className="gd-h2" id="sdk-user">User client (<code>@grantis-stellar/sdk/user</code>)</h2>
               <CodeBlock
                 label="user.ts"
                 code={`// Create order & fetch reopenable receipt

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import type { GrantStatus, PaymentStatus } from "@grantis/protocol";
+import type { GrantStatus, PaymentStatus } from "@grantis-stellar/protocol";
 import type { CreateOrderInput, ListOrdersFilter, OrderRecord } from "./store.js";
 
 /**

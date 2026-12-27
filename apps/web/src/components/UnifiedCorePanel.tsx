@@ -3,7 +3,7 @@ import {
   GRANTIS_CORE_STORY,
   ORDER_LIFECYCLE_STAGES,
   getCapabilitiesForStage,
-} from "@grantis/protocol/core";
+} from "@grantis-stellar/protocol/core";
 import {
   PQC_ALGORITHM_SUITE,
   generateHybridSigningKeyPair,
@@ -11,14 +11,14 @@ import {
   verifyHybridReceiptAttestation,
   type HybridReceiptAttestation,
   type HybridAttestationVerifyResult,
-} from "@grantis/protocol/pqc";
+} from "@grantis-stellar/protocol/pqc";
 import {
   buildCohortMerkleTree,
   createSponsoredEligibilityProof,
   createZkVerifierAdapter,
   deriveEligibilityCommitment,
   type ZkVerificationResult,
-} from "@grantis/protocol/zk-verifier";
+} from "@grantis-stellar/protocol/zk-verifier";
 import { CheckCircleIcon, ShieldCheckIcon, LockKeyIcon, WarningCircleIcon } from "@phosphor-icons/react";
 
 const STATUS_LABEL: Record<string, string> = {

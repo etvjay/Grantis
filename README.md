@@ -21,7 +21,7 @@
 
 - **Separates payment from permission.** Settlement on Stellar never silently auto-grants a Fuji pass; the reopenable receipt holds at *"Paid · awaiting approval"* until the studio signs fulfillment.
 - **Exact invoice routing without a buyer Stellar wallet.** Each order derives a unique muxed `M`-address passed in CCTP V2 `hookData` (`depositForBurnWithHook`), rejecting `W`-addresses.
-- **Zero-drift 6 ↔ 7 decimal math.** Integer-only conversions in `@grantis/protocol` guarantee `10000000` (6dp EVM) maps to exact `100000000` (7dp Stellar).
+- **Zero-drift 6 ↔ 7 decimal math.** Integer-only conversions in `@grantis-stellar/protocol` guarantee `10000000` (6dp EVM) maps to exact `100000000` (7dp Stellar).
 - **Fail-closed access reads.** `GET /v1/access/:fuji_wallet` reads `PaidGrantedPass.getPass(wallet)` directly on Fuji and returns HTTP **`503 access_unavailable`** on RPC failure — never `false`.
 - **Every live proof is re-checked with zero keys.** `node scripts/verify-live.mjs` queries public Horizon Testnet, Avalanche Fuji RPC, and Circle Iris V2 directly (`29 passed, 0 awaiting finality, 0 failed`).
 
@@ -122,7 +122,7 @@ flowchart LR
 | **5. Sponsored Seat (`2+2=4`, V6)** | Stellar-only | Order-level split receipt: on cancellation, `2 USDC` returns to student and `2 USDC` restores to sponsor budget (exact conservation, duplicate nullifier blocked). |
 | **6. Sponsored Cohort (V7)** | Stellar-only | Cohort below `min_seats` finalizes as `Canceled`, refunds student seat, and lets sponsor withdraw unused budget to exact `0` contract balance. |
 | **7. Permissionless Handles** | Stellar-only | Any wallet claims an unclaimed handle on-chain (`claim_handle`); squatting reverts with `Error(Contract, #2)`. |
-| **8. Multi-Chain Entry Routes** | ETH / Base → Stellar | Gated in `@grantis/protocol`'s `SUPPORT_MATRIX` so unsupported routes are rejected before funds move until full live proof completes. |
+| **8. Multi-Chain Entry Routes** | ETH / Base → Stellar | Gated in `@grantis-stellar/protocol`'s `SUPPORT_MATRIX` so unsupported routes are rejected before funds move until full live proof completes. |
 
 ## Negative & Security Probes
 
@@ -167,7 +167,7 @@ All deployments are **testnet-only**. Original v1 contracts are **frozen and arc
 | **Ethereum Sepolia → Stellar (`d0→d27`)** | Burn [`0x039682...564c`](https://sepolia.etherscan.io/tx/0x039682f14871a840883e0d04e85eb69a11504b248818bd90fda1e98f41b4564c) · Mint [`85c5b537...b37e`](https://stellar.expert/explorer/testnet/tx/85c5b537aab1f2b4a01601e370d321f69925daed1cb9286b6ff7c7301902b37e) · GMP [`207cac90...7b00`](https://stellar.expert/explorer/testnet/tx/207cac90505c69e2ae6788f86294504d1d8f34caa616dfa3ce53846988b27b00) | Exact **`10.0000000`** USDC settled; Fuji v2 pass **`active=true`** (`expiresAt=1803439847`, `+60d` combined) |
 | **Base Sepolia → Stellar (`d6→d27`)** | Burn [`0x1ddb48...2129`](https://sepolia.basescan.org/tx/0x1ddb481ef2290bd32564847d401e733cc326bc2e74562000773c255d3dfc2129) · Mint [`7333aebb...04b2`](https://stellar.expert/explorer/testnet/tx/7333aebb78aed6d7b7412e0f0997bf3734833dfece8d9bff72e4244729ea04b2) · GMP [`5ce327f4...2335`](https://stellar.expert/explorer/testnet/tx/5ce327f40d39b24782c83de27d0cb98051e323ddf5cd37941313361097cb2335) | Exact **`10.0000000`** USDC settled; Fuji v2 pass **`active=true`** (`expiresAt=1803439847`, `+60d` combined) |
 
-## Multi-Chain CCTP V2 Route Matrix (`@grantis/protocol`)
+## Multi-Chain CCTP V2 Route Matrix (`@grantis-stellar/protocol`)
 
 | Route | Chain ID | CCTP Domain | Status |
 | --- | --- | --- | --- |
@@ -190,7 +190,7 @@ All deployments are **testnet-only**. Original v1 contracts are **frozen and arc
 
 ## Workspace Layout
 
-- `@grantis/protocol` (`packages/protocol`) — Exact 6 ↔ 7 decimal math, muxed `M`-address derivation, CCTP V2 hook codec, grant payload codec, and gated `SUPPORT_MATRIX`.
+- `@grantis-stellar/protocol` (`packages/protocol`) — Exact 6 ↔ 7 decimal math, muxed `M`-address derivation, CCTP V2 hook codec, grant payload codec, and gated `SUPPORT_MATRIX`.
 - `@grantis/api` (`services/api`) — HTTP API (`node:sqlite` default or Neon Postgres via `DATABASE_URL`, migrations `001`–`008`), two-track receipts, V4 payout-rule validation & merchant isolation, V8–V10 HTTP routes, and fail-closed Fuji access reader.
 - `@grantis/workers` (`services/workers`) — Circle Iris V2 raw-message poller, Stellar `CctpForwarder` matcher, reconciliation loop, and E2E tests.
 - `@grantis/web` (`apps/web`) — React + Vite app with `Checkout` as the default landing tab (`@studio` one-link flow) plus separate Stellar-only `SplitTicket` receipt bound to live V6 Testnet tx hashes and `stellarSeatAdapter.ts`.

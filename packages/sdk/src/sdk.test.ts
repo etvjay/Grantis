@@ -5,7 +5,7 @@ import {
   generateHybridSigningKeyPair,
   signHybridReceiptAttestation,
   deriveEligibilityCommitment,
-} from "@grantis/protocol";
+} from "@grantis-stellar/protocol";
 import {
   createGrantisClient,
   GrantisAccessUnavailableError,
@@ -95,7 +95,7 @@ function startMockGrantisApi() {
   return server;
 }
 
-test("@grantis/sdk unifies merchant, settlement (PQC + fail-closed), and user (ZK + receipts)", async () => {
+test("@grantis-stellar/sdk unifies merchant, settlement (PQC + fail-closed), and user (ZK + receipts)", async () => {
   const server = startMockGrantisApi();
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const addr = server.address();
