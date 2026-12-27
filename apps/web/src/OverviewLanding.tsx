@@ -39,7 +39,15 @@ const ZK_TX_URL =
 const SEAT_CANCEL_URL =
   "https://stellar.expert/explorer/testnet/tx/6711ecafd705184af1313ddbb321d0cc058047bae08de554e0d87c7070c9d91a";
 const STELLAR_ROUTER_URL =
-  "https://stellar.expert/explorer/testnet/contract/CBBAYNYDAJAYON2YV5DYBV7MEEUPU5WTPZWMY2GKWUZZN4YCUSBS4TZD";
+  "https://stellar.expert/explorer/testnet/contract/CCRFM5ENUV5EB4G6JYHRUTZHCGF4T5T5QOJIPCA3KM3L3HBFNROYKNIO";
+const STELLAR_LOCAL_GRANT_URL =
+  "https://stellar.expert/explorer/testnet/tx/5e6ad393801fb5e70fc5b49a14497b41e6b8f75a31b7fd6984f3748f6c2b17f9";
+const FUJI_RECEIVER_URL =
+  "https://testnet.snowtrace.io/address/0x9Cae918A2325121C141df0dA2C698f49Ce4C16B5";
+const BASE_RECEIVER_URL =
+  "https://sepolia.basescan.org/address/0xaeeE2dDB5C01538230D6ef359EC9cF56Bd473BCc";
+const SEPOLIA_RECEIVER_URL =
+  "https://sepolia.etherscan.io/address/0x8A8bB605e14128E7c5Ad3DBb4877874444f602a4";
 const SOURCIFY_FUJI_V2_URL =
   "https://repo.sourcify.dev/43113/0x580347826406e936213645e79E71434EF7C0593e";
 const NPM_SDK_URL = "https://www.npmjs.com/package/@grantis-stellar/sdk";
@@ -67,7 +75,19 @@ const EVIDENCE_ROWS = [
   },
   {
     type: "Happy",
-    label: "Axelar GMP pass activation",
+    label: "Stellar-native 30-day pass grant",
+    result: "GrantisMultiChainRouter granted @pilot (expires_at 1800996665); dup #5 reverted",
+    url: STELLAR_LOCAL_GRANT_URL,
+  },
+  {
+    type: "Happy",
+    label: "Multi-chain pass receivers registered",
+    result: "Avalanche Fuji (0x9Cae…16B5), Base Sepolia (0xaeeE…3BCc), Ethereum Sepolia (0x8A8b…02a4)",
+    url: STELLAR_ROUTER_URL,
+  },
+  {
+    type: "Happy",
+    label: "Axelar GMP pass activation (Fuji)",
     result: "Fuji pass active=true, +30d per approval (expiresAt 1803439847)",
     url: AXELAR_GRANT_URL,
   },
@@ -139,7 +159,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Do buyers need a Stellar wallet?",
-    a: "It’s optional. Buyers can pay native test USDC from a Stellar wallet or from an EVM wallet on Base Sepolia, Avalanche Fuji, or Ethereum Sepolia. The studio receives it on Stellar Testnet, and the approved pass can be issued on the chain the buyer paid from (with Avalanche Fuji live as the verified testnet pass contract today).",
+    a: "It’s optional. Buyers can pay native test USDC from a Stellar wallet or from an EVM wallet on Base Sepolia, Avalanche Fuji, or Ethereum Sepolia. The studio receives it on Stellar Testnet, and GrantisMultiChainRouter issues the 30-day pass on the buyer’s chain: native on Stellar Testnet or via Axelar GMP to Avalanche Fuji, Base Sepolia, or Ethereum Sepolia.",
   },
   {
     q: "I see “Paid · awaiting approval.” Should I pay again?",
@@ -423,8 +443,10 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                   </p>
                   <div className="gr-step-meta-box">
                     <strong>Verify:</strong> Soroban{" "}
-                    <span className="gr-mono">PaidGrantedRouter</span> → Axelar GMP → Fuji{" "}
-                    <span className="gr-mono">PaidGrantedPass</span>. Outage reads return{" "}
+                    <span className="gr-mono">GrantisMultiChainRouter</span> → Stellar-native pass
+                    or Axelar GMP →{" "}
+                    <span className="gr-mono">PaidGrantedPass</span> on Fuji, Base Sepolia, or
+                    Ethereum Sepolia. Outage reads return{" "}
                     <span className="gr-mono">HTTP 503</span>.
                   </div>
                 </div>
@@ -775,11 +797,12 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                 <button type="button" onClick={() => jumpTo("faq")}>FAQ</button>
               </div>
               <div className="gr-footer-col">
-                <h5>Source</h5>
+                <h5>Source &amp; Pass Chains</h5>
                 <a href={GITHUB_REPO_URL} target="_blank" rel="noreferrer">GitHub repo</a>
-                <a href={SOURCIFY_FUJI_V2_URL} target="_blank" rel="noreferrer">Sourcify Fuji v2</a>
-                <a href={STELLAR_ROUTER_URL} target="_blank" rel="noreferrer">Stellar router</a>
-                <a href={STELLAR_SETTLEMENT_URL} target="_blank" rel="noreferrer">Settlement tx</a>
+                <a href={STELLAR_ROUTER_URL} target="_blank" rel="noreferrer">Multi-chain router</a>
+                <a href={FUJI_RECEIVER_URL} target="_blank" rel="noreferrer">Fuji receiver</a>
+                <a href={BASE_RECEIVER_URL} target="_blank" rel="noreferrer">Base Sepolia receiver</a>
+                <a href={SEPOLIA_RECEIVER_URL} target="_blank" rel="noreferrer">Sepolia receiver</a>
               </div>
             </div>
           </div>

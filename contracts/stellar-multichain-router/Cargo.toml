@@ -1,0 +1,28 @@
+[package]
+name = "grantis-multichain-router"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Multi-chain Soroban approval router for Grantis: routes 30-day passes to Avalanche Fuji, Base Sepolia, Ethereum Sepolia via Axelar GMP, or grants directly on Stellar Testnet."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+stellar-axelar-std = { version = "2.0.1" }
+stellar-axelar-gateway = { version = "2.0.1", default-features = false, features = ["library"] }
+stellar-axelar-gas-service = { version = "2.0.1", default-features = false, features = ["library"] }
+soroban-sdk = { version = "25" }
+
+[dev-dependencies]
+soroban-sdk = { version = "25", features = ["testutils"] }
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
