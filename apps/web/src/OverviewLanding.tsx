@@ -139,7 +139,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Do buyers need a Stellar wallet?",
-    a: "No. For @studio checkout, buyers pay native test USDC on Base Sepolia, Avalanche Fuji, or Ethereum Sepolia from an EVM wallet. The studio receives it on Stellar Testnet, and the approved pass lives on Avalanche Fuji.",
+    a: "It’s optional. Buyers can pay native test USDC from a Stellar wallet or from an EVM wallet on Base Sepolia, Avalanche Fuji, or Ethereum Sepolia. The studio receives it on Stellar Testnet, and the approved pass can be issued on the chain the buyer paid from (with Avalanche Fuji live as the verified testnet pass contract today).",
   },
   {
     q: "I see “Paid · awaiting approval.” Should I pay again?",
@@ -270,7 +270,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               animate={{ opacity: 1 }}
               transition={{ duration: 0.5, delay: 0.62, ease: EASE_OUT }}
             >
-              Test tokens only. Buyers do not need a Stellar wallet.
+              Test tokens only. Pay from a Stellar or EVM wallet.
             </motion.p>
           </div>
 
@@ -381,9 +381,9 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                   <span className="gr-eyebrow">Track 1 · Settlement</span>
                   <h3>Did the studio receive the money?</h3>
                   <p>
-                    Open <strong>/@studio</strong> and pay <strong>10 USDC</strong> from Base
-                    Sepolia, Avalanche Fuji, or Ethereum Sepolia — no Stellar wallet needed. Exact
-                    USDC lands on Stellar Testnet and the receipt reads{" "}
+                    Open <strong>/@studio</strong> and pay <strong>10 USDC</strong> from a Stellar
+                    wallet or from Base Sepolia, Avalanche Fuji, or Ethereum Sepolia. Exact USDC
+                    lands on Stellar Testnet and the receipt reads{" "}
                     <strong>Paid · awaiting approval</strong>.
                   </p>
                   <div className="gr-step-meta-box">
@@ -534,7 +534,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               <div className="gr-audience-card">
                 <span className="gr-card-kicker">Buyers</span>
                 <h4>&ldquo;I paid. Can I get in?&rdquo;</h4>
-                <p>Pay at <span className="gr-mono">/@studio</span> and reopen <span className="gr-mono">/r/:orderId</span> with no Stellar wallet.</p>
+                <p>Pay at <span className="gr-mono">/@studio</span> from a Stellar or EVM wallet and reopen <span className="gr-mono">/r/:orderId</span>.</p>
                 <button type="button" className="gr-inline-link" onClick={() => onNavigate("/app/tickets")}>
                   My tickets <ArrowRightIcon size={13} aria-hidden="true" />
                 </button>
