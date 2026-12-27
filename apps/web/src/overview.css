@@ -1096,6 +1096,13 @@ a.gr-workspace-switch {
   text-decoration: none;
 }
 
+.gr-root a.gr-btn-copper,
+.gr-page a.gr-btn-copper,
+.gr-root a.gr-btn-light,
+.gr-page a.gr-btn-light {
+  color: #090d10;
+}
+
 .gr-footer-col a {
   display: block;
   text-decoration: none;
