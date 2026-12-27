@@ -105,17 +105,11 @@ export function MarketingHeader({ onNavigate, onJump }: MarketingHeaderProps) {
         </Link>
 
         <div className="gr-nav-pills">
-          <button type="button" className="gr-nav-pill" onClick={() => handleJump("problem")}>
-            Problem
-          </button>
           <button type="button" className="gr-nav-pill" onClick={() => handleJump("solution")}>
             How it works
           </button>
-          <button type="button" className="gr-nav-pill" onClick={() => handleJump("offers")}>
-            Features
-          </button>
           <button type="button" className="gr-nav-pill" onClick={() => handleJump("proof")}>
-            Proof
+            Evidence
           </button>
           <button type="button" className="gr-nav-pill" onClick={() => handleJump("faq")}>
             FAQ

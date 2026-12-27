@@ -79,6 +79,8 @@ export function parseRoute(pathname: string, search: string): AppRoute {
   const params = new URLSearchParams(search);
 
   if (clean === "/") return { kind: "home" };
+  if (clean === "/contracts") return { kind: "docs", slug: "contracts" };
+  if (clean === "/proofs") return { kind: "docs", slug: "proofs" };
   if (clean === "/docs") return { kind: "docs", slug: "overview" };
   if (clean.startsWith("/docs/")) {
     const slug = decodeURIComponent(clean.slice("/docs/".length)).replace(/\/+$/, "");

@@ -347,11 +347,11 @@ export function PublicReceiptPage({ orderId, onNavigate }: PublicReceiptPageProp
 
             <dl className="gr-receipt-dl">
               <div className="gr-receipt-dl-row">
-                <dt>Payment</dt>
+                <dt>{order.status === "confirming" ? "Expected payment" : "Payment"}</dt>
                 <dd className="gr-mono gr-tabular">{order.amountUsdc} USDC ({order.sourceChainLabel})</dd>
               </div>
               <div className="gr-receipt-dl-row">
-                <dt>Settled on Stellar</dt>
+                <dt>{order.status === "confirming" ? "Expected on Stellar" : "Settled on Stellar"}</dt>
                 <dd className="gr-mono gr-tabular">{order.stellarAmountUsdc} USDC</dd>
               </div>
               <div className="gr-receipt-dl-row">
