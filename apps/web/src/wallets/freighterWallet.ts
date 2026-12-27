@@ -19,18 +19,18 @@ export async function connectFreighterWallet(): Promise<FreighterSession> {
   const conn = await isConnected();
   if (conn.error || !conn.isConnected) {
     throw new Error(
-      "Freighter browser extension not detected. You can still browse receipts and proofs with no wallet."
+      "Varial (formerly Freighter) browser extension not detected. You can still browse receipts and proofs with no wallet."
     );
   }
 
   const access = await requestAccess();
   if (access.error || !access.address) {
-    throw new Error(access.error?.message || "Freighter access was declined.");
+    throw new Error(access.error?.message || "Varial (formerly Freighter) access was declined.");
   }
 
   const net = await getNetwork();
   if (net.error) {
-    throw new Error(net.error.message || "Could not read Freighter network.");
+    throw new Error(net.error.message || "Could not read Varial (formerly Freighter) network.");
   }
 
   const isTestnet = net.networkPassphrase === STELLAR_TESTNET_PASSPHRASE;
@@ -51,7 +51,7 @@ export async function signStellarTransactionXdr(
     address,
   });
   if (res.error || !res.signedTxXdr) {
-    throw new Error(res.error?.message || "Freighter declined to sign the transaction.");
+    throw new Error(res.error?.message || "Varial (formerly Freighter) declined to sign the transaction.");
   }
   return {
     signedTxXdr: res.signedTxXdr,

@@ -1,7 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import {
+  createElement,
+  useCallback,
+  useEffect,
+  useState,
+  type AnchorHTMLAttributes,
+  type MouseEvent,
+} from "react";
 
 export type AppRoute =
   | { kind: "home" }
+  | { kind: "docs"; slug: string }
   | { kind: "checkout"; handle: string }
   | { kind: "receipt-lookup" }
   | { kind: "receipt"; orderId: string }
@@ -13,6 +21,7 @@ export type AppRoute =
 
 const HANDLE_RE = /^[a-z0-9][a-z0-9_-]{1,31}$/;
 const LAST_WORKSPACE_KEY = "grantis_last_workspace";
+let internalNavCount = 0;
 
 export function isSafeReturnTo(raw: string | null): string | null {
   if (!raw) return null;
@@ -54,11 +63,27 @@ export function normalizeLegacyPath(pathname: string): string | null {
   return null;
 }
 
+function resolveCanonicalLocation(pathname: string, search: string) {
+  const legacy = normalizeLegacyPath(pathname);
+  const candidate = legacy ?? pathname;
+  const clean = candidate.replace(/\/+$/, "") || "/";
+  if (clean === "/app") {
+    const target = getLastWorkspace();
+    return { pathname: target, search, changed: true };
+  }
+  return { pathname: candidate, search, changed: legacy !== null };
+}
+
 export function parseRoute(pathname: string, search: string): AppRoute {
   const clean = pathname.replace(/\/+$/, "") || "/";
   const params = new URLSearchParams(search);
 
   if (clean === "/") return { kind: "home" };
+  if (clean === "/docs") return { kind: "docs", slug: "overview" };
+  if (clean.startsWith("/docs/")) {
+    const slug = decodeURIComponent(clean.slice("/docs/".length)).replace(/\/+$/, "");
+    return { kind: "docs", slug: slug || "overview" };
+  }
   if (clean === "/r") return { kind: "receipt-lookup" };
   if (clean.startsWith("/r/")) {
     const orderId = decodeURIComponent(clean.slice("/r/".length));
@@ -86,37 +111,79 @@ export function parseRoute(pathname: string, search: string): AppRoute {
 }
 
 export function navigateTo(to: string, replace = false) {
+  if (to === window.location.pathname + window.location.search) {
+    return;
+  }
   if (replace) {
     window.history.replaceState({}, "", to);
   } else {
+    internalNavCount += 1;
     window.history.pushState({}, "", to);
   }
   window.dispatchEvent(new PopStateEvent("popstate"));
   window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
 }
 
+export function goBack(fallback = "/") {
+  if (internalNavCount > 0 && window.history.length > 1) {
+    internalNavCount = Math.max(0, internalNavCount - 1);
+    window.history.back();
+    return;
+  }
+  navigateTo(fallback);
+}
+
+export interface LinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> {
+  to: string;
+  replace?: boolean;
+  onNavigate?: (to: string, replace?: boolean) => void;
+}
+
+export function Link({ to, replace, onNavigate, onClick, target, ...rest }: LinkProps) {
+  function handleClick(e: MouseEvent<HTMLAnchorElement>) {
+    onClick?.(e);
+    if (
+      e.defaultPrevented ||
+      e.button !== 0 ||
+      target === "_blank" ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.altKey
+    ) {
+      return;
+    }
+    e.preventDefault();
+    if (onNavigate) {
+      onNavigate(to, replace);
+    } else {
+      navigateTo(to, replace);
+    }
+  }
+
+  return createElement("a", { href: to, target, onClick: handleClick, ...rest });
+}
+
 export function useAppRoute() {
-  const [loc, setLoc] = useState(() => ({
-    pathname: window.location.pathname,
-    search: window.location.search,
-  }));
+  const [loc, setLoc] = useState(() => {
+    const resolved = resolveCanonicalLocation(window.location.pathname, window.location.search);
+    if (resolved.changed) {
+      window.history.replaceState({}, "", resolved.pathname + resolved.search);
+    }
+    return { pathname: resolved.pathname, search: resolved.search };
+  });
 
   useEffect(() => {
     const onPop = () => {
-      const legacy = normalizeLegacyPath(window.location.pathname);
-      if (legacy) {
-        window.history.replaceState({}, "", legacy + window.location.search);
+      const resolved = resolveCanonicalLocation(window.location.pathname, window.location.search);
+      if (resolved.changed) {
+        window.history.replaceState({}, "", resolved.pathname + resolved.search);
       }
       setLoc({
-        pathname: window.location.pathname,
-        search: window.location.search,
+        pathname: resolved.pathname,
+        search: resolved.search,
       });
     };
-    const legacy = normalizeLegacyPath(window.location.pathname);
-    if (legacy) {
-      window.history.replaceState({}, "", legacy + window.location.search);
-      setLoc({ pathname: legacy, search: window.location.search });
-    }
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -124,9 +191,7 @@ export function useAppRoute() {
   const route = parseRoute(loc.pathname, loc.search);
 
   useEffect(() => {
-    if (route.kind === "app-resolve") {
-      navigateTo(getLastWorkspace(), true);
-    } else if (route.kind === "app-tickets") {
+    if (route.kind === "app-tickets") {
       setLastWorkspace("/app/tickets");
     } else if (route.kind === "app-studio") {
       setLastWorkspace("/app/studio");

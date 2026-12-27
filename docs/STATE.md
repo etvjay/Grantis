@@ -1,6 +1,6 @@
 # Grantis — Unified Concept, Story & Current State
 
-**Last saved:** 2026-12-25
+**Last saved:** 2026-12-27
 **Repo:** [`etvjay/Grantis`](https://github.com/etvjay/Grantis) (**main**, currently private; switch to public before Dec 29, 2026 at 20:00 UTC)
 **Hackathon:** Stellar Hacks: Full Orbit — *The '26 Mixtape* ("Stellar got connected": Circle CCTP V2 + Axelar GMP)
 **Core invariant:** **Paid is not granted.** Payment completion and fulfillment completion are separate facts tied to one order and one reopenable receipt.
@@ -12,7 +12,7 @@
 - **Concept:** Grantis sells **fulfilled outcomes**, not a bridge transfer. A studio shares one checkout link. A buyer pays USDC from a supported wallet, the studio receives exact USDC on Stellar, and the order is complete only when the studio fulfills what it promised (in v1/v2: an active 30-day access pass on Avalanche Fuji).
 - **Use of the ID (`@studio`, `@pilot`):** Identifies the **merchant**, never controls the buyer's wallet. Lets a studio share one stable name instead of a payout `G`-account, network name, and pass contract. Each invoice freezes those terms and derives a unique numeric tag on the Stellar `M`-address so identical `10 USDC` sales stay distinct. Neither the handle nor the receipt link grants access; only the verified active pass (and SIWE session ownership) does.
 - **Problem it solves:** *"I paid, but I still can't get in."* Payment and fulfillment are distinct events. Grantis binds both to one order so the buyer knows whether to wait and the studio knows whether to approve/retry without screenshots, guesswork, or charging twice.
-- **Why it isn't Avalanche-only:** Circle CCTP V2 supports native USDC on Base, Ethereum, Arbitrum, Avalanche, and Stellar. Today, **Avalanche Fuji ↔ Stellar Testnet** is the proven live route. Base Sepolia is the logical next payment source (keeping Stellar settlement and the Fuji pass) — unsupported combinations are rejected *before* funds move.
+- **Why it isn't Avalanche-only:** Circle CCTP V2 supports native USDC on Base, Ethereum, Arbitrum, Avalanche, and Stellar. All three EVM testnets — **Avalanche Fuji (`d1`)**, **Ethereum Sepolia (`d0`)**, and **Base Sepolia (`d6`)** — are now live-proven into **Stellar Testnet (`d27`)** via `CctpForwarder`, with canonical pass fulfillment on Avalanche Fuji via Axelar GMP. Unsupported combinations are rejected *before* funds move.
 - **Hackathon framing:** *"Pay on one chain, unlock a membership on another"* alone is weak (Unlock already offers that). Grantis's decisive demo is **what happens after something goes wrong**: the buyer paid, the pass is still inactive, and the studio finishes the original order without a second charge or a duplicate 30-day grant.
 
 ---
@@ -27,11 +27,16 @@
 | `GrantisPayoutPolicy` **(V4 on-chain)** | Stellar Testnet | `CAVA4KKDZ4BKYCX55NH7IG32OQHFOPU5UMNGDPY4RP6HZMGMDL25HUUQ` |
 | `GrantisWorkshopEscrow` **(V5 on-chain)** | Stellar Testnet | `CCUCYINDTIPGBZGIBVFYL7ZK24DDXMYERENOPYPQHI3CGFHVPGERUVBG` |
 | `GrantisSponsoredSeat` **(V6 on-chain)** | Stellar Testnet | `CDUGUE2KBMY55656WJOT4RFEH3ZCSWQI3YNNDI4J7NUMQZBNILM3P4QO` |
+| `GrantisSponsoredCohort` **(V7 on-chain)** | Stellar Testnet | `CCJOVJ2NRUHDYDNKLCQGCRXKSJW4UIM2XYEXZ2P7GU4JTVHU7XC6BYTY` |
+| `GrantisHandleRegistry` **(on-chain)** | Stellar Testnet | `CAGACXQ3SF5DGSMDNTC7P4UI4RCSYGS724XRYAD7OHOQYTIHYSDP67MZ` |
+| `GrantisPqAttestor` **(Protocol 30 ML-DSA-65)** | Stellar Testnet | `CAEPHGAX3BFX37TU4YHUEXAXBDF5MKVPU72SYWEDJJNHDPHXRFQNV5XB` (live tx `9ea2ffe9...ec1eb`) |
+| `GrantisSponsoredSeatZk` **(BN254 Groth16)** | Stellar Testnet | `CCTS7WHONUCALO4LAWPFJJPXTK5QUQYZD3FH2PPA3DBMNHMMIGKQ53LG` (real Circom 2.2.2 proof tx `f76bb22a...91f4`) |
 | `PaidGrantedPass` **(v1 frozen/archived)** | Avalanche Fuji (`43113`) | `0xeA4673e5Add91ebcA740635C4dEAF6aa8013f389` |
 | `PaidGrantedRouter` **(v1 frozen/archived)** | Stellar Testnet | `CC24A5VBX2EGRLH5SREUES6NIULCZL56G2YDHPTY26V7IIUQVUJDTCRD` |
 | `@studio` payout `G`-account | Stellar Testnet | `GARWEYGOAWKEUAWSNCPO4ZQXFBDUZO2232HNHLSIRGSBM6LPCQDFYSBR` |
 | `@pilot` payout `G`-account | Stellar Testnet | `GDDIRLAED22NWKI5GUCWTXF6NR4OUTCGI7Q2JVG2WW56HVXFFDHMF3V5` |
-| Neon Postgres | `aws-us-east-2` | Project `wispy-haze-04230548` (migrations `001`–`007`, 13 live tables) |
+| Neon Postgres | `aws-us-east-2` | Project `wispy-haze-04230548` (migrations `001`–`008`, 16 live tables) |
+| Neon Function API (`@grantis/api`) | `aws-us-east-2` (Node 24) | `https://br-raspy-firefly-bo6ef3rf-api.compute.c-11.us-east-2.aws.neon.tech/` |
 
 Full deployment & live on-chain V4 proof details: [`docs/v2-contract-deployments.md`](v2-contract-deployments.md).
 
@@ -45,14 +50,15 @@ Full deployment & live on-chain V4 proof details: [`docs/v2-contract-deployments
 
 ---
 
-## 3. Repository Code Checkpoint (`main` at `d2ec6bb`)
+## 3. Repository Code Checkpoint (`main` at `f4f2175`+)
 
-- `packages/protocol`: **10/10** tests passed (unit math, `M`-address, CCTP V2 codec, ABI grant payload, outbound helper, `SUPPORT_MATRIX`).
+- `packages/protocol`: **10/10** tests passed (unit math, `M`-address, CCTP V2 codec, ABI grant payload, outbound helper, `SUPPORT_MATRIX` with Fuji, Sepolia, and Base Sepolia all `live_testnet`).
 - `services/api`: **8/8** tests passed (orders, unpaid guard, live Fuji access `503` guard, SIWE auth, `OPERATOR_API_TOKEN` guard, members-only SIWE gate, delegation policy evaluator, SEP-2 federation, Ed25519 private membership credentials).
 - `services/workers`: **6/6** tests passed (two-track E2E, strict SAC/deadline verifier, real ledger `6425048` XDR map decoder, Iris poller).
-- `contracts/avalanche-pass`: **11/11** Forge tests passed (source code includes `setPaused` + two-step `transferAdmin`/`acceptAdmin` for future separately versioned deploy; live testnet remains v1).
-- `contracts/stellar-router`: **3/3** Cargo tests passed (source code includes `set_paused` + `extend_ttl`; live testnet remains v1).
-- `apps/web`: TypeScript + Vite build passed (Checkout with privacy notice, Receipt, Studio Queue with passkey UI, Registry & Support Matrix tab).
+- `contracts/avalanche-pass`: **11/11** Forge tests passed (`PaidGrantedPass` v2 verified `exact_match` on Sourcify — source match, not a security audit).
+- `contracts` (Soroban Cargo suites): **13/13** tests passed across router, payout policy, workshop escrow, sponsored seat, sponsored cohort, and handle registry.
+- `apps/web`: TypeScript + Vite build passed (centered slate-mist overview landing page, Phosphor icons, Dual-Rail backdrop, and multi-surface `/@studio`, `/r/:orderId`, `/connect`, `/app/*` routes).
+- `scripts/verify-live.mjs`: **29/29** zero-key live on-chain checks passed (0 awaiting finality, 0 failed).
 
 ### Key Documentation
 - [`README.md`](../README.md) — Audience, env vars (no secrets), one-command `pnpm dev:demo`
@@ -62,7 +68,7 @@ Full deployment & live on-chain V4 proof details: [`docs/v2-contract-deployments
 
 ---
 
-## 4. One-Slide Receipt Diagram (V1–V4 Live/Proven; V5–V6 Proposed)
+## 4. One-Slide Receipt Diagram (V1–V10 Live/Proven on Testnet & Neon)
 
 Amounts are in test USDC.
 
@@ -71,13 +77,13 @@ Amounts are in test USDC.
 Promised: one 30-day pass for the student  ·  Seat price: 10
 │
 ├─ Who funded the seat?
-│  Standard: student 10   |   V6 sponsored (proposed): student 5 + sponsor 5
+│  Standard: student 10   |   Sponsored (V6–V7, Stellar-only): student 2 + sponsor 2 = 4
 │  For a sponsored seat, show "aid approved," not income documents.
 │
-├─ May the class run?                                      V5 (proposed)
+├─ May the class run?                                      V5 (live Soroban escrow)
 │  Hold funds until cutoff. Count only fully funded seats.
-│  ├─ Fewer than 2 → refund each payer's share; no payout or pass.
-│  └─ 2 or more    → release funds and fulfill each booking below.
+│  ├─ Fewer than min → refund each payer's share; no payout or pass.
+│  └─ min or more    → release funds and fulfill each booking below.
 │
 ├─ What does this student get?                          V1–V2 (live on testnet)
 │  Paid → studio approves → Fuji confirms → pass active until expiry.

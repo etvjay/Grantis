@@ -1084,3 +1084,148 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Router Link resets & contextual breadcrumbs */
+a.gr-brand,
+a.gr-nav-pill,
+a.gr-btn-ghost,
+a.gr-btn-copper,
+a.gr-btn-light,
+a.gr-inline-link,
+a.gr-workspace-switch {
+  text-decoration: none;
+}
+
+.gr-footer-col a {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  font-size: 13px;
+  padding: 4px 0;
+  opacity: 0.78;
+  transition: opacity 140ms ease;
+}
+
+.gr-footer-col a:hover {
+  opacity: 1;
+}
+
+.gr-breadcrumb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-bottom: 18px;
+}
+
+.gr-breadcrumbs {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--gr-ink-muted, #94a3b8);
+}
+
+.gr-breadcrumb-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gr-breadcrumb-sep {
+  opacity: 0.55;
+}
+
+.gr-breadcrumb-link {
+  color: var(--gr-ink-muted, #94a3b8);
+  text-decoration: none;
+  transition: color 140ms ease;
+}
+
+.gr-breadcrumb-link:hover {
+  color: #f7f8fa;
+}
+
+.gr-breadcrumb-current {
+  color: #e6edf3;
+  font-weight: 500;
+}
+
+/* Workspace switcher dropdown */
+.gr-ws-menu-wrap {
+  position: relative;
+}
+
+.gr-ws-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 248px;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(16, 20, 27, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(14px);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gr-ws-menu-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+  padding: 6px 10px 4px;
+}
+
+.gr-ws-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: rgba(255, 255, 255, 0.88);
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.gr-ws-menu-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.gr-ws-menu-item.active {
+  background: rgba(224, 113, 58, 0.16);
+  color: #ffffff;
+}
+
+.gr-ws-menu-item span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gr-ws-menu-item strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.gr-ws-menu-item small {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.52);
+}
+
+.gr-ws-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+

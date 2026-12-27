@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { ArrowLeftIcon, ArrowRightIcon, WalletIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, WalletIcon } from "@phosphor-icons/react";
 import { CHAIN_META, createSimulatedOrder, type DemoOrder } from "../state/demoOrders";
 import { getPrivyOnboardingConfig } from "../wallets/privyOnboarding";
-import { BrandMark } from "../components/AppHeader";
+import { BrandMark, RouteBreadcrumbs } from "../components/AppHeader";
+import { Link } from "../routing/router";
 
 interface PublicCheckoutPageProps {
   handle: string;
@@ -37,32 +38,35 @@ export function PublicCheckoutPage({
     <div className="gr-page">
       <header className="gr-nav-wrap">
         <nav className="gr-nav" aria-label="Checkout">
-          <button type="button" className="gr-brand" onClick={() => onNavigate("/")}>
+          <Link to="/" onNavigate={onNavigate} className="gr-brand">
             <BrandMark />
             Grantis
-          </button>
+          </Link>
           <div style={{ justifySelf: "center" }}>
             <span className="gr-eyebrow">Public checkout · @{handle}</span>
           </div>
           <div className="gr-nav-actions">
-            <button type="button" className="gr-btn-ghost" onClick={() => onNavigate("/r")}>
+            <Link to="/r" onNavigate={onNavigate} className="gr-btn-ghost">
               Open receipt
-            </button>
+            </Link>
           </div>
         </nav>
       </header>
 
       <main className="gr-surface-narrow">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 18 }}>
-          <button
-            type="button"
-            className="gr-inline-link"
-            onClick={() => onNavigate("/")}
-          >
-            <ArrowLeftIcon size={14} weight="regular" aria-hidden="true" />
-            Back to Grantis
-          </button>
-          <div className="gr-demo-banner" style={{ marginBottom: 0 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 4 }}>
+          <div style={{ flex: "1 1 auto" }}>
+            <RouteBreadcrumbs
+              items={[
+                { label: "Grantis", to: "/" },
+                { label: `@${handle}` },
+              ]}
+              backTo="/"
+              backLabel="Back to Grantis"
+              onNavigate={onNavigate}
+            />
+          </div>
+          <div className="gr-demo-banner" style={{ marginBottom: 18 }}>
             Testnet only · no real funds
           </div>
         </div>
@@ -76,13 +80,9 @@ export function PublicCheckoutPage({
               This handle is not claimed in the preview registry. Try the sample studio checkout at{" "}
               <span className="gr-mono">/@studio</span>.
             </p>
-            <button
-              type="button"
-              className="gr-btn-copper"
-              onClick={() => onNavigate("/@studio")}
-            >
+            <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-copper">
               Open /@studio
-            </button>
+            </Link>
           </div>
         ) : (
           <div className="gr-plate" data-level="2" style={{ padding: 28 }}>

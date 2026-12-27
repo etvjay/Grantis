@@ -6,6 +6,8 @@
   "scripts": {
     "build:protocol": "pnpm --filter @grantis/protocol build",
     "test:protocol": "pnpm --filter @grantis/protocol test",
+    "build:sdk": "pnpm --filter @grantis/sdk build",
+    "test:sdk": "pnpm --filter @grantis/sdk test",
     "test:api": "pnpm --filter @grantis/api test",
     "test:workers": "pnpm --filter @grantis/workers test",
     "build:web": "pnpm --filter @grantis/web build",
@@ -15,6 +17,11 @@
     "dev:web": "pnpm --filter @grantis/web dev",
     "dev:demo": "pnpm start:api & pnpm dev:web",
     "verify:live": "node scripts/verify-live.mjs",
-    "test:all": "pnpm test:protocol && pnpm test:api && pnpm test:workers && pnpm build:web"
+    "test:all": "pnpm test:protocol && pnpm test:sdk && pnpm test:api && pnpm test:workers && pnpm build:web"
+  },
+  "dependencies": {
+    "circomlib": "^2.0.5",
+    "circomlibjs": "^0.2.0",
+    "snarkjs": "^0.8.1"
   }
 }

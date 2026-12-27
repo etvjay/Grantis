@@ -8,6 +8,12 @@ import {
   deriveMuxedAddress,
   isSupportedOrderRoute,
   prepareDepositForBurnWithHookParams,
+  createZkVerifierAdapter,
+  generateHybridSigningKeyPair,
+  signHybridReceiptAttestation,
+  verifyHybridReceiptAttestation,
+  type HybridReceiptAttestation,
+  type SponsoredEligibilityProof,
 } from "@grantis/protocol";
 import { SiweAuthService, generateReceiptToken, hashReceiptToken } from "./auth.js";
 import { buildStellarToml, resolveFederationName } from "./federation.js";
@@ -184,6 +190,9 @@ function isTxHash(value: unknown): value is string {
 export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
   const siwe = new SiweAuthService();
   const buyerSessions = new Map<string, `0x${string}`>();
+  const pqcKeys = generateHybridSigningKeyPair();
+  const zkVerifier = createZkVerifierAdapter("local-merkle-commitment");
+  const zkCohorts = new Map<string, { merkleRootHex: string; usedNullifiers: Set<string> }>();
   return createServer(async (req, res) => {
     try {
       if (req.method === "OPTIONS") {
@@ -1141,6 +1150,101 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
           grantStatus: nextGrantStatus,
         }))!;
         sendJson(res, 200, { order: buildReceipt(updated, config) });
+        return;
+      }
+
+      const attestationMatch = path.match(/^\/v1\/orders\/([^/]+)\/attestation$/);
+      if (req.method === "GET" && attestationMatch) {
+        const order = await store.getOrderById(decodeURIComponent(attestationMatch[1]));
+        if (!order) {
+          sendJson(res, 404, { error: "order_not_found" });
+          return;
+        }
+        const attestation = signHybridReceiptAttestation(
+          {
+            orderId: order.id,
+            merchantHandle: order.merchantHandle,
+            sourceChain: "avalanche-fuji",
+            settlementChain: "stellar-testnet",
+            amountUsdcUnits: order.netDueEvmUnits,
+            paymentStatus: order.paymentStatus,
+            grantStatus: order.grantStatus,
+            issuedAt: order.createdAt,
+            txRef: order.stellarForwardTxHash ?? order.fujiBurnTxHash ?? undefined,
+          },
+          pqcKeys,
+        );
+        sendJson(res, 200, {
+          attestation,
+          issuerPublicKeys: {
+            ed25519PublicKeyHex: pqcKeys.ed25519PublicKeyHex,
+            mlDsa65PublicKeyHex: pqcKeys.mlDsa65PublicKeyHex,
+          },
+        });
+        return;
+      }
+
+      if (req.method === "POST" && path === "/v1/attestations/verify") {
+        const body = await readJsonBody(req);
+        const attestation = body.attestation as HybridReceiptAttestation | undefined;
+        if (!attestation || typeof attestation !== "object") {
+          sendJson(res, 400, { error: "missing_attestation" });
+          return;
+        }
+        const result = verifyHybridReceiptAttestation(attestation, {
+          ed25519PublicKeyHex: pqcKeys.ed25519PublicKeyHex,
+          mlDsa65PublicKeyHex: pqcKeys.mlDsa65PublicKeyHex,
+        });
+        sendJson(res, result.valid ? 200 : 400, result);
+        return;
+      }
+
+      if (req.method === "POST" && path === "/v1/zk/cohorts") {
+        if (!isAuthorizedOperator(req)) {
+          sendJson(res, 401, { error: "unauthorized_operator" });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const cohortId = typeof body.cohortId === "string" ? body.cohortId.trim() : "";
+        const merkleRootHex = typeof body.merkleRootHex === "string" ? body.merkleRootHex.trim() : "";
+        if (!cohortId || !/^[0-9a-fA-F]{64}$/.test(merkleRootHex)) {
+          sendJson(res, 400, { error: "invalid_cohort_root" });
+          return;
+        }
+        zkCohorts.set(cohortId, {
+          merkleRootHex: merkleRootHex.toLowerCase(),
+          usedNullifiers: new Set<string>(),
+        });
+        sendJson(res, 201, { cohortId, merkleRootHex: merkleRootHex.toLowerCase() });
+        return;
+      }
+
+      if (req.method === "POST" && path === "/v1/zk/verify") {
+        const body = await readJsonBody(req);
+        const proof = body.proof as SponsoredEligibilityProof | undefined;
+        const cohortId = typeof body.cohortId === "string" ? body.cohortId.trim() : proof?.cohortId ?? "";
+        const cohort = zkCohorts.get(cohortId);
+        if (!cohort) {
+          sendJson(res, 404, { error: "cohort_not_found" });
+          return;
+        }
+        if (!proof || typeof proof !== "object") {
+          sendJson(res, 400, { error: "missing_proof" });
+          return;
+        }
+        const result = await zkVerifier.verify({
+          proof,
+          expectedCohortId: cohortId,
+          expectedMerkleRootHex: cohort.merkleRootHex,
+          usedNullifiers: cohort.usedNullifiers,
+        });
+        if (!result.verified) {
+          const status = result.reason === "nullifier_already_used" ? 409 : 400;
+          sendJson(res, status, result);
+          return;
+        }
+        cohort.usedNullifiers.add(result.nullifierHex.toLowerCase());
+        sendJson(res, 200, result);
         return;
       }
 

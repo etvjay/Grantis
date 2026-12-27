@@ -20,7 +20,11 @@ export interface UnitAmount {
 export interface FrozenOrderTerms {
   registry_version: string;
   beneficiary: `0x${string}`;
-  source_network: "avalanche-fuji" | "avalanche-mainnet";
+  source_network:
+    | "avalanche-fuji"
+    | "avalanche-mainnet"
+    | "ethereum-sepolia"
+    | "base-sepolia";
   settlement_network: "stellar-testnet" | "stellar-mainnet";
   asset_code: "USDC";
   asset_issuer: string;

@@ -3,4 +3,7 @@ export * from "./cctp.js";
 export * from "./grantPayload.js";
 export * from "./outbound.js";
 export * from "./supportMatrix.js";
+export * from "./core.js";
+export * from "./pqc.js";
+export * from "./zkVerifier.js";
 export * from "./types.js";

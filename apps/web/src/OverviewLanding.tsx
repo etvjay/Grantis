@@ -15,6 +15,7 @@ import {
 import { MarketingHeader } from "./components/AppHeader";
 import { BlurWords, PillBloom, ScrollBeam } from "./components/MotionPrimitives";
 import { DualRailPlate } from "./components/DualRailPlate";
+import { Link } from "./routing/router";
 import { PQC_READINESS, getPrivyOnboardingConfig } from "./wallets/privyOnboarding";
 
 interface OverviewLandingProps {
@@ -527,27 +528,28 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
             <div className="gr-scope-grid">
               <div className="gr-glass-panel" style={{ padding: 20 }}>
                 <span className="gr-state" data-state="settled" style={{ marginBottom: 10 }}>
-                  Live today
+                  Hybrid PQC enforced
                 </span>
                 <p style={{ margin: 0, fontSize: 13, color: "rgba(243,244,246,0.8)", lineHeight: 1.5 }}>
-                  Signing: {PQC_READINESS.liveToday}.
+                  {PQC_READINESS.liveToday}
                 </p>
               </div>
               <div className="gr-glass-panel" style={{ padding: 20 }}>
                 <span className="gr-state" data-state="waiting" style={{ marginBottom: 10 }}>
                   <GaugeIcon size={14} aria-hidden="true" />
-                  Env-gated
+                  Privy ready
                 </span>
                 <p style={{ margin: 0, fontSize: 13, color: "rgba(243,244,246,0.8)", lineHeight: 1.5 }}>
-                  Privy embedded wallets require <span className="gr-mono">VITE_PRIVY_APP_ID</span> ({privyConfig.statusLabel}).
+                  Real <span className="gr-mono">@privy-io/react-auth</span> provider mounted when{" "}
+                  <span className="gr-mono">VITE_PRIVY_APP_ID</span> is set ({privyConfig.statusLabel}).
                 </p>
               </div>
               <div className="gr-glass-panel" style={{ padding: 20 }}>
                 <span className="gr-state" data-state="closed" style={{ marginBottom: 10 }}>
-                  Roadmap only
+                  ZK &amp; Protocol 30
                 </span>
                 <p style={{ margin: 0, fontSize: 13, color: "rgba(243,244,246,0.8)", lineHeight: 1.5 }}>
-                  Pre-mainnet only: {PQC_READINESS.planned}.
+                  ZK Merkle + nullifier verifier is enforced off-chain today. {PQC_READINESS.stellarProtocol30}
                 </p>
               </div>
             </div>
@@ -591,13 +593,13 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               />
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
                 <PillBloom delay={0.18}>
-                  <button type="button" className="gr-btn-light gr-btn-light-lg" onClick={() => onNavigate("/@studio")}>
+                  <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-light gr-btn-light-lg">
                     Open /@studio
-                  </button>
+                  </Link>
                 </PillBloom>
-                <button type="button" className="gr-btn-ghost" style={{ padding: "12px 20px", fontSize: 14 }} onClick={() => onNavigate("/connect")}>
+                <Link to="/connect" onNavigate={onNavigate} className="gr-btn-ghost" style={{ padding: "12px 20px", fontSize: 14 }}>
                   Enter workspace
-                </button>
+                </Link>
               </div>
             </div>
 
@@ -611,11 +613,11 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               </div>
               <div className="gr-footer-col">
                 <h5>Surfaces</h5>
-                <button type="button" onClick={() => onNavigate("/@studio")}>/@studio checkout</button>
-                <button type="button" onClick={() => onNavigate("/r")}>/r open receipt</button>
-                <button type="button" onClick={() => onNavigate("/connect")}>/connect buffer</button>
-                <button type="button" onClick={() => onNavigate("/app/tickets")}>/app/tickets</button>
-                <button type="button" onClick={() => onNavigate("/app/studio")}>/app/studio</button>
+                <Link to="/@studio" onNavigate={onNavigate}>/@studio checkout</Link>
+                <Link to="/r" onNavigate={onNavigate}>/r open receipt</Link>
+                <Link to="/connect" onNavigate={onNavigate}>/connect buffer</Link>
+                <Link to="/app/tickets" onNavigate={onNavigate}>/app/tickets</Link>
+                <Link to="/app/studio" onNavigate={onNavigate}>/app/studio</Link>
               </div>
               <div className="gr-footer-col">
                 <h5>Sections</h5>

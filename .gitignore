@@ -12,3 +12,9 @@ broadcast/
 *.sqlite-shm
 *.sqlite-wal
 .DS_Store
+*.ptau
+*.zkey
+*.r1cs
+*.sym
+circuits/**/build/
+

@@ -23,7 +23,7 @@
 - **Exact invoice routing without a buyer Stellar wallet.** Each order derives a unique muxed `M`-address passed in CCTP V2 `hookData` (`depositForBurnWithHook`), rejecting `W`-addresses.
 - **Zero-drift 6 ↔ 7 decimal math.** Integer-only conversions in `@grantis/protocol` guarantee `10000000` (6dp EVM) maps to exact `100000000` (7dp Stellar).
 - **Fail-closed access reads.** `GET /v1/access/:fuji_wallet` reads `PaidGrantedPass.getPass(wallet)` directly on Fuji and returns HTTP **`503 access_unavailable`** on RPC failure — never `false`.
-- **Every live proof is re-checked with zero keys.** `node scripts/verify-live.mjs` queries public Horizon Testnet, Avalanche Fuji RPC, and Circle Iris V2 directly (`24 passed, 1 awaiting finality, 0 failed`).
+- **Every live proof is re-checked with zero keys.** `node scripts/verify-live.mjs` queries public Horizon Testnet, Avalanche Fuji RPC, and Circle Iris V2 directly (`29 passed, 0 awaiting finality, 0 failed`).
 
 ### Measured
 
@@ -45,12 +45,12 @@
    ```bash
    node scripts/verify-live.mjs
    ```
-   Queries public Avalanche Fuji RPC, Stellar Horizon Testnet, and Circle Iris V2 directly and confirms **24 passed, 1 awaiting finality, 0 failed**.
+   Queries public Avalanche Fuji RPC, Stellar Horizon Testnet, and Circle Iris V2 directly and confirms **29 passed, 0 awaiting finality, 0 failed**.
 2. **Run the full app locally (zero secrets, auto-SQLite):**
    ```bash
    pnpm install && pnpm dev:demo
    ```
-   Opens the **`Checkout`** tab (`@studio` one-link flow) at `http://localhost:5173` and the API at `http://localhost:4000`. Switch to **`SplitTicket`** to inspect the separate Stellar-only V6 proof.
+   Opens the Grantis overview at `http://localhost:5173` (with `/@studio` checkout, `/r/:orderId` receipt, `/connect` sign-in buffer, `/app/tickets`, `/app/studio` queue, and `/app/studio/ticket` for the separate Stellar-only sponsored seat proof) and the API at `http://localhost:4000`.
 3. **Run every automated test suite:**
    See [Quickstart](#quickstart) below.
 
