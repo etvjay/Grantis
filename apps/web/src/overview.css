@@ -2,12 +2,12 @@
 
 :root {
   color-scheme: dark;
-  --gr-obsidian: #090d10;
-  --gr-obsidian-2: #0d1216;
-  --gr-ink: #f3f4f6;
-  --gr-ink-muted: #a0adaa;
-  --gr-ink-dim: #6f7b82;
-  --gr-hairline: rgba(255, 255, 255, 0.1);
+  --gr-obsidian: #080b0f;
+  --gr-obsidian-2: #0e1318;
+  --gr-ink: #f5f2eb;
+  --gr-ink-muted: #aeb9c2;
+  --gr-ink-dim: #8d9aa3;
+  --gr-hairline: rgba(245, 242, 235, 0.09);
   --gr-hairline-n: rgba(236, 246, 244, 0.19);
   --gr-hairline-w: rgba(223, 236, 233, 0.12);
   --gr-hairline-e: rgba(196, 210, 212, 0.08);
@@ -227,7 +227,6 @@
 
 .gr-btn-light:hover:not(:disabled) {
   background: #ffffff;
-  transform: translateY(-1px);
 }
 
 .gr-btn-light-lg {
@@ -239,23 +238,23 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  background: #f4f5f6;
-  border: 1px solid #ffffff;
-  color: #090d10;
+  gap: 8px;
+  background: #f5f2eb;
+  border: 1px solid #f5f2eb;
+  color: #080b0f;
   font-family: var(--gr-sans);
   font-size: 13px;
-  font-weight: 600;
-  padding: 9px 18px;
+  font-weight: 500;
+  padding: 8px 16px;
   border-radius: 999px;
   cursor: pointer;
-  transition: transform 120ms ease, background 120ms ease;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, border-color 140ms ease;
   white-space: nowrap;
 }
 
 .gr-btn-copper:hover:not(:disabled) {
   background: #ffffff;
-  transform: translateY(-1px);
 }
 
 .gr-btn-copper-lg {
@@ -281,34 +280,30 @@
   color: #a1d5df;
 }
 
-/* Eyebrow capsule */
+/* Quiet sentence-case section label (replaces decorative pill capsules) */
 .gr-eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: rgba(243, 244, 246, 0.9);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(12px);
+  gap: 8px;
+  padding: 0;
+  border-radius: 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--gr-ink-muted);
+  background: transparent;
+  border: none;
 }
 
 .gr-eyebrow-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 999px;
-  background: #f4f5f6;
+  display: none;
 }
 
 .gr-eyebrow-copper {
   color: #f7ad84;
-  background: rgba(224, 113, 58, 0.12);
-  border-color: rgba(224, 113, 58, 0.36);
+  background: transparent;
+  border-color: transparent;
 }
 
 .gr-eyebrow-copper .gr-eyebrow-dot {
@@ -1354,6 +1349,37 @@ a.gr-workspace-switch {
   background: rgba(255, 255, 255, 0.1);
 }
 
+/* Vercel Web Interface Guidelines: unobscured focus rings, balanced headings, anchor offset */
+.gr-root button,
+.gr-page button,
+.gr-root a,
+.gr-page a,
+.gr-root summary,
+.gr-page summary {
+  touch-action: manipulation;
+}
+
+.gr-root :is(button, a, input, select, textarea, summary):focus-visible,
+.gr-page :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #8fd2df;
+  outline-offset: 2px;
+}
+
+.gr-root section[id],
+.gr-page section[id] {
+  scroll-margin-top: 88px;
+}
+
+.gr-display,
+.gr-root h1,
+.gr-root h2,
+.gr-root h3,
+.gr-page h1,
+.gr-page h2,
+.gr-page h3 {
+  text-wrap: balance;
+}
+
 /* Split-Seal watermark inside hero receipt dock */
 .gr-hero-receipt-dock {
   position: relative;
@@ -1426,11 +1452,11 @@ a.gr-workspace-switch {
 }
 
 .gr-qr-caption {
-  font-size: 9.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  text-transform: none;
   text-align: center;
-  color: rgba(245, 242, 235, 0.72);
+  color: var(--gr-ink-muted);
 }
 
 .gr-qr-pass-body {
@@ -1507,11 +1533,11 @@ a.gr-workspace-switch {
 
 .gr-qr-meta span {
   display: block;
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: 0.01em;
   color: var(--gr-ink-dim);
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 
 .gr-qr-meta strong {
@@ -1654,9 +1680,9 @@ a.gr-workspace-switch {
 }
 
 .gr-northstar-rail span {
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  text-transform: none;
   color: var(--gr-ink-dim);
 }
 

@@ -140,16 +140,16 @@ export function QrPassCard({
   }
 
   const label = effectiveUnavailable
-    ? "CANNOT VERIFY · HTTP 503"
+    ? "Cannot verify · HTTP 503"
     : effectiveActive
-      ? "ACTIVE 30-DAY PASS"
+      ? "Active 30-day pass"
       : status === "paid_awaiting_approval"
-        ? "RECEIPT ONLY · NOT A PASS"
+        ? "Receipt only · not a pass"
         : status === "confirming"
-          ? "UNPAID RECEIPT · NOT A PASS"
+          ? "Unpaid receipt · not a pass"
           : status === "approved_delivering"
-            ? "DELIVERING · NOT YET ACTIVE"
-            : "NO PASS ISSUED";
+            ? "Delivering · not yet active"
+            : "No pass issued";
 
   const headline = effectiveUnavailable
     ? "Access check unavailable"

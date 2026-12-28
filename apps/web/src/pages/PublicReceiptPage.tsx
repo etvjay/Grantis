@@ -370,17 +370,10 @@ export function PublicReceiptPage({ orderId, onNavigate }: PublicReceiptPageProp
               </div>
             </dl>
 
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 22 }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 20 }}>
               <button type="button" className="gr-btn-copper" onClick={copyLink}>
                 {copied ? <CheckIcon size={15} weight="regular" /> : <CopyIcon size={15} weight="regular" />}
                 {copied ? "Copied receipt link" : "Copy receipt link"}
-              </button>
-              <button
-                type="button"
-                className="gr-btn-ghost"
-                onClick={() => void loadOrder()}
-              >
-                Check again
               </button>
             </div>
 
