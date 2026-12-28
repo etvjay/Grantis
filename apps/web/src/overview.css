@@ -70,6 +70,17 @@
   pointer-events: none;
 }
 
+.gr-page .gr-nav-wrap {
+  position: sticky;
+  top: 0;
+  padding: 12px 20px;
+  background: rgba(8, 11, 15, 0.9);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  pointer-events: auto;
+}
+
 .gr-nav {
   width: 100%;
   max-width: 1180px;

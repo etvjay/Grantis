@@ -1,0 +1,25 @@
+[package]
+name = "grantis-escrow-router"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+description = "Grantis v2 mutual-protection escrow router: time-locked USDC escrow, atomic split payout + 30-day pass grant on studio approval, instant refund on decline, and permissionless timeout refund after deadline."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = { version = "25" }
+
+[dev-dependencies]
+soroban-sdk = { version = "25", features = ["testutils"] }
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true

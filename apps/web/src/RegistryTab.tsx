@@ -32,6 +32,20 @@ interface RouteRow {
   recoveryOwner: string;
 }
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").trim().replace(/\/+$/, "");
+
+function apiUrl(path: string): string {
+  return API_BASE ? `${API_BASE}${path}` : path;
+}
+
+async function readJsonSafe<T>(res: Response, fallbackLabel: string): Promise<T> {
+  const ct = res.headers.get("content-type") ?? "";
+  if (!ct.includes("application/json")) {
+    throw new Error(`${fallbackLabel} returned non-JSON response (HTTP ${res.status}). Check VITE_API_BASE_URL.`);
+  }
+  return (await res.json()) as T;
+}
+
 export function RegistryTab({
   ungrantedPaidCount,
 }: {
@@ -54,23 +68,24 @@ export function RegistryTab({
     "GDDIRLAED22NWKI5GUCWTXF6NR4OUTCGI7Q2JVG2WW56HVXFFDHMF3V5"
   );
   const [newRouterId, setNewRouterId] = useState(
-    "CC24A5VBX2EGRLH5SREUES6NIULCZL56G2YDHPTY26V7IIUQVUJDTCRD"
+    "CCRFM5ENUV5EB4G6JYHRUTZHCGF4T5T5QOJIPCA3KM3L3HBFNROYKNIO"
   );
   const [newPassAddr, setNewPassAddr] = useState(
-    "0xeA4673e5Add91ebcA740635C4dEAF6aa8013f389"
+    "0x9Cae918A2325121C141df0dA2C698f49Ce4C16B5"
   );
 
   const loadAll = useCallback(async () => {
+    setErr(null);
     try {
       const [mRes, pRes, rRes] = await Promise.all([
-        fetch("/v1/merchants"),
-        fetch("/v1/policies"),
-        fetch("/v1/routes"),
+        fetch(apiUrl("/v1/merchants"), { headers: { accept: "application/json" } }),
+        fetch(apiUrl("/v1/policies"), { headers: { accept: "application/json" } }),
+        fetch(apiUrl("/v1/routes"), { headers: { accept: "application/json" } }),
       ]);
       const [mData, pData, rData] = await Promise.all([
-        mRes.json(),
-        pRes.json(),
-        rRes.json(),
+        readJsonSafe<{ merchants?: MerchantRow[] }>(mRes, "Merchants API"),
+        readJsonSafe<{ policies?: PolicyRow[] }>(pRes, "Policies API"),
+        readJsonSafe<{ routes?: RouteRow[] }>(rRes, "Routes API"),
       ]);
       setMerchants(mData.merchants ?? []);
       setPolicies(pData.policies ?? []);
@@ -81,14 +96,14 @@ export function RegistryTab({
   }, []);
 
   useEffect(() => {
-    loadAll();
+    void loadAll();
   }, [loadAll]);
 
   async function handleSaveMerchant() {
     setErr(null);
     setMsg(null);
     try {
-      const res = await fetch("/v1/merchants", {
+      const res = await fetch(apiUrl("/v1/merchants"), {
         method: "POST",
         headers: authHeaders(),
         body: JSON.stringify({
@@ -99,7 +114,10 @@ export function RegistryTab({
           updatedBy: "registry_ui",
         }),
       });
-      const data = await res.json();
+      const data = await readJsonSafe<{ error?: string; handle?: string; version?: number }>(
+        res,
+        "Save merchant API"
+      );
       if (!res.ok) throw new Error(data.error ?? "Failed to save merchant");
       setMsg(`Saved ${data.handle} v${data.version}`);
       await loadAll();
@@ -112,11 +130,14 @@ export function RegistryTab({
     setErr(null);
     setMsg(null);
     try {
-      const res = await fetch(`/v1/merchants/${encodeURIComponent(handle)}/disable`, {
+      const res = await fetch(apiUrl(`/v1/merchants/${encodeURIComponent(handle)}/disable`), {
         method: "POST",
         headers: authHeaders(),
       });
-      const data = await res.json();
+      const data = await readJsonSafe<{ error?: string; handle?: string }>(
+        res,
+        "Disable merchant API"
+      );
       if (!res.ok) throw new Error(data.error ?? "Disable failed");
       setMsg(`Disabled ${data.handle}`);
       await loadAll();
@@ -129,11 +150,14 @@ export function RegistryTab({
     setErr(null);
     setMsg(null);
     try {
-      const res = await fetch(`/v1/policies/${encodeURIComponent(policyId)}/revoke`, {
+      const res = await fetch(apiUrl(`/v1/policies/${encodeURIComponent(policyId)}/revoke`), {
         method: "POST",
         headers: authHeaders(),
       });
-      const data = await res.json();
+      const data = await readJsonSafe<{ error?: string; policyId?: string }>(
+        res,
+        "Revoke policy API"
+      );
       if (!res.ok) throw new Error(data.error ?? "Revoke failed");
       setMsg(`Revoked policy ${data.policyId}`);
       await loadAll();

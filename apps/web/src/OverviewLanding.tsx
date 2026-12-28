@@ -34,6 +34,8 @@ const SEAT_CANCEL_URL =
   "https://stellar.expert/explorer/testnet/tx/6711ecafd705184af1313ddbb321d0cc058047bae08de554e0d87c7070c9d91a";
 const STELLAR_ROUTER_URL =
   "https://stellar.expert/explorer/testnet/contract/CCRFM5ENUV5EB4G6JYHRUTZHCGF4T5T5QOJIPCA3KM3L3HBFNROYKNIO";
+const STELLAR_ESCROW_ROUTER_URL =
+  "https://stellar.expert/explorer/testnet/contract/CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6";
 const STELLAR_LOCAL_GRANT_URL =
   "https://stellar.expert/explorer/testnet/tx/5e6ad393801fb5e70fc5b49a14497b41e6b8f75a31b7fd6984f3748f6c2b17f9";
 const FUJI_RECEIVER_URL =
@@ -83,6 +85,13 @@ const EVIDENCE_ROWS = [
     url: PQC_TX_URL,
   },
   {
+    claim: "Mutual-protection escrow v2: atomic 3/7 split + pass blocks chargebacks; decline or timeout refunds 100%",
+    env: "Stellar Testnet (v2 escrow)",
+    checked: "28 Dec 2026",
+    linkLabel: "Escrow router",
+    url: STELLAR_ESCROW_ROUTER_URL,
+  },
+  {
     claim: "Sponsored-seat cancellation restores 2 student + 2 sponsor USDC (contract balance 0)",
     env: "Stellar Testnet (separate flow)",
     checked: "27 Dec 2026",
@@ -119,8 +128,8 @@ const FAQ_ITEMS = [
     a: "Grantis fails closed. When an access RPC is unavailable, GET /v1/access/:wallet returns HTTP 503 access_unavailable — meaning “we can’t check right now,” never “you don’t have a pass” and never “access active.”",
   },
   {
-    q: "Does cancellation mean an automatic refund?",
-    a: "Not for standard cross-chain checkout. Refunds and per-order conservation (2 student + 2 sponsor USDC restored to 0 contract balance) apply only to the separate Stellar Testnet sponsored-seat flow.",
+    q: "How are buyers and studios both protected?",
+    a: "GrantisEscrowRouter v2 holds settled USDC in time-locked escrow on Stellar Testnet. Buyers are protected by instant 100% refunds on studio decline and permissionless refund_expired after deadline (late approvals revert). Studios are protected because early refunds revert before deadline, passes only issue against funded escrow, and approved orders atomically pay the 3/7 split and permanently block chargebacks. (Sponsored-seat cancellation also restores 2 student + 2 sponsor USDC to 0 balance; reverse CCTP V2 bridge-back to EVM wallets is not yet wired.)",
   },
 ] as const;
 

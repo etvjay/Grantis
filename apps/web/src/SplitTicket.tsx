@@ -35,7 +35,7 @@ function FundingSplit({ receipt }: { receipt: SplitReceipt }) {
     <div className="funding-split" aria-label="Funding split arithmetic">
       <div className={`funding-strips ${isCanceled ? "canceled" : ""}`}>
         <div className="strip strip-you">
-          <span className="strip-label">You (Cobalt)</span>
+          <span className="strip-label">You (Student)</span>
           <span className="strip-amount">{receipt.studentPaid} USDC</span>
           <span className="strip-dest">{youDest}</span>
         </div>
@@ -45,7 +45,7 @@ function FundingSplit({ receipt }: { receipt: SplitReceipt }) {
         </div>
 
         <div className="strip strip-sponsor">
-          <span className="strip-label">Sponsor (Hatched Amber)</span>
+          <span className="strip-label">Sponsor Budget</span>
           <span className="strip-amount">{receipt.sponsorReserved} USDC</span>
           <span className="strip-dest">{sponsorDest}</span>
         </div>
