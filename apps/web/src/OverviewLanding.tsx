@@ -11,7 +11,7 @@ import {
   ReceiptIcon,
   ShieldCheckIcon,
 } from "@phosphor-icons/react";
-import { MarketingHeader } from "./components/AppHeader";
+import { BrandMark, MarketingHeader } from "./components/AppHeader";
 import { BlurWords, PillBloom, ScrollBeam } from "./components/MotionPrimitives";
 import { Link } from "./routing/router";
 
@@ -84,7 +84,8 @@ const EVIDENCE_ROWS = [
     url: PQC_TX_URL,
   },
   {
-    claim: "Mutual-protection escrow v2: atomic 3/7 split + pass blocks chargebacks; decline or timeout refunds 100%",
+    claim:
+      "Mutual-protection escrow v2: atomic 3/7 split + pass blocks chargebacks; decline or timeout refunds 100%",
     env: "Stellar Testnet (v2 escrow)",
     checked: "28 Dec 2026",
     linkLabel: "Escrow router",
@@ -171,7 +172,7 @@ const NORTHSTAR_STEPS = [
     tab: "01 · Maya pays 10 USDC",
     kicker: "Track 1 settles · Track 2 waits",
     headline: "10.0000000 USDC lands on Stellar Testnet.",
-    body: "Maya pays 10 test USDC from Base Sepolia. Circle CCTP V2 settles the exact amount into Northstar Design Studio’s unique invoice address on Stellar Testnet. Because payment never opens the door automatically, Maya’s receipt holds in Seal Copper.",
+    body: "Maya pays 10 test USDC from Base Sepolia. Circle CCTP V2 settles the exact amount into Northstar Design Studio’s unique invoice address on Stellar Testnet. Because payment never opens the door automatically, Maya’s receipt holds in waiting amber.",
     rail1Label: "Payment",
     rail1Value: "10.0000000 USDC received",
     rail1Tone: "verdigris" as const,
@@ -200,10 +201,10 @@ const NORTHSTAR_STEPS = [
   },
   {
     step: 3,
-    tab: "03 · QR Pass flips Sage",
+    tab: "03 · QR Pass flips active",
     kicker: "Verified active pass",
     headline: "The same receipt becomes a 30-day QR pass.",
-    body: "Once the destination chain confirms the 30-day pass, Maya’s receipt and scannable QR code flip from Seal Copper to Verified Sage. Anyone can scan to re-check GET /v1/access in real time.",
+    body: "Once the destination chain confirms the 30-day pass, Maya’s receipt and scannable QR code flip to active sage. Anyone can scan to re-check GET /v1/access in real time.",
     rail1Label: "Payment",
     rail1Value: "10.0000000 USDC settled",
     rail1Tone: "verdigris" as const,
@@ -230,18 +231,18 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
       <div className="gr-root">
         <MarketingHeader onNavigate={onNavigate} onJump={jumpTo} />
 
-        {/* 01 · SCENE HERO + DOCKED INTERACTIVE EXAMPLE RECEIPT */}
+        {/* 01 · SCENE HERO */}
         <section className="gr-hero">
-          <div className="gr-hero-art-bg" aria-hidden="true">
+          <div className="gr-scene-bg" aria-hidden="true">
             <img
-              src="/hero-threshold.png"
+              src="/scene-hero.webp"
               alt=""
               width={1408}
               height={768}
               fetchPriority="high"
-              className="gr-hero-backdrop-img"
+              className="gr-scene-bg-img"
             />
-            <div className="gr-hero-scrim" />
+            <div className="gr-scene-veil gr-scene-veil-hero" />
           </div>
 
           <div className="gr-hero-center">
@@ -287,7 +288,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               <motion.button
                 type="button"
                 className="gr-btn-ghost"
-                style={{ padding: "12px 20px", fontSize: 14 }}
+                style={{ padding: "11px 20px", fontSize: 14 }}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.46, delay: 0.44, ease: EASE_OUT }}
@@ -301,84 +302,78 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
           <div className="gr-hero-dock-wrap">
             <motion.div
               className="gr-hero-receipt-dock"
-              initial={{ opacity: 0, y: 24 }}
+              initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.62, delay: 0.42, ease: EASE_OUT }}
+              transition={{ duration: 0.58, delay: 0.4, ease: EASE_OUT }}
             >
-            <img
-              src="/logo-mark.svg"
-              alt=""
-              aria-hidden="true"
-              className="gr-seal-watermark"
-            />
-            <div className="gr-hero-receipt-top">
-              <span className="gr-card-kicker">
-                Example receipt · @studio · 10 test USDC
-              </span>
-              <div className="gr-dock-controls">
-                <Link
-                  to={dockMode === "pending" ? "/r/gr_pending_01" : "/r/ord_c15d545bb494"}
-                  onNavigate={onNavigate}
-                  className="gr-mono gr-dock-link"
-                >
-                  {dockMode === "pending" ? "/r/gr_pending_01" : "/r/ord_c15d545bb494"}
-                </Link>
-                <button
-                  type="button"
-                  className="gr-dock-toggle"
-                  onClick={() =>
-                    setDockMode((m) => (m === "pending" ? "approved" : "pending"))
-                  }
-                >
-                  {dockMode === "pending"
-                    ? "Preview approved example"
-                    : "View pending example"}
-                </button>
-              </div>
-            </div>
-
-            <div className="gr-hero-receipt-grid">
-              <div className="gr-hero-receipt-cell">
-                <div className="gr-card-kicker" style={{ marginBottom: 6 }}>
-                  Payment
-                </div>
-                <span className="gr-state" data-state="settled">
-                  <ReceiptIcon size={16} weight="regular" aria-hidden="true" />
-                  10 USDC received on Stellar Testnet
+              <div className="gr-hero-receipt-top">
+                <span className="gr-card-kicker">
+                  Example receipt · @studio · 10 test USDC
                 </span>
-                <div className="gr-hero-receipt-meta">
-                  Converted with integer math (0 rounding drift)
+                <div className="gr-dock-controls">
+                  <Link
+                    to={dockMode === "pending" ? "/r/gr_pending_01" : "/r/ord_c15d545bb494"}
+                    onNavigate={onNavigate}
+                    className="gr-mono gr-dock-link"
+                  >
+                    {dockMode === "pending" ? "/r/gr_pending_01" : "/r/ord_c15d545bb494"}
+                  </Link>
+                  <button
+                    type="button"
+                    className="gr-dock-toggle"
+                    onClick={() =>
+                      setDockMode((m) => (m === "pending" ? "approved" : "pending"))
+                    }
+                  >
+                    {dockMode === "pending"
+                      ? "Preview approved example"
+                      : "View pending example"}
+                  </button>
                 </div>
               </div>
 
-              <div className="gr-hero-receipt-cell">
-                <div className="gr-card-kicker" style={{ marginBottom: 6 }}>
-                  Access
+              <div className="gr-hero-receipt-grid">
+                <div className="gr-hero-receipt-cell">
+                  <div className="gr-card-kicker" style={{ marginBottom: 8 }}>
+                    Payment
+                  </div>
+                  <span className="gr-state" data-state="settled">
+                    <ReceiptIcon size={15} weight="regular" aria-hidden="true" />
+                    10 USDC received on Stellar Testnet
+                  </span>
+                  <div className="gr-hero-receipt-meta">
+                    Converted with integer math (0 rounding drift)
+                  </div>
                 </div>
-                {dockMode === "pending" ? (
-                  <>
-                    <span className="gr-state" data-state="waiting">
-                      <HourglassIcon size={16} weight="regular" aria-hidden="true" />
-                      Paid · awaiting approval
-                    </span>
-                    <div className="gr-hero-receipt-meta">
-                      Do not pay again. Reopen this link after studio review.
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <span className="gr-state" data-state="settled">
-                      <IdentificationBadgeIcon size={16} weight="regular" aria-hidden="true" />
-                      Access active · 30 days
-                    </span>
-                    <div className="gr-hero-receipt-meta">
-                      Confirmed on-chain after explicit studio approval.
-                    </div>
-                  </>
-                )}
+
+                <div className="gr-hero-receipt-cell">
+                  <div className="gr-card-kicker" style={{ marginBottom: 8 }}>
+                    Access
+                  </div>
+                  {dockMode === "pending" ? (
+                    <>
+                      <span className="gr-state" data-state="waiting">
+                        <HourglassIcon size={15} weight="regular" aria-hidden="true" />
+                        Paid · awaiting approval
+                      </span>
+                      <div className="gr-hero-receipt-meta">
+                        Do not pay again. Reopen this link after studio review.
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <span className="gr-state" data-state="active">
+                        <IdentificationBadgeIcon size={15} weight="regular" aria-hidden="true" />
+                        Access active · 30 days
+                      </span>
+                      <div className="gr-hero-receipt-meta">
+                        Confirmed on-chain after explicit studio approval.
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
-          </motion.div>
+            </motion.div>
           </div>
         </section>
 
@@ -410,13 +405,22 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
           </div>
         </div>
 
-        {/* 03 · ONE ORDER WALKTHROUGH */}
-        <section id="solution" className="gr-band gr-band-obsidian">
+        {/* 03 · ONE ORDER WALKTHROUGH (3 sequential portals) */}
+        <section id="solution" className="gr-band">
+          <div className="gr-scene-bg" aria-hidden="true">
+            <img
+              src="/scene-walkthrough.webp"
+              alt=""
+              loading="lazy"
+              className="gr-scene-bg-img"
+            />
+            <div className="gr-scene-veil" />
+          </div>
+
           <div className="gr-container">
             <div className="gr-section-split-head">
               <div>
-                <span className="gr-eyebrow" style={{ marginBottom: 14 }}>
-                  <span className="gr-eyebrow-dot" />
+                <span className="gr-eyebrow" style={{ marginBottom: 12 }}>
                   How it works
                 </span>
                 <BlurWords
@@ -460,6 +464,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                   <button
                     type="button"
                     className="gr-btn-ghost"
+                    style={{ alignSelf: "flex-start" }}
                     onClick={() => onNavigate("/app/studio")}
                   >
                     Preview approval queue
@@ -495,7 +500,9 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
             <div className="gr-northstar-card" aria-label="Northstar Design Studio walkthrough">
               <div className="gr-northstar-head">
                 <div>
-                  <span className="gr-card-kicker">Interactive walkthrough · Northstar Design Studio (@studio)</span>
+                  <span className="gr-card-kicker">
+                    Interactive walkthrough · Northstar Design Studio (@studio)
+                  </span>
                   <h3 className="gr-display gr-northstar-heading">
                     Watch one order cross the approval gate.
                   </h3>
@@ -524,7 +531,15 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                   </span>
                   <h4>{activeStep.headline}</h4>
                   <p>{activeStep.body}</p>
-                  <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 16 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: 12,
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      marginTop: 18,
+                    }}
+                  >
                     <Link
                       to={activeStep.ctaTo}
                       onNavigate={onNavigate}
@@ -566,13 +581,22 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
           </div>
         </section>
 
-        {/* 03B · BUILT ON STELLAR PROTOCOL 30 */}
-        <section id="stellar-p30" className="gr-band gr-band-obsidian" style={{ paddingTop: 24, paddingBottom: 72 }}>
+        {/* 03B · BUILT ON STELLAR PROTOCOL 30 (coffered ceiling + vertical light slits) */}
+        <section id="stellar-p30" className="gr-band gr-band-compact">
+          <div className="gr-scene-bg" aria-hidden="true">
+            <img
+              src="/scene-protocol.webp"
+              alt=""
+              loading="lazy"
+              className="gr-scene-bg-img"
+            />
+            <div className="gr-scene-veil" />
+          </div>
+
           <div className="gr-container">
             <div className="gr-section-split-head">
               <div>
-                <span className="gr-eyebrow" style={{ marginBottom: 14 }}>
-                  <span className="gr-eyebrow-dot" />
+                <span className="gr-eyebrow" style={{ marginBottom: 12 }}>
                   Why Stellar Protocol 30
                 </span>
                 <BlurWords
@@ -618,13 +642,22 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
           </div>
         </section>
 
-        {/* 04 · RULED EVIDENCE TABLE */}
-        <section id="proof" className="gr-band gr-band-teal">
+        {/* 04 · RULED EVIDENCE TABLE (monolithic archive niches) */}
+        <section id="proof" className="gr-band">
+          <div className="gr-scene-bg" aria-hidden="true">
+            <img
+              src="/scene-evidence.webp"
+              alt=""
+              loading="lazy"
+              className="gr-scene-bg-img"
+            />
+            <div className="gr-scene-veil gr-scene-veil-deep" />
+          </div>
+
           <div className="gr-container">
             <div className="gr-section-split-head">
               <div>
-                <span className="gr-eyebrow" style={{ marginBottom: 14 }}>
-                  <span className="gr-eyebrow-dot" />
+                <span className="gr-eyebrow" style={{ marginBottom: 12 }}>
                   Evidence &amp; Scope
                 </span>
                 <BlurWords
@@ -689,14 +722,21 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
           </div>
         </section>
 
-        {/* 05 · ROLE ENTRY POINTS */}
-        <section id="audience" className="gr-band gr-band-obsidian">
+        {/* 05 · ROLE ENTRY POINTS (4 arched passageways) */}
+        <section id="audience" className="gr-band gr-band-compact">
+          <div className="gr-scene-bg" aria-hidden="true">
+            <img
+              src="/scene-roles.webp"
+              alt=""
+              loading="lazy"
+              className="gr-scene-bg-img"
+            />
+            <div className="gr-scene-veil" />
+          </div>
+
           <div className="gr-container">
             <div className="gr-section-head">
-              <span className="gr-eyebrow">
-                <span className="gr-eyebrow-dot" />
-                Start by task
-              </span>
+              <span className="gr-eyebrow">Start by task</span>
               <BlurWords
                 className="gr-display gr-display-md"
                 lines={["Built for every role", "on the same receipt."]}
@@ -756,45 +796,53 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
           </div>
         </section>
 
-        {/* 06 · SHORT FAQ */}
-        <section id="faq" className="gr-band gr-band-obsidian" style={{ paddingTop: 24 }}>
+        {/* 06 · SHORT FAQ (stepped basalt gallery stair) */}
+        <section id="faq" className="gr-band gr-band-compact">
+          <div className="gr-scene-bg" aria-hidden="true">
+            <img
+              src="/scene-faq.webp"
+              alt=""
+              loading="lazy"
+              className="gr-scene-bg-img"
+            />
+            <div className="gr-scene-veil" />
+          </div>
+
           <div className="gr-container" style={{ maxWidth: 820 }}>
             <div className="gr-section-head">
-              <span className="gr-eyebrow gr-eyebrow-copper">
-                <span className="gr-eyebrow-dot" />
-                FAQ
-              </span>
+              <span className="gr-eyebrow gr-eyebrow-copper">FAQ</span>
               <BlurWords
                 className="gr-display gr-display-md"
                 lines={["Straight answers."]}
               />
             </div>
 
-            {FAQ_ITEMS.map((item, idx) => (
-              <details key={item.q} className="gr-faq-details" open={idx === 0}>
-                <summary>{item.q}</summary>
-                <p>{item.a}</p>
-              </details>
-            ))}
+            <div className="gr-faq-list">
+              {FAQ_ITEMS.map((item, idx) => (
+                <details key={item.q} className="gr-faq-details" open={idx === 0}>
+                  <summary>{item.q}</summary>
+                  <p>{item.a}</p>
+                </details>
+              ))}
+            </div>
           </div>
         </section>
 
-        {/* 07 · CLOSING + FOOTER */}
+        {/* 07 · CLOSING PAVILION + ARCHITECTURAL FOOTER */}
         <footer className="gr-closing">
+          <div className="gr-scene-bg" aria-hidden="true">
+            <img
+              src="/scene-footer.webp"
+              alt=""
+              loading="lazy"
+              className="gr-scene-bg-img"
+            />
+            <div className="gr-scene-veil gr-scene-veil-footer" />
+          </div>
+
           <div className="gr-container">
-            <div
-              style={{
-                textAlign: "center",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 20,
-              }}
-            >
-              <span className="gr-eyebrow">
-                <span className="gr-eyebrow-dot" />
-                Stellar Hacks · Full Orbit
-              </span>
+            <div className="gr-closing-cta">
+              <span className="gr-eyebrow">Stellar Hacks · Full Orbit</span>
               <BlurWords
                 className="gr-display gr-display-lg"
                 lines={["See where the 10 USDC landed.", "Then check who opened the door."]}
@@ -813,7 +861,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                   to="/docs"
                   onNavigate={onNavigate}
                   className="gr-btn-ghost"
-                  style={{ padding: "12px 20px", fontSize: 14 }}
+                  style={{ padding: "11px 20px", fontSize: 14 }}
                 >
                   Read developer docs
                 </Link>
@@ -822,16 +870,13 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
 
             <div className="gr-footer-grid">
               <div>
-                <div className="gr-brand" style={{ marginBottom: 12 }}>Grantis</div>
-                <p
-                  style={{
-                    margin: 0,
-                    fontSize: 12.5,
-                    color: "rgba(243,244,246,0.68)",
-                    maxWidth: 300,
-                    lineHeight: 1.55,
-                  }}
-                >
+                <div className="gr-brand" style={{ marginBottom: 14 }}>
+                  <span className="gr-brand-mark" aria-hidden="true">
+                    <BrandMark />
+                  </span>
+                  Grantis
+                </div>
+                <p className="gr-footer-note">
                   Testnet-only prototype for Stellar Hacks: Full Orbit. Use test tokens only. No
                   mainnet service or security audit is claimed; Sourcify verification is source
                   match only.
