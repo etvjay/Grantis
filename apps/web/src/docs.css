@@ -536,4 +536,10 @@
   .gd-search {
     display: none;
   }
+  .gd-topbar {
+    padding: 0 14px;
+  }
+  .gd-topbar-actions a {
+    display: none;
+  }
 }
