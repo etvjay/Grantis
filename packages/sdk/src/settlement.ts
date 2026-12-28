@@ -51,7 +51,7 @@ export interface SettlementClient {
   signAttestationLocal(payload: ReceiptAttestationPayload, keys: HybridSigningKeyPair): HybridReceiptAttestation;
   verifyAttestationLocal(
     attestation: HybridReceiptAttestation,
-    expectedKeys?: { ed25519PublicKeyHex: string; mlDsa65PublicKeyHex: string },
+    expectedKeys: { ed25519PublicKeyHex: string; mlDsa65PublicKeyHex: string },
   ): HybridAttestationVerifyResult;
   encryptInvoice(metadata: Record<string, unknown>, recipientPublicKeyHex: string): EncryptedInvoiceEnvelope;
   decryptInvoice<T = Record<string, unknown>>(envelope: EncryptedInvoiceEnvelope, secretKeyHex: string): T;

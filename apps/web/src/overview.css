@@ -1670,6 +1670,103 @@ a.gr-workspace-switch {
   }
 }
 
+/* Responsive approval queue row + mobile studio menu drawer */
+.gr-queue-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.1fr) auto;
+  gap: 12px 16px;
+  align-items: center;
+}
+
+.gr-queue-details {
+  min-width: 0;
+}
+
+.gr-queue-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.gr-ws-mobile-toggle {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid #7d7466;
+  border-radius: 2px;
+  background: #151411;
+  color: #f4efe6;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  justify-self: end;
+}
+
+.gr-ws-mobile-drawer {
+  display: none;
+  border-top: 1px solid #39362e;
+  background: #0e0e0c;
+  padding: 14px 18px 18px;
+}
+
+.gr-ws-mobile-links {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.gr-ws-mobile-link {
+  display: block;
+  padding: 9px 10px;
+  border-radius: 2px;
+  color: #ada79c;
+  text-decoration: none;
+  font-size: 14px;
+  border-left: 2px solid transparent;
+}
+
+.gr-ws-mobile-link.active,
+.gr-ws-mobile-link:hover {
+  color: #f4efe6;
+  background: #151411;
+  border-left-color: #c9a96e;
+}
+
+.gr-ws-mobile-wallets {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #39362e;
+}
+
+@media (max-width: 960px) {
+  .gr-ws-mobile-toggle {
+    display: inline-flex;
+  }
+  .gr-ws-mobile-drawer {
+    display: block;
+  }
+  .gr-nav-wrap-app .gr-nav-pills,
+  .gr-nav-wrap-app .gr-nav-actions {
+    display: none;
+  }
+  .gr-nav-wrap-app .gr-nav {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .gr-queue-row {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+  .gr-queue-actions {
+    justify-content: flex-start;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gr-root *,
   .gr-page * {

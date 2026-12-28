@@ -25,8 +25,8 @@ function FundingSplit({ receipt }: { receipt: SplitReceipt }) {
 
   const sponsorDest = isCanceled
     ? receipt.withdrawnToSponsor
-      ? "Returned to sponsor · 5"
-      : "Back to sponsor round · 5"
+      ? `Returned to sponsor · ${receipt.sponsorReserved}`
+      : `Back to sponsor round · ${receipt.sponsorReserved}`
     : isCompleted
       ? "Settled to studio"
       : "Reserved in round";
@@ -157,53 +157,48 @@ export function SplitTicket() {
 
   return (
     <section className="ticket-shell" aria-label="Workshop ticket split receipt">
-      <div className="ticket-controls" role="tablist" aria-label="Receipt state fixtures">
-        <button
-          type="button"
-          className={`ticket-chip ${sourceMode === "live" ? "active" : ""}`}
-          onClick={() => {
-            setSourceMode("live");
-            setFixtureState("canceled");
-            setWithdrawn(false);
-          }}
-        >
-          Live Testnet
-        </button>
-        <button
-          type="button"
-          className={`ticket-chip ${sourceMode === "example" ? "active" : ""}`}
-          onClick={() => {
-            setSourceMode("example");
-            setFixtureState("reserved");
-            setWithdrawn(false);
-          }}
-        >
-          Example (5+5=10)
-        </button>
-        {(["reserved", "completed", "canceled"] as SeatState[]).map((st) => (
+      <div className="ticket-controls">
+        <div className="ticket-mode-group" role="group" aria-label="Data source">
           <button
-            key={st}
             type="button"
-            role="tab"
-            aria-selected={fixtureState === st}
-            className={`ticket-chip ${fixtureState === st ? "active" : ""}`}
-            onClick={() => selectFixture(st)}
+            className={`ticket-mode-btn ${sourceMode === "live" ? "active" : ""}`}
+            aria-pressed={sourceMode === "live"}
+            onClick={() => {
+              setSourceMode("live");
+              setFixtureState("canceled");
+              setWithdrawn(false);
+            }}
           >
-            {st === "reserved" ? "Reserved" : st === "completed" ? "Completed" : "Canceled"}
+            Live Testnet
           </button>
-        ))}
+          <button
+            type="button"
+            className={`ticket-mode-btn ${sourceMode === "example" ? "active" : ""}`}
+            aria-pressed={sourceMode === "example"}
+            onClick={() => {
+              setSourceMode("example");
+              setFixtureState("reserved");
+              setWithdrawn(false);
+            }}
+          >
+            Example (5+5=10)
+          </button>
+        </div>
 
-        <button
-          type="button"
-          className="ticket-btn secondary"
-          style={{ marginLeft: "auto" }}
-          onClick={() => {
-            setFixtureState("canceled");
-            setWithdrawn(false);
-          }}
-        >
-          Preview a cancellation
-        </button>
+        <div className="ticket-state-tabs" role="tablist" aria-label="Seat state">
+          {(["reserved", "completed", "canceled"] as SeatState[]).map((st) => (
+            <button
+              key={st}
+              type="button"
+              role="tab"
+              aria-selected={fixtureState === st}
+              className={`ticket-chip ${fixtureState === st ? "active" : ""}`}
+              onClick={() => selectFixture(st)}
+            >
+              {st === "reserved" ? "Reserved" : st === "completed" ? "Completed" : "Canceled"}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="ticket-layout">
@@ -240,22 +235,19 @@ export function SplitTicket() {
           <NextAction receipt={receipt} />
 
           <div className="ticket-actions">
-            {fixtureState === "canceled" && !withdrawn && (
+            {sourceMode === "live" ? (
+              <span style={{ fontSize: 12, color: "#ada79c" }}>
+                Confirmed on Stellar Testnet · read-only receipt
+              </span>
+            ) : (
               <button
                 type="button"
-                className="ticket-btn"
-                onClick={() => setWithdrawn(true)}
+                className="ticket-btn secondary"
+                onClick={() => selectFixture("reserved")}
               >
-                Simulate post-cutoff withdrawal (5 → sponsor)
+                Reset example
               </button>
             )}
-            <button
-              type="button"
-              className="ticket-btn secondary"
-              onClick={() => selectFixture("reserved")}
-            >
-              Reset fixture
-            </button>
           </div>
 
           <EvidenceDrawer receipt={receipt} />
@@ -263,7 +255,7 @@ export function SplitTicket() {
 
         <aside className="round-panel" aria-label="Sponsor round summary">
           <h3>Sponsor round · {receipt.sponsorRoundLabel}</h3>
-          <p style={{ margin: 0, fontSize: 12, color: "#575145" }}>
+          <p style={{ margin: 0, fontSize: 12, color: "#ada79c" }}>
             Aggregate funding only — no applicant roster or aid documents. Student contributions
             never enter sponsor spend totals.
           </p>
@@ -287,7 +279,7 @@ export function SplitTicket() {
             </div>
           </div>
 
-          <div style={{ fontSize: 12, color: "#575145", marginTop: 6 }}>
+          <div style={{ fontSize: 12, color: "#ada79c", marginTop: 6 }}>
             <strong>Opening budget:</strong> {receipt.round.openingBudget} test USDC
             <br />
             <strong>Last confirmed ledger:</strong> {receipt.round.lastLedger}

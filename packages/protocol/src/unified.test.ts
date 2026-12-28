@@ -66,18 +66,48 @@ test("hybrid Ed25519 + ML-DSA-65 receipt attestation signs, verifies, and reject
   assert.equal(verified.ed25519Valid, true);
   assert.equal(verified.mlDsa65Valid, true);
 
-  const tampered = verifyHybridReceiptAttestation({
-    ...attestation,
-    payload: { ...attestation.payload, amountUsdcUnits: "99000000" },
-  });
+  const tampered = verifyHybridReceiptAttestation(
+    {
+      ...attestation,
+      payload: { ...attestation.payload, amountUsdcUnits: "99000000" },
+    },
+    {
+      ed25519PublicKeyHex: keys.ed25519PublicKeyHex,
+      mlDsa65PublicKeyHex: keys.mlDsa65PublicKeyHex,
+    },
+  );
   assert.equal(tampered.valid, false);
   assert.equal(tampered.reason, "commitment_hash_mismatch");
 
+  const otherKeys = generateHybridSigningKeyPair();
+  const wrongIssuer = verifyHybridReceiptAttestation(
+    signHybridReceiptAttestation(payload, otherKeys),
+    {
+      ed25519PublicKeyHex: keys.ed25519PublicKeyHex,
+      mlDsa65PublicKeyHex: keys.mlDsa65PublicKeyHex,
+    },
+  );
+  assert.equal(wrongIssuer.valid, false);
+  assert.equal(wrongIssuer.reason, "unexpected_signer_public_key");
+
+  const missingKeys = verifyHybridReceiptAttestation(
+    attestation,
+    undefined as unknown as { ed25519PublicKeyHex: string; mlDsa65PublicKeyHex: string },
+  );
+  assert.equal(missingKeys.valid, false);
+  assert.equal(missingKeys.reason, "missing_expected_signer_keys");
+
   const flipped = attestation.mlDsa65SignatureHex[0] === "0" ? "1" : "0";
-  const badPq = verifyHybridReceiptAttestation({
-    ...attestation,
-    mlDsa65SignatureHex: flipped + attestation.mlDsa65SignatureHex.slice(1),
-  });
+  const badPq = verifyHybridReceiptAttestation(
+    {
+      ...attestation,
+      mlDsa65SignatureHex: flipped + attestation.mlDsa65SignatureHex.slice(1),
+    },
+    {
+      ed25519PublicKeyHex: keys.ed25519PublicKeyHex,
+      mlDsa65PublicKeyHex: keys.mlDsa65PublicKeyHex,
+    },
+  );
   assert.equal(badPq.valid, false);
   assert.equal(badPq.ed25519Valid, true);
   assert.equal(badPq.mlDsa65Valid, false);
@@ -123,4 +153,16 @@ test("ZK-ready sponsored-seat verifier adapter verifies Merkle inclusion and blo
   });
   assert.equal(replay.verified, false);
   assert.equal(replay.reason, "nullifier_already_used");
+
+  const swappedNullifier = await adapter.verify({
+    proof: {
+      ...proof,
+      nullifierHex: "00000000000000000000000000000000000000000000000000000000000000ff",
+    },
+    expectedCohortId: cohortId,
+    expectedMerkleRootHex: tree.rootHex,
+    usedNullifiers: used,
+  });
+  assert.equal(swappedNullifier.verified, false);
+  assert.equal(swappedNullifier.reason, "nullifier_leaf_mismatch");
 });

@@ -151,7 +151,7 @@ export function signHybridReceiptAttestation(
 
 export function verifyHybridReceiptAttestation(
   attestation: HybridReceiptAttestation,
-  expectedKeys?: { ed25519PublicKeyHex: string; mlDsa65PublicKeyHex: string },
+  expectedKeys: { ed25519PublicKeyHex: string; mlDsa65PublicKeyHex: string },
 ): HybridAttestationVerifyResult {
   const msg = canonicalAttestationMessage(attestation.payload);
   const commitmentHashHex = bytesToHex(sha256(msg));
@@ -166,6 +166,20 @@ export function verifyHybridReceiptAttestation(
     };
   }
 
+  if (
+    !expectedKeys ||
+    !expectedKeys.ed25519PublicKeyHex?.trim() ||
+    !expectedKeys.mlDsa65PublicKeyHex?.trim()
+  ) {
+    return {
+      valid: false,
+      ed25519Valid: false,
+      mlDsa65Valid: false,
+      commitmentHashHex,
+      reason: "missing_expected_signer_keys",
+    };
+  }
+
   if (commitmentHashHex !== attestation.commitmentHashHex) {
     return {
       valid: false,
@@ -177,9 +191,8 @@ export function verifyHybridReceiptAttestation(
   }
 
   if (
-    expectedKeys &&
-    (attestation.ed25519PublicKeyHex !== expectedKeys.ed25519PublicKeyHex ||
-      attestation.mlDsa65PublicKeyHex !== expectedKeys.mlDsa65PublicKeyHex)
+    attestation.ed25519PublicKeyHex.toLowerCase() !== expectedKeys.ed25519PublicKeyHex.toLowerCase() ||
+    attestation.mlDsa65PublicKeyHex.toLowerCase() !== expectedKeys.mlDsa65PublicKeyHex.toLowerCase()
   ) {
     return {
       valid: false,

@@ -38,14 +38,14 @@ const WALKTHROUGH_STEPS = [
     index: "01",
     tab: "Maya pays 10 test USDC",
     kicker: "Current step · Settlement received, access waiting",
-    headline: "10.0000000 USDC lands on Stellar Testnet.",
+    headline: "10 USDC lands on Stellar Testnet.",
     body: "Maya pays 10 test USDC from Base Sepolia. Circle CCTP V2 settles the exact amount into Northstar Design Studio’s unique invoice address on Stellar Testnet. Because payment never opens the door automatically, her receipt holds in awaiting approval.",
-    paymentState: "10.0000000 USDC received on Stellar Testnet",
+    paymentState: "10 USDC received",
     paymentTone: "settled" as const,
     accessState: "Paid · awaiting approval",
     accessTone: "waiting" as const,
-    note: "Do not pay again. Reopen this link after studio review.",
-    settlement: "Integer math · 0 rounding drift",
+    note: "No need to pay again. Check back here once the studio decides.",
+    settlement: "Exact amount received",
     ctaLabel: "Open pending example",
     ctaTo: "/r/gr_pending_01",
   },
@@ -70,7 +70,7 @@ const WALKTHROUGH_STEPS = [
     kicker: "Current step · Destination confirmed",
     headline: "The same receipt becomes an active 30-day pass.",
     body: "Once the destination chain confirms the 30-day pass, Maya’s receipt and scannable QR code update to active. Anyone can scan the receipt link to re-check GET /v1/access/:wallet in real time.",
-    paymentState: "10.0000000 USDC settled",
+    paymentState: "10 USDC settled",
     paymentTone: "settled" as const,
     accessState: "Access active · 30 days",
     accessTone: "active" as const,
@@ -194,7 +194,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "How are buyers and studios both protected?",
-    a: "GrantisEscrowRouter v2 holds settled USDC in time-locked escrow on Stellar Testnet. Buyers receive instant 100% refunds on studio decline and permissionless refund_expired after deadline (late approvals revert). Studios are protected because early refunds revert before deadline, passes issue only against funded escrow, and approved orders atomically pay the 3/7 split and block chargebacks. Reverse CCTP V2 bridge-back to EVM wallets is not yet wired.",
+    a: "The studio approves each order before a pass starts, so nobody gets in by mistake. We are building an escrow that will hold your payment and refund it if the studio declines. It is not live in checkout yet.",
   },
 ] as const;
 
@@ -225,9 +225,9 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
             </h1>
 
             <p className="gr-lead">
-              Buyers pay in test USDC from any supported wallet. Funds settle on Stellar Testnet,
-              but only the studio can activate a 30-day pass. One shareable receipt keeps both
-              states distinct.
+              Take payment now. Decide who gets in after. Buyers pay in USDC, the studio approves,
+              and one receipt shows both. Wallet payments settle immediately and cannot place a
+              card hold, so Grantis holds access approval until the studio confirms.
             </p>
 
             <div className="gr-hero-actions">
@@ -236,14 +236,14 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                 onNavigate={onNavigate}
                 className="gr-btn-light gr-btn-light-lg"
               >
-                Inspect a receipt
+                See a live receipt
               </Link>
               <Link
                 to="/@studio"
                 onNavigate={onNavigate}
                 className="gr-text-link"
               >
-                Try test checkout
+                Try the checkout
               </Link>
             </div>
 
@@ -270,7 +270,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                   }
                 >
                   {heroMode === "pending"
-                    ? "Preview approved state"
+                    ? "See it approved"
                     : "Preview pending state"}
                 </button>
               </div>
@@ -279,10 +279,10 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                 <span className="gr-receipt-sample-key">Payment</span>
                 <div className="gr-receipt-sample-val">
                   <span className="gr-state-label gr-mono" data-state="settled">
-                    10 test USDC received on Stellar Testnet
+                    10 USDC received
                   </span>
                   <span className="gr-receipt-sample-note">
-                    Integer math · 0 rounding drift
+                    Exact amount received
                   </span>
                 </div>
               </div>
@@ -296,7 +296,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                         Paid · awaiting approval
                       </span>
                       <span className="gr-receipt-sample-note">
-                        Do not pay again. Reopen this link after studio review.
+                        No need to pay again. Check back here once the studio decides.
                       </span>
                     </>
                   ) : (
@@ -347,7 +347,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                 style={{ fontSize: 13 }}
                 onClick={() => jumpTo("proof")}
               >
-                Jump to evidence ledger
+                See the proof
               </button>
             </div>
           </div>
@@ -491,7 +491,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
           <div className="gr-p30-copy">
             <span className="gr-eyebrow">Verification environment</span>
             <h2 id="p30-heading" className="gr-display gr-display-lg">
-              What Soroban Protocol 30 covers.
+              How every receipt is checked
             </h2>
             <p className="gr-body">
               Soroban Protocol 30 is the verification environment; the 30-day pass is the access
@@ -692,7 +692,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               <div>
                 <span className="gr-eyebrow">Start by task</span>
                 <h2 className="gr-display gr-display-md" style={{ marginTop: 12 }}>
-                  Four jobs, one directory.
+                  What do you want to do?
                 </h2>
 
                 <div className="gr-role-list">
@@ -785,10 +785,10 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                   onNavigate={onNavigate}
                   className="gr-btn-light gr-btn-light-lg"
                 >
-                  Inspect a receipt
+                  See a live receipt
                 </Link>
                 <Link to="/@studio" onNavigate={onNavigate} className="gr-text-link">
-                  Try test checkout
+                  Try the checkout
                 </Link>
                 <Link to="/docs" onNavigate={onNavigate} className="gr-text-link">
                   Read developer docs

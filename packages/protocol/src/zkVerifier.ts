@@ -70,11 +70,22 @@ export function deriveEligibilityCommitment(params: {
   return hashDomain(LEAF_DOMAIN, `${params.cohortId}:${params.secretHex.toLowerCase()}`);
 }
 
+export function deriveSeatNullifierFromLeaf(params: {
+  cohortId: string;
+  leafCommitmentHex: string;
+}): string {
+  return hashDomain(
+    NULLIFIER_DOMAIN,
+    `${params.cohortId}:leaf:${params.leafCommitmentHex.toLowerCase()}`,
+  );
+}
+
 export function deriveSeatNullifier(params: {
   secretHex: string;
   cohortId: string;
 }): string {
-  return hashDomain(NULLIFIER_DOMAIN, `${params.cohortId}:${params.secretHex.toLowerCase()}`);
+  const leafCommitmentHex = deriveEligibilityCommitment(params);
+  return deriveSeatNullifierFromLeaf({ cohortId: params.cohortId, leafCommitmentHex });
 }
 
 function hashPair(leftHex: string, rightHex: string): string {
@@ -216,6 +227,23 @@ export const localMerkleCommitmentAdapter: ZkVerifierAdapter = {
         nullifierHex: proof.nullifierHex,
         merkleRootHex: proof.merkleRootHex,
         reason: "merkle_root_mismatch",
+        honestNote,
+      };
+    }
+
+    const expectedNullifierHex = deriveSeatNullifierFromLeaf({
+      cohortId: proof.cohortId,
+      leafCommitmentHex: proof.leafCommitmentHex,
+    });
+    if (proof.nullifierHex.toLowerCase() !== expectedNullifierHex.toLowerCase()) {
+      return {
+        verified: false,
+        backend: "local-merkle-commitment",
+        onChainVerified: false,
+        cohortId: proof.cohortId,
+        nullifierHex: proof.nullifierHex,
+        merkleRootHex: proof.merkleRootHex,
+        reason: "nullifier_leaf_mismatch",
         honestNote,
       };
     }

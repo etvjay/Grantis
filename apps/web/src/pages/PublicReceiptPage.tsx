@@ -17,7 +17,6 @@ import {
 } from "../state/demoOrders";
 import { BrandMark, RouteBreadcrumbs } from "../components/AppHeader";
 import { QrPassCard } from "../components/QrPassCard";
-import { UnifiedCorePanel } from "../components/UnifiedCorePanel";
 import { Link } from "../routing/router";
 
 interface ApiReceiptPayload {
@@ -88,10 +87,8 @@ function mapApiOrderToView(api: NonNullable<ApiReceiptPayload["order"]>): DemoOr
       status === "confirming"
         ? "Awaiting on-chain payment confirmation before studio approval."
         : undefined,
-    stellarTxUrl:
-      api.payment?.stellarForwardExplorerUrl ??
-      api.grant?.stellarApprovalExplorerUrl ??
-      undefined,
+    stellarTxUrl: api.payment?.stellarForwardExplorerUrl ?? undefined,
+    approvalTxUrl: api.grant?.stellarApprovalExplorerUrl ?? undefined,
     fujiTxUrl: api.grant?.fujiGrantExplorerUrl ?? undefined,
   };
 }
@@ -101,7 +98,7 @@ interface PublicReceiptLookupProps {
 }
 
 export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps) {
-  const [input, setInput] = useState("gr_pending_01");
+  const [input, setInput] = useState("ord_c15d545bb494");
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -162,13 +159,13 @@ export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps
           </form>
 
           <div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--rule)" }}>
-            <div className="gr-eyebrow" style={{ marginBottom: 10 }}>Seeded examples</div>
+            <div className="gr-eyebrow" style={{ marginBottom: 10 }}>Examples</div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Link to="/r/gr_pending_01" onNavigate={onNavigate} className="gr-btn-ghost">
-                Pending receipt
+              <Link to="/r/ord_c15d545bb494" onNavigate={onNavigate} className="gr-btn-ghost">
+                Live active receipt (ord_c15d545bb494)
               </Link>
-              <Link to="/r/gr_active_02" onNavigate={onNavigate} className="gr-btn-ghost">
-                Active pass receipt
+              <Link to="/r/gr_pending_01" onNavigate={onNavigate} className="gr-btn-ghost">
+                Sample pending receipt
               </Link>
             </div>
           </div>
@@ -325,105 +322,103 @@ export function PublicReceiptPage({ orderId, onNavigate }: PublicReceiptPageProp
             </div>
           </div>
         ) : (
-          <div className="gr-plate" data-level="2" style={{ padding: 28 }}>
-            {order.isDemo ? (
-              <div className="gr-demo-banner">Demo data · no transaction sent</div>
-            ) : (
-              <div className="gr-demo-banner">Live order · fetched from Grantis API</div>
-            )}
+          <>
+            <QrPassCard
+              orderId={order.orderId}
+              handle={order.handle}
+              buyerWallet={order.buyerWallet}
+              status={order.status}
+              sourceChainLabel={order.sourceChainLabel}
+              amountUsdc={order.amountUsdc}
+              isDemo={Boolean(order.isDemo)}
+              passExpiresAt={passExpiresAt}
+              apiBase={apiBase}
+              onRefreshOrder={loadOrder}
+            />
 
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
-              <span className="gr-eyebrow">@{order.handle} · {order.orderId}</span>
-              <span className="gr-state" data-state={badgeKey}>
-                <StateIcon size={16} weight="regular" aria-hidden="true" />
+            <div className="gr-plate" data-level="2" style={{ padding: 28, marginTop: 18 }}>
+              <div className="gr-demo-banner">
+                {order.isDemo ? "Sample data · no transaction sent" : "Live order · fetched from Grantis API"}
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
+                <span className="gr-eyebrow">@{order.handle} · {order.orderId}</span>
+                <span className="gr-state" data-state={badgeKey}>
+                  <StateIcon size={16} weight="regular" aria-hidden="true" />
+                  {statusHeadline(order.status)}
+                </span>
+              </div>
+
+              <h1 className="gr-display gr-display-md" style={{ marginBottom: 8 }}>
                 {statusHeadline(order.status)}
-              </span>
-            </div>
+              </h1>
+              <p className="gr-lead" style={{ fontSize: 14, marginBottom: 20 }}>
+                {order.status === "paid_awaiting_approval"
+                  ? "No need to pay again. Check back here once the studio decides."
+                  : order.status === "active"
+                    ? "Your pass is active on Avalanche Fuji for the wallet below. If the expiry date is more than 30 days out, two 30-day passes were added together on this wallet."
+                    : order.note ?? "Check verification details below."}
+              </p>
 
-            <h1 className="gr-display gr-display-md" style={{ marginBottom: 8 }}>
-              {statusHeadline(order.status)}
-            </h1>
-            <p className="gr-lead" style={{ fontSize: 14, marginBottom: 20 }}>
-              {order.status === "paid_awaiting_approval"
-                ? "The studio reviews this next. You can close this page and check back anytime."
-                : order.status === "active"
-                  ? "The pass is verified active on Avalanche Fuji for the recipient below."
-                  : order.note ?? "Check verification details below."}
-            </p>
-
-            <dl className="gr-receipt-dl">
-              <div className="gr-receipt-dl-row">
-                <dt>{order.status === "confirming" ? "Expected payment" : "Payment"}</dt>
-                <dd className="gr-mono gr-tabular">{order.amountUsdc} USDC ({order.sourceChainLabel})</dd>
-              </div>
-              <div className="gr-receipt-dl-row">
-                <dt>{order.status === "confirming" ? "Expected on Stellar" : "Settled on Stellar"}</dt>
-                <dd className="gr-mono gr-tabular">{order.stellarAmountUsdc} USDC</dd>
-              </div>
-              <div className="gr-receipt-dl-row">
-                <dt>Recipient (Fuji)</dt>
-                <dd className="gr-mono">{order.buyerWallet}</dd>
-              </div>
-              <div className="gr-receipt-dl-row">
-                <dt>Last updated</dt>
-                <dd className="gr-mono" style={{ fontSize: 12 }}>{order.updatedAt.slice(0, 19).replace("T", " ")} UTC</dd>
-              </div>
-            </dl>
-
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 20 }}>
-              <button type="button" className="gr-btn-copper" onClick={copyLink}>
-                {copied ? <CheckIcon size={15} weight="regular" /> : <CopyIcon size={15} weight="regular" />}
-                {copied ? "Copied receipt link" : "Copy receipt link"}
-              </button>
-            </div>
-
-            {(order.stellarTxUrl || order.fujiTxUrl) && (
-              <div style={{ marginTop: 20, paddingTop: 14, borderTop: "1px solid var(--rule)" }}>
-                <div className="gr-eyebrow" style={{ marginBottom: 8 }}>Verification details</div>
-                <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-                  {order.stellarTxUrl && (
-                    <a href={order.stellarTxUrl} target="_blank" rel="noreferrer" className="gr-inline-link">
-                      Stellar settlement <ArrowSquareOutIcon size={13} aria-hidden="true" />
-                    </a>
-                  )}
-                  {order.fujiTxUrl && (
-                    <a href={order.fujiTxUrl} target="_blank" rel="noreferrer" className="gr-inline-link">
-                      Approval dispatch <ArrowSquareOutIcon size={13} aria-hidden="true" />
-                    </a>
-                  )}
+              <dl className="gr-receipt-dl">
+                <div className="gr-receipt-dl-row">
+                  <dt>{order.status === "confirming" ? "Expected payment" : "Payment"}</dt>
+                  <dd className="gr-mono gr-tabular">10 USDC ({order.sourceChainLabel})</dd>
                 </div>
+                <div className="gr-receipt-dl-row">
+                  <dt>{order.status === "confirming" ? "Expected on Stellar" : "Settled on Stellar"}</dt>
+                  <dd className="gr-mono gr-tabular">10 USDC</dd>
+                </div>
+                <div className="gr-receipt-dl-row">
+                  <dt>Recipient (Fuji)</dt>
+                  <dd className="gr-mono">{order.buyerWallet}</dd>
+                </div>
+                <div className="gr-receipt-dl-row">
+                  <dt>Last updated</dt>
+                  <dd className="gr-mono" style={{ fontSize: 12 }}>{order.updatedAt.slice(0, 19).replace("T", " ")} UTC</dd>
+                </div>
+              </dl>
+
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 20 }}>
+                <button type="button" className="gr-btn-copper" onClick={copyLink}>
+                  {copied ? <CheckIcon size={15} weight="regular" /> : <CopyIcon size={15} weight="regular" />}
+                  {copied ? "Copied receipt link" : "Copy receipt link"}
+                </button>
               </div>
-            )}
 
-            <p style={{ margin: "18px 0 0", fontSize: 12, color: "var(--ink-muted)" }}>
-              Anyone with this link can view this receipt; it cannot grant access.
-            </p>
-          </div>
-        )}
+              {(order.stellarTxUrl || order.approvalTxUrl || order.fujiTxUrl) && (
+                <div style={{ marginTop: 20, paddingTop: 14, borderTop: "1px solid var(--rule)" }}>
+                  <div className="gr-eyebrow" style={{ marginBottom: 8 }}>On-chain transactions</div>
+                  <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
+                    {order.stellarTxUrl && (
+                      <a href={order.stellarTxUrl} target="_blank" rel="noreferrer" className="gr-inline-link">
+                        Payment settlement (Stellar) <ArrowSquareOutIcon size={13} aria-hidden="true" />
+                      </a>
+                    )}
+                    {order.approvalTxUrl && (
+                      <a href={order.approvalTxUrl} target="_blank" rel="noreferrer" className="gr-inline-link">
+                        Studio approval (Stellar) <ArrowSquareOutIcon size={13} aria-hidden="true" />
+                      </a>
+                    )}
+                    {order.fujiTxUrl && (
+                      <a href={order.fujiTxUrl} target="_blank" rel="noreferrer" className="gr-inline-link">
+                        Pass delivery (Fuji) <ArrowSquareOutIcon size={13} aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
 
-        {order && (
-          <QrPassCard
-            orderId={order.orderId}
-            handle={order.handle}
-            buyerWallet={order.buyerWallet}
-            status={order.status}
-            sourceChainLabel={order.sourceChainLabel}
-            amountUsdc={order.amountUsdc}
-            isDemo={Boolean(order.isDemo)}
-            passExpiresAt={passExpiresAt}
-            apiBase={apiBase}
-            onRefreshOrder={loadOrder}
-          />
-        )}
-
-        {order && (
-          <UnifiedCorePanel
-            orderId={order.orderId}
-            merchantHandle={`@${order.handle}`}
-            sourceChain={order.sourceChainKey}
-            paymentStatus={order.status === "confirming" ? "confirming" : "paid"}
-            grantStatus={order.status === "active" ? "granted" : "awaiting_approval"}
-          />
+              <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--rule)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                <p style={{ margin: 0, fontSize: 12, color: "var(--ink-muted)" }}>
+                  Anyone with this link can view this receipt; it cannot grant access.
+                </p>
+                <Link to="/docs" onNavigate={onNavigate} className="gr-inline-link" style={{ fontSize: 12.5 }}>
+                  How receipts are verified
+                </Link>
+              </div>
+            </div>
+          </>
         )}
       </main>
     </div>

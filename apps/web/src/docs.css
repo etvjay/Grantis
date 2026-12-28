@@ -1,9 +1,9 @@
-/* Grantis Docs — clean 3-column developer documentation inspired by docs.base.org / docs.genlayer.com */
+/* Grantis Docs — unified solid obsidian + champagne gold palette */
 
 .gd-shell {
   min-height: 100vh;
-  background: #0a0b0e;
-  color: #e6edf3;
+  background: #0a0a09;
+  color: #f4efe6;
   font-family: var(--gr-sans, "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
 }
 
@@ -12,9 +12,8 @@
   top: 0;
   z-index: 40;
   height: 60px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(10, 11, 14, 0.88);
-  backdrop-filter: blur(14px);
+  border-bottom: 1px solid #39362e;
+  background: #0a0a09;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -29,15 +28,15 @@
 }
 
 .gd-badge {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(59, 130, 246, 0.14);
-  border: 1px solid rgba(96, 165, 250, 0.35);
-  color: #93c5fd;
+  border-radius: 2px;
+  background: #151411;
+  border: 1px solid #7d7466;
+  color: #e8d2ad;
 }
 
 .gd-search {
@@ -45,18 +44,18 @@
   align-items: center;
   gap: 8px;
   width: min(320px, 38vw);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
+  background: #151411;
+  border: 1px solid #39362e;
+  border-radius: 2px;
   padding: 6px 10px;
-  color: #94a3b8;
+  color: #ada79c;
 }
 
 .gd-search input {
   background: none;
   border: none;
   outline: none;
-  color: #e6edf3;
+  color: #f4efe6;
   font-size: 13px;
   width: 100%;
 }
@@ -65,6 +64,19 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.gd-mobile-nav-toggle {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  background: #151411;
+  border: 1px solid #7d7466;
+  border-radius: 2px;
+  color: #f4efe6;
+  font-size: 12.5px;
+  padding: 6px 10px;
+  cursor: pointer;
 }
 
 .gd-layout {
@@ -90,34 +102,34 @@
 }
 
 .gd-nav-group-title {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #64748b;
+  color: #c9a96e;
   margin: 0 0 8px 10px;
 }
 
 .gd-nav-link {
   display: block;
   padding: 6px 10px;
-  border-radius: 7px;
+  border-radius: 2px;
   font-size: 13.5px;
-  color: #94a3b8;
+  color: #ada79c;
   text-decoration: none;
   border-left: 2px solid transparent;
   transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
 }
 
 .gd-nav-link:hover {
-  color: #f8fafc;
-  background: rgba(255, 255, 255, 0.04);
+  color: #f4efe6;
+  background: #151411;
 }
 
 .gd-nav-link.active {
-  color: #ffffff;
-  background: rgba(59, 130, 246, 0.12);
-  border-left-color: #60a5fa;
+  color: #f4efe6;
+  background: #151411;
+  border-left-color: #c9a96e;
   font-weight: 500;
 }
 
@@ -127,76 +139,89 @@
 }
 
 .gd-eyebrow {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #60a5fa;
+  color: #c9a96e;
   margin-bottom: 8px;
 }
 
 .gd-h1 {
-  font-size: clamp(28px, 3.6vw, 38px);
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-  font-weight: 650;
-  color: #ffffff;
+  font-family: var(--gr-serif, "Newsreader Variable", Georgia, serif);
+  font-size: clamp(28px, 3.6vw, 40px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  font-weight: 400;
+  color: #f4efe6;
   margin: 0 0 12px;
 }
 
 .gd-lead {
   font-size: 16px;
   line-height: 1.65;
-  color: #9ca3af;
+  color: #ada79c;
   margin: 0 0 28px;
 }
 
 .gd-h2 {
-  font-size: 21px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  color: #f8fafc;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #f4efe6;
   margin: 34px 0 12px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding-top: 12px;
+  border-top: 1px solid #39362e;
+}
+
+.gd-h3 {
+  font-size: 16px;
+  font-weight: 500;
+  color: #e8d2ad;
+  margin: 22px 0 8px;
 }
 
 .gd-p {
   font-size: 14.5px;
   line-height: 1.7;
-  color: #cbd5e1;
+  color: #f4efe6;
   margin: 0 0 14px;
 }
 
+.gd-p code,
+.gd-table code,
+.gd-callout code {
+  color: #e8d2ad;
+}
+
 .gd-callout {
-  border-radius: 10px;
+  border-radius: 2px;
   padding: 14px 16px;
   margin: 18px 0;
-  background: rgba(59, 130, 246, 0.08);
-  border: 1px solid rgba(96, 165, 250, 0.25);
+  background: #151411;
+  border: 1px solid #39362e;
+  border-left: 2px solid #c9a96e;
   font-size: 13.5px;
   line-height: 1.6;
-  color: #dbeafe;
+  color: #f4efe6;
 }
 
 .gd-callout.warn {
-  background: rgba(245, 158, 11, 0.08);
-  border-color: rgba(245, 158, 11, 0.3);
-  color: #fde68a;
+  border-left-color: #e8d2ad;
+  color: #e8d2ad;
 }
 
 .gd-callout.danger {
-  background: rgba(239, 68, 68, 0.08);
-  border-color: rgba(239, 68, 68, 0.3);
-  color: #fecaca;
+  border-left-color: #d9826c;
+  color: #f4cfc5;
 }
 
 .gd-code-wrap {
   position: relative;
   margin: 14px 0 20px;
-  border-radius: 10px;
-  background: #11151c;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 2px;
+  background: #0e0e0c;
+  border: 1px solid #39362e;
   overflow: hidden;
 }
 
@@ -205,10 +230,10 @@
   align-items: center;
   justify-content: space-between;
   padding: 7px 12px;
-  background: rgba(255, 255, 255, 0.03);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: #151411;
+  border-bottom: 1px solid #39362e;
   font-size: 11.5px;
-  color: #94a3b8;
+  color: #ada79c;
   font-family: var(--gr-mono, "Geist Mono Variable", ui-monospace, monospace);
 }
 
@@ -216,17 +241,18 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #e2e8f0;
+  background: #0a0a09;
+  border: 1px solid #7d7466;
+  color: #f4efe6;
   font-size: 11px;
-  border-radius: 6px;
+  border-radius: 2px;
   padding: 3px 8px;
   cursor: pointer;
 }
 
 .gd-copy-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
+  border-color: #c9a96e;
+  color: #e8d2ad;
 }
 
 .gd-code-wrap pre {
@@ -236,14 +262,14 @@
   font-size: 12.8px;
   line-height: 1.6;
   font-family: var(--gr-mono, "Geist Mono Variable", ui-monospace, monospace);
-  color: #e2e8f0;
+  color: #f4efe6;
 }
 
 .gd-table-wrap {
   overflow-x: auto;
   margin: 16px 0 22px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 10px;
+  border: 1px solid #39362e;
+  border-radius: 2px;
 }
 
 .gd-table {
@@ -255,16 +281,19 @@
 .gd-table th {
   text-align: left;
   padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #94a3b8;
-  font-weight: 600;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #151411;
+  color: #c9a96e;
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 1px solid #39362e;
 }
 
 .gd-table td {
   padding: 10px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  color: #cbd5e1;
+  border-bottom: 1px solid #39362e;
+  color: #f4efe6;
   vertical-align: top;
 }
 
@@ -289,29 +318,28 @@
   display: block;
   text-decoration: none;
   padding: 16px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  transition: border-color 140ms ease, background 140ms ease;
+  border-radius: 2px;
+  background: #151411;
+  border: 1px solid #39362e;
+  transition: border-color 140ms ease;
 }
 
 .gd-card:hover {
-  border-color: rgba(96, 165, 250, 0.5);
-  background: rgba(59, 130, 246, 0.06);
+  border-color: #c9a96e;
 }
 
 .gd-card h3 {
   margin: 0 0 6px;
   font-size: 14.5px;
-  font-weight: 600;
-  color: #f8fafc;
+  font-weight: 500;
+  color: #f4efe6;
 }
 
 .gd-card p {
   margin: 0;
   font-size: 12.8px;
   line-height: 1.5;
-  color: #94a3b8;
+  color: #ada79c;
 }
 
 .gd-pager {
@@ -320,7 +348,7 @@
   gap: 12px;
   margin-top: 42px;
   padding-top: 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid #39362e;
 }
 
 .gd-pager-link {
@@ -328,22 +356,22 @@
   flex-direction: column;
   gap: 4px;
   padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 2px;
+  border: 1px solid #39362e;
   text-decoration: none;
-  color: #f8fafc;
-  background: rgba(255, 255, 255, 0.02);
+  color: #f4efe6;
+  background: #151411;
 }
 
 .gd-pager-link:hover {
-  border-color: rgba(96, 165, 250, 0.45);
+  border-color: #c9a96e;
 }
 
 .gd-pager-link small {
-  font-size: 11px;
+  font-size: 10.5px;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #64748b;
+  letter-spacing: 0.08em;
+  color: #c9a96e;
 }
 
 .gd-pager-link.next {
@@ -358,32 +386,32 @@
 }
 
 .gd-toc-title {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #64748b;
+  color: #c9a96e;
   margin: 0 0 10px;
 }
 
 .gd-toc a {
   display: block;
   padding: 4px 0;
-  color: #94a3b8;
+  color: #ada79c;
   text-decoration: none;
   line-height: 1.4;
 }
 
 .gd-toc a:hover {
-  color: #ffffff;
+  color: #f4efe6;
 }
 
 .gd-diagram-box {
   margin: 16px 0 22px;
-  border-radius: 12px;
+  border-radius: 2px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #0b0f16;
+  border: 1px solid #39362e;
+  background: #0e0e0c;
 }
 
 .gd-diagram-box img {
@@ -392,32 +420,25 @@
   height: auto;
 }
 
-.gd-h3 {
-  font-size: 16px;
-  font-weight: 600;
-  color: #f1f5f9;
-  margin: 22px 0 8px;
-}
-
 .gd-steps {
   margin: 16px 0 22px;
   padding-left: 20px;
   display: grid;
   gap: 10px;
-  color: #cbd5e1;
+  color: #f4efe6;
   font-size: 14.5px;
   line-height: 1.65;
 }
 
 .gd-steps li strong {
-  color: #f8fafc;
+  color: #e8d2ad;
 }
 
 .gd-tabs {
   margin: 16px 0 22px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid #39362e;
+  border-radius: 2px;
+  background: #0e0e0c;
   overflow: hidden;
 }
 
@@ -426,32 +447,30 @@
   flex-wrap: wrap;
   gap: 2px;
   padding: 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.025);
+  border-bottom: 1px solid #39362e;
+  background: #151411;
 }
 
 .gd-tab-btn {
   appearance: none;
   border: 1px solid transparent;
   background: transparent;
-  color: #94a3b8;
+  color: #ada79c;
   font-size: 12.5px;
   font-weight: 500;
   padding: 6px 12px;
-  border-radius: 7px;
+  border-radius: 2px;
   cursor: pointer;
-  transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
 }
 
 .gd-tab-btn:hover {
-  color: #f8fafc;
-  background: rgba(255, 255, 255, 0.05);
+  color: #f4efe6;
 }
 
 .gd-tab-btn.active {
-  color: #ffffff;
-  background: rgba(59, 130, 246, 0.16);
-  border-color: rgba(96, 165, 250, 0.35);
+  color: #0a0a09;
+  background: #e8d2ad;
+  border-color: #e8d2ad;
 }
 
 .gd-tab-panel {
@@ -470,19 +489,19 @@
   display: inline-flex;
   align-items: center;
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: 2px;
   font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  background: rgba(16, 185, 129, 0.14);
-  border: 1px solid rgba(52, 211, 153, 0.35);
-  color: #6ee7b7;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  background: #151411;
+  border: 1px solid #c9a96e;
+  color: #e8d2ad;
 }
 
 .gd-badge-inline.guard {
-  background: rgba(245, 158, 11, 0.14);
-  border-color: rgba(251, 191, 36, 0.35);
-  color: #fcd34d;
+  background: #0e0e0c;
+  border-color: #7d7466;
+  color: #ada79c;
 }
 
 @media (max-width: 1120px) {
@@ -497,13 +516,22 @@
 @media (max-width: 820px) {
   .gd-layout {
     grid-template-columns: 1fr;
-    padding: 20px 16px 60px;
+    padding: 16px 16px 60px;
+    gap: 16px;
+  }
+  .gd-mobile-nav-toggle {
+    display: inline-flex;
   }
   .gd-sidebar {
     position: static;
     max-height: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    display: none;
+    border-bottom: 1px solid #39362e;
     padding-bottom: 12px;
+    padding-right: 0;
+  }
+  .gd-sidebar.is-open {
+    display: block;
   }
   .gd-search {
     display: none;

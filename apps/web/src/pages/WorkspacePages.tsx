@@ -182,20 +182,20 @@ export function StudioQueuePage(props: WorkspaceProps) {
 
         <div className="gr-plate" data-level="1" style={{ padding: 20 }}>
           {orders.map((o) => (
-            <div key={o.orderId} className="gr-aud-row" style={{ gridTemplateColumns: "1.4fr 1.2fr auto" }}>
-              <div>
+            <div key={o.orderId} className="gr-aud-row gr-queue-row">
+              <div className="gr-queue-details">
                 <div className="gr-mono" style={{ fontSize: 13.5 }}>{o.orderId}</div>
-                <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
-                  {o.amountUsdc} USDC from {o.sourceChainLabel} → Fuji {o.buyerWallet}
+                <div style={{ fontSize: 12.5, color: "var(--ink-muted)", wordBreak: "break-word" }}>
+                  10 USDC from {o.sourceChainLabel} → Fuji {o.buyerWallet}
                 </div>
               </div>
-              <div>
+              <div className="gr-queue-status">
                 <span className="gr-state" data-state={statusBadgeKey(o.status)}>
                   <ReceiptIcon size={15} aria-hidden="true" />
                   {statusHeadline(o.status)}
                 </span>
               </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              <div className="gr-queue-actions">
                 {o.status === "paid_awaiting_approval" && (
                   <>
                     <button
@@ -204,7 +204,7 @@ export function StudioQueuePage(props: WorkspaceProps) {
                       style={{ padding: "6px 12px", fontSize: 12.5 }}
                       onClick={() => updateDemoOrderStatus(o.orderId, "active")}
                     >
-                      Approve &amp; dispatch (demo)
+                      Approve
                     </button>
                     <button
                       type="button"
@@ -300,10 +300,10 @@ export function StudioSettingsPage(props: WorkspaceProps) {
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 18 }}>
             <button type="button" className="gr-btn-ghost" onClick={props.onConnectEvm}>
-              {props.connectedWallet ? "Reconnect EVM" : "Connect EVM"}
+              {props.connectedWallet ? "Reconnect EVM wallet" : "Connect EVM wallet"}
             </button>
             <button type="button" className="gr-btn-ghost" onClick={props.onConnectFreighter}>
-              {props.freighterAddress ? "Reconnect Varial (Freighter)" : "Connect Varial (Freighter)"}
+              {props.freighterAddress ? "Reconnect Stellar wallet" : "Connect Stellar wallet"}
             </button>
             <Link to="/connect?returnTo=/app/studio/settings" onNavigate={props.onNavigate} className="gr-btn-ghost">
               Open sign-in buffer

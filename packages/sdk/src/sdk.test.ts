@@ -141,10 +141,13 @@ test("@grantis-stellar/sdk unifies merchant, settlement (PQC + fail-closed), and
     const { attestation, issuerPublicKeys } = await client.settlement.getOrderAttestation("ord_sdk_01");
     const okPqc = client.settlement.verifyAttestationLocal(attestation, issuerPublicKeys);
     assert.equal(okPqc.valid, true);
-    const badPqc = client.settlement.verifyAttestationLocal({
-      ...attestation,
-      payload: { ...attestation.payload, amountUsdcUnits: "99999999" },
-    });
+    const badPqc = client.settlement.verifyAttestationLocal(
+      {
+        ...attestation,
+        payload: { ...attestation.payload, amountUsdcUnits: "99999999" },
+      },
+      issuerPublicKeys,
+    );
     assert.equal(badPqc.valid, false);
 
     // 7. ZK cohort eligibility proof + nullifier replay guard

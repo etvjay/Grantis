@@ -26,6 +26,7 @@ export interface DemoOrder {
   isDemo: boolean;
   note?: string;
   stellarTxUrl?: string;
+  approvalTxUrl?: string;
   fujiTxUrl?: string;
 }
 
@@ -157,7 +158,7 @@ export function statusHeadline(status: DemoOrderStatus): string {
     case "active":
       return "Access active";
     case "declined":
-      return "Order declined · review refund status";
+      return "Declined · refund pending";
     case "unavailable_503":
       return "Access status unavailable (HTTP 503)";
   }

@@ -142,7 +142,9 @@ function AppContent({ privy }: { privy: PrivyBridgeProps | null }) {
           handle={route.handle}
           onNavigate={navigate}
           connectedWallet={connectedWallet}
+          freighterAddress={freighter?.address ?? null}
           onConnectEvm={handleConnectEvm}
+          onConnectFreighter={handleConnectFreighter}
         />
       );
       break;

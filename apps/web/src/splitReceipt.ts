@@ -136,7 +136,7 @@ export const LIVE_V6_TESTNET_RECEIPTS: Record<SeatState, SplitReceipt> = {
     confirmedLine: "2 returned to student · 2 withdrawn back to @pilot (contract balance = 0)",
     stillOwedLine: "0 owed · @pilot 7.0 · student 3.0 · contract 0",
     nextActor: "None",
-    nextActionText: "All funds returned and conserved to the exact stroop on Stellar Testnet.",
+    nextActionText: "All done. Everyone got their money back.",
     round: {
       openingBudget: "2",
       available: "0",

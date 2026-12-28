@@ -174,6 +174,21 @@ export function QrPassCard({
   const displayedExpiry =
     (liveCheck.kind === "active" && liveCheck.expiresAt) || passExpiresAt || null;
 
+  const isStackedPass = (() => {
+    if (!effectiveActive || !displayedExpiry) return false;
+    const ms = Date.parse(displayedExpiry) - Date.now();
+    return Number.isFinite(ms) && ms > 35 * 24 * 60 * 60 * 1000;
+  })();
+
+  const formattedExpiry = displayedExpiry
+    ? new Date(displayedExpiry).toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      })
+    : null;
+
   const BadgeIcon = effectiveUnavailable
     ? WarningOctagonIcon
     : effectiveActive
@@ -220,8 +235,10 @@ export function QrPassCard({
           <div>
             <span>{effectiveActive ? "Pass expires" : "Recipient"}</span>
             <strong className="gr-mono">
-              {effectiveActive && displayedExpiry
-                ? displayedExpiry.slice(0, 10)
+              {effectiveActive
+                ? formattedExpiry
+                  ? `${formattedExpiry}${isStackedPass ? " (stacked)" : ""}`
+                  : "30 days from approval"
                 : `${buyerWallet.slice(0, 6)}…${buyerWallet.slice(-4)}`}
             </strong>
           </div>

@@ -276,6 +276,7 @@ export function DocsPage({
   onNavigate: (to: string) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const currentIdx = Math.max(
     0,
     DOC_SECTIONS.findIndex((s) => s.id === slug),
@@ -324,8 +325,16 @@ export function DocsPage({
         </label>
 
         <div className="gd-topbar-actions">
+          <button
+            type="button"
+            className="gd-mobile-nav-toggle"
+            aria-expanded={mobileNavOpen}
+            onClick={() => setMobileNavOpen((v) => !v)}
+          >
+            {mobileNavOpen ? "Hide menu" : "Menu"}
+          </button>
           <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-ghost">
-            Try /@studio
+            Try the checkout
           </Link>
           <Link to="/app/studio" onNavigate={onNavigate} className="gr-btn-copper">
             Open Studio
@@ -334,7 +343,10 @@ export function DocsPage({
       </header>
 
       <div className="gd-layout">
-        <aside className="gd-sidebar" aria-label="Documentation navigation">
+        <aside
+          className={`gd-sidebar${mobileNavOpen ? " is-open" : ""}`}
+          aria-label="Documentation navigation"
+        >
           {groups.map(([group, items]) => (
             <div key={group} className="gd-nav-group">
               <div className="gd-nav-group-title">{group}</div>
@@ -342,7 +354,10 @@ export function DocsPage({
                 <Link
                   key={item.id}
                   to={item.id === "overview" ? "/docs" : `/docs/${item.id}`}
-                  onNavigate={onNavigate}
+                  onNavigate={(to) => {
+                    setMobileNavOpen(false);
+                    onNavigate(to);
+                  }}
                   className={`gd-nav-link${current.id === item.id ? " active" : ""}`}
                 >
                   {item.title}
@@ -472,9 +487,9 @@ const client = createGrantisClient({
   baseUrl: "${API_BASE}",
 });
 
-const { order } = await client.user.getReceipt("ord_1f1363869171");
-const { attestation } = await client.settlement.getOrderAttestation("ord_1f1363869171");
-const check = client.settlement.verifyAttestationLocal(attestation);
+const { order } = await client.user.getReceipt("ord_c15d545bb494");
+const { attestation, issuerPublicKeys } = await client.settlement.getOrderAttestation("ord_c15d545bb494");
+const check = client.settlement.verifyAttestationLocal(attestation, issuerPublicKeys);
 
 console.log({ id: order.id, status: order.status, pqcValid: check.valid });
 '`}
@@ -490,7 +505,7 @@ console.log({ id: order.id, status: order.status, pqcValid: check.valid });
                         code={`API="${API_BASE}"
 
 # 1. Read a live order receipt
-curl -sS "$API/v1/orders/ord_1f1363869171"
+curl -sS "$API/v1/orders/ord_c15d545bb494"
 
 # 2. Check a Fuji pass (direct RPC read, fail-closed on outage)
 curl -sS "$API/v1/access/0x000000000000000000000000000000000000dead"`}
@@ -516,7 +531,7 @@ pnpm test:all                  # protocol (14) + sdk (1) + api (8) + workers (6)
               <ol className="gd-steps">
                 <li>
                   <strong>Receipt read returns HTTP 200</strong> with{" "}
-                  <code>id: &quot;ord_1f1363869171&quot;</code> and separate settlement and access
+                  <code>id: &quot;ord_c15d545bb494&quot;</code> and separate settlement and access
                   fields.
                 </li>
                 <li>
@@ -534,7 +549,7 @@ pnpm test:all                  # protocol (14) + sdk (1) + api (8) + workers (6)
               <h2 className="gd-h2" id="next-step">Next step</h2>
               <p className="gd-p">
                 Open the{" "}
-                <Link to="/r/ord_1f1363869171" onNavigate={onNavigate} className="gr-inline-link">
+                <Link to="/r/ord_c15d545bb494" onNavigate={onNavigate} className="gr-inline-link">
                   live receipt UI
                 </Link>{" "}
                 to see how buyers view those fields, or read{" "}
@@ -622,7 +637,7 @@ pnpm test:all                  # protocol (14) + sdk (1) + api (8) + workers (6)
                 <code>GrantisPqAttestor</code>.
               </p>
               <p className="gd-p">
-                Live verified proof for <code>ord_1f1363869171</code>:{" "}
+                Live verified proof for <code>ord_c15d545bb494</code>:{" "}
                 <ExternalLink
                   href={EXPLORER.stellarTx(
                     "9ea2ffe93c15844f28e635ea2a5ad95015b724b84d0e15571607e3caf3aec1eb",
@@ -852,8 +867,8 @@ const stellarUnits = grantis.settlement.toStellarUnits(10_000_000n); // "1000000
 // Throws on HTTP 503 access_unavailable — never returns false on RPC error
 const access = await grantis.settlement.verifyAccess("0x000000000000000000000000000000000000dead");
 
-const { attestation } = await grantis.settlement.getOrderAttestation("ord_1f1363869171");
-const verified = grantis.settlement.verifyAttestationLocal(attestation);`}
+const { attestation, issuerPublicKeys } = await grantis.settlement.getOrderAttestation("ord_c15d545bb494");
+const verified = grantis.settlement.verifyAttestationLocal(attestation, issuerPublicKeys);`}
               />
 
               <h2 className="gd-h2" id="sdk-user">user client</h2>
@@ -913,7 +928,7 @@ try {
                 code={`API="${API_BASE}"
 
 # Happy path: public receipt (200)
-curl -sS "$API/v1/orders/ord_1f1363869171"
+curl -sS "$API/v1/orders/ord_c15d545bb494"
 
 # Happy path: direct pass check (200, source: avalanche-fuji-direct)
 curl -sS "$API/v1/access/0x000000000000000000000000000000000000dead"
@@ -960,6 +975,20 @@ curl -i -sS "$API/v1/orders/does-not-exist"`}
                     </tr>
                   </thead>
                   <tbody>
+                    <tr>
+                      <td>GrantisEscrowRouter (v2)</td>
+                      <td>Stellar Testnet</td>
+                      <td className="gd-mono">
+                        <ExternalLink
+                          href={EXPLORER.stellarContract(
+                            "CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6",
+                          )}
+                        >
+                          CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6
+                        </ExternalLink>
+                      </td>
+                      <td style={{ fontSize: 12 }}>Deployed · not yet wired to checkout</td>
+                    </tr>
                     <tr>
                       <td>GrantisMultiChainRouter</td>
                       <td>Stellar Testnet</td>

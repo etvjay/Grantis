@@ -4,6 +4,8 @@ import {
   ArrowSquareOutIcon,
   CaretDownIcon,
   CheckIcon,
+  ListIcon,
+  XIcon,
 } from "@phosphor-icons/react";
 import { goBack, Link } from "../routing/router";
 
@@ -131,7 +133,7 @@ export function MarketingHeader({ onNavigate, onJump }: MarketingHeaderProps) {
             How it works
           </button>
           <button type="button" className="gr-nav-pill" onClick={() => handleJump("proof")}>
-            Evidence
+            Proof
           </button>
           <button type="button" className="gr-nav-pill" onClick={() => handleJump("faq")}>
             FAQ
@@ -146,13 +148,13 @@ export function MarketingHeader({ onNavigate, onJump }: MarketingHeaderProps) {
 
         <div className="gr-nav-actions">
           <Link to="/r" onNavigate={onNavigate} className="gr-btn-ghost">
-            Open receipt
+            Find my receipt
           </Link>
           <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-copper">
-            Try @studio
+            Try the checkout
           </Link>
           <Link to="/connect" onNavigate={onNavigate} className="gr-btn-ghost">
-            Workspace
+            Sign in
             <ArrowSquareOutIcon size={14} weight="regular" aria-hidden="true" />
           </Link>
         </div>
@@ -183,6 +185,7 @@ export function WorkspaceHeader({
   onConnectFreighter,
 }: WorkspaceHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -392,15 +395,117 @@ export function WorkspaceHeader({
           <button type="button" className="gr-btn-ghost" onClick={onConnectEvm}>
             {connectedWallet
               ? `${connectedChainLabel ?? "EVM"}: ${connectedWallet.slice(0, 6)}…`
-              : "Connect EVM"}
+              : "Connect EVM wallet"}
           </button>
           <button type="button" className="gr-btn-ghost" onClick={onConnectFreighter}>
             {freighterAddress
-              ? `Varial: ${freighterAddress.slice(0, 5)}…`
-              : "Varial (Freighter)"}
+              ? `Stellar: ${freighterAddress.slice(0, 5)}…`
+              : "Connect Stellar wallet"}
           </button>
         </div>
+
+        <button
+          type="button"
+          className="gr-ws-mobile-toggle"
+          aria-expanded={mobileDrawerOpen}
+          aria-controls="gr-ws-mobile-drawer"
+          aria-label={mobileDrawerOpen ? "Close studio menu" : "Open studio menu"}
+          onClick={() => setMobileDrawerOpen((v) => !v)}
+        >
+          {mobileDrawerOpen ? <XIcon size={18} aria-hidden="true" /> : <ListIcon size={18} aria-hidden="true" />}
+          <span>Menu</span>
+        </button>
       </nav>
+
+      {mobileDrawerOpen && (
+        <div id="gr-ws-mobile-drawer" className="gr-ws-mobile-drawer">
+          <div className="gr-ws-mobile-links">
+            {workspace === "studio" ? (
+              <>
+                <Link
+                  to="/app/studio"
+                  onNavigate={(to) => { setMobileDrawerOpen(false); onNavigate(to); }}
+                  className={`gr-ws-mobile-link${activeSection === "queue" ? " active" : ""}`}
+                >
+                  Queue
+                </Link>
+                <Link
+                  to="/app/studio/ticket"
+                  onNavigate={(to) => { setMobileDrawerOpen(false); onNavigate(to); }}
+                  className={`gr-ws-mobile-link${activeSection === "ticket" ? " active" : ""}`}
+                >
+                  Split Ticket
+                </Link>
+                <Link
+                  to="/app/studio/registry"
+                  onNavigate={(to) => { setMobileDrawerOpen(false); onNavigate(to); }}
+                  className={`gr-ws-mobile-link${activeSection === "registry" ? " active" : ""}`}
+                >
+                  Handle Registry
+                </Link>
+                <Link
+                  to="/app/studio/settings"
+                  onNavigate={(to) => { setMobileDrawerOpen(false); onNavigate(to); }}
+                  className={`gr-ws-mobile-link${activeSection === "settings" ? " active" : ""}`}
+                >
+                  Settings
+                </Link>
+                <Link
+                  to="/@studio"
+                  onNavigate={(to) => { setMobileDrawerOpen(false); onNavigate(to); }}
+                  className="gr-ws-mobile-link"
+                >
+                  Public /@studio
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/app/tickets"
+                  onNavigate={(to) => { setMobileDrawerOpen(false); onNavigate(to); }}
+                  className="gr-ws-mobile-link active"
+                >
+                  My tickets
+                </Link>
+                <Link
+                  to="/@studio"
+                  onNavigate={(to) => { setMobileDrawerOpen(false); onNavigate(to); }}
+                  className="gr-ws-mobile-link"
+                >
+                  Buy @studio pass
+                </Link>
+                <Link
+                  to="/r"
+                  onNavigate={(to) => { setMobileDrawerOpen(false); onNavigate(to); }}
+                  className="gr-ws-mobile-link"
+                >
+                  Find my receipt
+                </Link>
+              </>
+            )}
+          </div>
+          <div className="gr-ws-mobile-wallets">
+            <button
+              type="button"
+              className="gr-btn-ghost"
+              onClick={() => { setMobileDrawerOpen(false); onConnectEvm(); }}
+            >
+              {connectedWallet
+                ? `EVM: ${connectedWallet.slice(0, 6)}…${connectedWallet.slice(-4)}`
+                : "Connect EVM wallet"}
+            </button>
+            <button
+              type="button"
+              className="gr-btn-ghost"
+              onClick={() => { setMobileDrawerOpen(false); onConnectFreighter(); }}
+            >
+              {freighterAddress
+                ? `Stellar: ${freighterAddress.slice(0, 5)}…${freighterAddress.slice(-4)}`
+                : "Connect Stellar wallet"}
+            </button>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

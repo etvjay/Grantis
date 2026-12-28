@@ -78,10 +78,16 @@ export function UnifiedCorePanel({
           ed25519PublicKeyHex: keys.ed25519PublicKeyHex,
           mlDsa65PublicKeyHex: keys.mlDsa65PublicKeyHex,
         });
-        const tamperCheck = verifyHybridReceiptAttestation({
-          ...att,
-          payload: { ...att.payload, amountUsdcUnits: "99000000" },
-        });
+        const tamperCheck = verifyHybridReceiptAttestation(
+          {
+            ...att,
+            payload: { ...att.payload, amountUsdcUnits: "99000000" },
+          },
+          {
+            ed25519PublicKeyHex: keys.ed25519PublicKeyHex,
+            mlDsa65PublicKeyHex: keys.mlDsa65PublicKeyHex,
+          },
+        );
         setPqcResult({ attestation: att, validCheck, tamperCheck });
       } finally {
         setPqcBusy(false);
