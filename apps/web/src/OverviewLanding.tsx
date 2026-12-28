@@ -353,16 +353,44 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
           </div>
         </div>
 
-        {/* Unoccluded architectural interlude 1 — three sequential portals */}
-        <figure className="gr-plate-wide">
-          <img
-            src="/scene-walkthrough.webp"
-            alt=""
-            width={1672}
-            height={941}
-            loading="lazy"
-          />
-        </figure>
+        {/* Real product screenshot — live receipt ord_c15d545bb494 */}
+        <section className="gr-band gr-band-b" style={{ paddingBlock: "48px" }}>
+          <div className="gr-shell">
+            <figure style={{ margin: 0 }}>
+              <img
+                src="/product-receipt.png"
+                alt="Live Grantis receipt ord_c15d545bb494 showing QR pass, Active 30-day pass status, and expiry date"
+                width={1440}
+                height={900}
+                loading="lazy"
+                style={{
+                  display: "block",
+                  width: "100%",
+                  height: "auto",
+                  border: "1px solid #39362e",
+                  borderRadius: "2px",
+                  background: "#0a0a09",
+                }}
+              />
+              <figcaption
+                style={{
+                  marginTop: 10,
+                  fontSize: 12.5,
+                  color: "#ada79c",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: 8,
+                }}
+              >
+                <span>Live receipt · ord_c15d545bb494 (QR code, status, and expiry at the top)</span>
+                <Link to="/r/ord_c15d545bb494" onNavigate={onNavigate} className="gr-text-link">
+                  Open live receipt
+                </Link>
+              </figcaption>
+            </figure>
+          </div>
+        </section>
 
         {/* 02 · HOW IT WORKS / WALKTHROUGH — 4:8 split on #0E0E0C */}
         <section id="solution" className="gr-band gr-band-a">
@@ -681,12 +709,25 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
             <div className="gr-roles-grid">
               <figure className="gr-roles-media" style={{ margin: 0 }}>
                 <img
-                  src="/scene-roles.webp"
-                  alt=""
-                  width={1672}
-                  height={941}
+                  src="/product-queue.png"
+                  alt="Grantis studio approval queue on mobile showing stacked order cards and Menu drawer"
+                  width={390}
+                  height={844}
                   loading="lazy"
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    maxWidth: "340px",
+                    height: "auto",
+                    margin: "0 auto",
+                    border: "1px solid #39362e",
+                    borderRadius: "2px",
+                    background: "#0a0a09",
+                  }}
                 />
+                <figcaption style={{ marginTop: 10, fontSize: 12.5, color: "#ada79c", textAlign: "center" }}>
+                  Studio approval queue on mobile
+                </figcaption>
               </figure>
 
               <div>
