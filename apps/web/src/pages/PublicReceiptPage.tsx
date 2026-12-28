@@ -350,32 +350,62 @@ export function PublicReceiptPage({ orderId, onNavigate }: PublicReceiptPageProp
               </div>
 
               <h1 className="gr-display gr-display-md" style={{ marginBottom: 8 }}>
-                {statusHeadline(order.status)}
-              </h1>
-              <p className="gr-lead" style={{ fontSize: 14, marginBottom: 20 }}>
                 {order.status === "paid_awaiting_approval"
-                  ? "No need to pay again. Check back here once the studio decides."
+                  ? "Paid, waiting for approval"
                   : order.status === "active"
-                    ? "Your pass is active on Avalanche Fuji for the wallet below. If the expiry date is more than 30 days out, two 30-day passes were added together on this wallet."
-                    : order.note ?? "Check verification details below."}
+                    ? "Approved, you can enter"
+                    : order.status === "confirming"
+                      ? "Waiting for payment"
+                      : order.status === "declined"
+                        ? "Declined, refund pending"
+                        : statusHeadline(order.status)}
+              </h1>
+              <p className="gr-lead" style={{ fontSize: 14.5, marginBottom: 20 }}>
+                {order.status === "paid_awaiting_approval"
+                  ? "We received your 10 USDC. The studio has not approved your pass yet, so you cannot enter right now. You do not need to pay again."
+                  : order.status === "active"
+                    ? "Your 30-day pass is active for this order. If the expiry date is more than 30 days out, two 30-day passes were added together on your wallet."
+                    : order.status === "confirming"
+                      ? "We are waiting for your 10 USDC payment to finish arriving before the studio can review your order."
+                      : order.status === "declined"
+                        ? "The studio declined this order. Your pass was not turned on. Automatic refunds are not live in checkout yet."
+                        : order.note ?? "Check the status details below."}
               </p>
 
               <dl className="gr-receipt-dl">
                 <div className="gr-receipt-dl-row">
-                  <dt>{order.status === "confirming" ? "Expected payment" : "Payment"}</dt>
-                  <dd className="gr-mono gr-tabular">10 USDC ({order.sourceChainLabel})</dd>
+                  <dt>Payment</dt>
+                  <dd>
+                    {order.status === "confirming"
+                      ? "Waiting for 10 USDC"
+                      : `10 USDC received (paid via ${order.sourceChainLabel})`}
+                  </dd>
                 </div>
                 <div className="gr-receipt-dl-row">
-                  <dt>{order.status === "confirming" ? "Expected on Stellar" : "Settled on Stellar"}</dt>
-                  <dd className="gr-mono gr-tabular">10 USDC</dd>
-                </div>
-                <div className="gr-receipt-dl-row">
-                  <dt>Recipient (Fuji)</dt>
-                  <dd className="gr-mono">{order.buyerWallet}</dd>
+                  <dt>Access</dt>
+                  <dd>
+                    {order.status === "active"
+                      ? "Active 30-day pass"
+                      : order.status === "paid_awaiting_approval"
+                        ? "Locked until the studio approves"
+                        : order.status === "declined"
+                          ? "Not granted"
+                          : "Waiting for payment first"}
+                  </dd>
                 </div>
                 <div className="gr-receipt-dl-row">
                   <dt>Last updated</dt>
-                  <dd className="gr-mono" style={{ fontSize: 12 }}>{order.updatedAt.slice(0, 19).replace("T", " ")} UTC</dd>
+                  <dd style={{ fontSize: 13 }}>
+                    {new Date(order.updatedAt).toLocaleString("en-US", {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      timeZone: "UTC",
+                    })}{" "}
+                    UTC
+                  </dd>
                 </div>
               </dl>
 
@@ -386,37 +416,76 @@ export function PublicReceiptPage({ orderId, onNavigate }: PublicReceiptPageProp
                 </button>
               </div>
 
-              {(order.stellarTxUrl || order.approvalTxUrl || order.fujiTxUrl) && (
-                <div style={{ marginTop: 20, paddingTop: 14, borderTop: "1px solid var(--rule)" }}>
-                  <div className="gr-eyebrow" style={{ marginBottom: 8 }}>On-chain transactions</div>
-                  <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
-                    {order.stellarTxUrl && (
-                      <a href={order.stellarTxUrl} target="_blank" rel="noreferrer" className="gr-inline-link">
-                        Payment settlement (Stellar) <ArrowSquareOutIcon size={13} aria-hidden="true" />
-                      </a>
-                    )}
-                    {order.approvalTxUrl && (
-                      <a href={order.approvalTxUrl} target="_blank" rel="noreferrer" className="gr-inline-link">
-                        Studio approval (Stellar) <ArrowSquareOutIcon size={13} aria-hidden="true" />
-                      </a>
-                    )}
-                    {order.fujiTxUrl && (
-                      <a href={order.fujiTxUrl} target="_blank" rel="noreferrer" className="gr-inline-link">
-                        Pass delivery (Fuji) <ArrowSquareOutIcon size={13} aria-hidden="true" />
-                      </a>
-                    )}
+              <details
+                style={{
+                  marginTop: 22,
+                  padding: "12px 14px",
+                  border: "1px solid #39362e",
+                  borderRadius: "2px",
+                  background: "#0e0e0c",
+                }}
+              >
+                <summary
+                  style={{
+                    cursor: "pointer",
+                    fontSize: 13,
+                    fontWeight: 500,
+                    color: "#e8d2ad",
+                  }}
+                >
+                  Verify code, hashes, and technical details
+                </summary>
+                <div style={{ marginTop: 14, display: "grid", gap: 12 }}>
+                  <dl className="gr-receipt-dl" style={{ margin: 0 }}>
+                    <div className="gr-receipt-dl-row">
+                      <dt>Order ID</dt>
+                      <dd className="gr-mono">{order.orderId}</dd>
+                    </div>
+                    <div className="gr-receipt-dl-row">
+                      <dt>Recipient wallet</dt>
+                      <dd className="gr-mono" style={{ wordBreak: "break-all" }}>{order.buyerWallet}</dd>
+                    </div>
+                    <div className="gr-receipt-dl-row">
+                      <dt>Source chain</dt>
+                      <dd className="gr-mono">{order.sourceChainLabel} ({order.sourceChainId})</dd>
+                    </div>
+                    <div className="gr-receipt-dl-row">
+                      <dt>Exact units</dt>
+                      <dd className="gr-mono">{order.amountUsdc} USDC → {order.stellarAmountUsdc} USDC (Stellar)</dd>
+                    </div>
+                  </dl>
+
+                  {(order.stellarTxUrl || order.approvalTxUrl || order.fujiTxUrl) && (
+                    <div style={{ display: "flex", gap: 16, flexWrap: "wrap", paddingTop: 10, borderTop: "1px solid #39362e" }}>
+                      {order.stellarTxUrl && (
+                        <a href={order.stellarTxUrl} target="_blank" rel="noreferrer" className="gr-inline-link">
+                          Payment tx (Stellar) <ArrowSquareOutIcon size={13} aria-hidden="true" />
+                        </a>
+                      )}
+                      {order.approvalTxUrl && (
+                        <a href={order.approvalTxUrl} target="_blank" rel="noreferrer" className="gr-inline-link">
+                          Approval tx (Stellar) <ArrowSquareOutIcon size={13} aria-hidden="true" />
+                        </a>
+                      )}
+                      {order.fujiTxUrl && (
+                        <a href={order.fujiTxUrl} target="_blank" rel="noreferrer" className="gr-inline-link">
+                          Pass delivery tx (Fuji) <ArrowSquareOutIcon size={13} aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  <div>
+                    <Link to="/docs" onNavigate={onNavigate} className="gr-inline-link" style={{ fontSize: 12.5 }}>
+                      Read how receipts and hashes are verified in Docs
+                    </Link>
                   </div>
                 </div>
-              )}
+              </details>
 
-              <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--rule)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-                <p style={{ margin: 0, fontSize: 12, color: "var(--ink-muted)" }}>
-                  Anyone with this link can view this receipt; it cannot grant access.
-                </p>
-                <Link to="/docs" onNavigate={onNavigate} className="gr-inline-link" style={{ fontSize: 12.5 }}>
-                  How receipts are verified
-                </Link>
-              </div>
+              <p style={{ margin: "16px 0 0", fontSize: 12, color: "var(--ink-muted)" }}>
+                Anyone with this link can view this receipt. It cannot grant access by itself.
+              </p>
             </div>
           </>
         )}

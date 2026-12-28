@@ -1767,6 +1767,42 @@ a.gr-workspace-switch {
   }
 }
 
+.gr-root {
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.gr-hero-copy {
+  padding-inline: clamp(20px, 5vw, 56px);
+  padding-block: clamp(40px, 7vh, 72px);
+  min-width: 0;
+}
+
+.gr-receipt-sample-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+@media (max-width: 640px) {
+  .gr-nav-actions .gr-btn-ghost {
+    display: none;
+  }
+  .gr-nav {
+    padding-inline: 16px;
+  }
+  .gr-hero-copy {
+    padding-inline: 20px;
+    padding-block: 32px;
+  }
+  .gr-hero-copy .gr-lead {
+    font-size: 15.5px;
+    line-height: 1.55;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gr-root *,
   .gr-page * {
