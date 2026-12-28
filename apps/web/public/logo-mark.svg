@@ -1,25 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="sealBg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#141B22"/>
-      <stop offset="100%" stop-color="#080B0F"/>
+    <linearGradient id="gr-m-gap" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF0DF"/>
+      <stop offset="55%" stop-color="#F0CFA0"/>
+      <stop offset="100%" stop-color="#C99763"/>
     </linearGradient>
-    <linearGradient id="verdigris" x1="28" y1="26" x2="56" y2="102" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#58B6CB"/>
-      <stop offset="100%" stop-color="#2D8397"/>
+    <linearGradient id="gr-m-left" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#282C30"/>
+      <stop offset="100%" stop-color="#4A5359"/>
     </linearGradient>
-    <linearGradient id="copper" x1="72" y1="52" x2="100" y2="102" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#EC8652"/>
-      <stop offset="100%" stop-color="#CC5D28"/>
+    <linearGradient id="gr-m-right" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#EBD7B9"/>
+      <stop offset="100%" stop-color="#9E8F7B"/>
     </linearGradient>
   </defs>
-  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#sealBg)" stroke="#2A3642" stroke-width="3"/>
-  <!-- Intentional vertical split: Payment ≠ Permission -->
-  <line x1="64" y1="28" x2="64" y2="100" stroke="#222C36" stroke-width="2" stroke-dasharray="4 6"/>
-  <!-- Track 1: Payment Settled (Verdigris) -->
-  <rect x="28" y="28" width="26" height="72" rx="13" fill="url(#verdigris)"/>
-  <!-- Track 2: Approval Gate (Seal Copper) -->
-  <rect x="74" y="54" width="26" height="46" rx="13" fill="url(#copper)"/>
-  <!-- Single-order proof keystone (Ivory Paper) -->
-  <circle cx="87" cy="37" r="10" fill="#F5F2EB"/>
+  <rect width="128" height="128" rx="28" fill="#0B0D10"/>
+  <rect x="1.5" y="1.5" width="125" height="125" rx="26.5" stroke="#F0CFA0" stroke-opacity="0.28" stroke-width="2"/>
+  <!-- Outer basalt monolith (payment settled) -->
+  <rect x="26" y="26" width="30" height="76" rx="4" fill="url(#gr-m-left)"/>
+  <!-- Sunlit threshold slit (explicit studio approval gate) -->
+  <rect x="61" y="26" width="12" height="76" rx="2.5" fill="url(#gr-m-gap)"/>
+  <!-- Inner limestone monolith (30-day pass granted) -->
+  <rect x="78" y="38" width="24" height="64" rx="4" fill="url(#gr-m-right)"/>
 </svg>

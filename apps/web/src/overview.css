@@ -100,24 +100,22 @@
   border: none;
   padding: 0;
   cursor: pointer;
-  font-family: var(--gr-sans);
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: #f8fafc;
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35);
+  font-family: var(--gr-serif);
+  font-size: 21px;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  color: #faf7f0;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
 }
 
 .gr-brand-mark {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(12px);
+  background: transparent;
+  border: none;
   display: grid;
   place-items: center;
-  color: #ffffff;
 }
 
 .gr-nav-pills {
@@ -127,9 +125,9 @@
   gap: 2px;
   padding: 4px;
   border-radius: 999px;
-  background: rgba(14, 19, 24, 0.58);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: var(--gr-inner-top), 0 10px 28px rgba(0, 0, 0, 0.26);
+  background: rgba(11, 13, 16, 0.72);
+  border: 1px solid rgba(240, 207, 160, 0.2);
+  box-shadow: var(--gr-inner-top), 0 10px 28px rgba(0, 0, 0, 0.34);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
 }
@@ -182,15 +180,15 @@
   font-weight: 500;
 }
 
-/* Buttons */
+/* Buttons — sunlit threshold amber-ivory primary, warm basalt secondary */
 .gr-btn-ghost {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: rgba(14, 19, 24, 0.48);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #f3f4f6;
+  background: rgba(14, 16, 20, 0.62);
+  border: 1px solid rgba(240, 207, 160, 0.34);
+  color: #faf7f0;
   font-family: var(--gr-sans);
   font-size: 13px;
   font-weight: 500;
@@ -198,13 +196,13 @@
   border-radius: 999px;
   cursor: pointer;
   backdrop-filter: blur(14px);
-  transition: background 140ms ease, border-color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease;
   white-space: nowrap;
 }
 
 .gr-btn-ghost:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(240, 207, 160, 0.14);
+  border-color: rgba(240, 207, 160, 0.62);
 }
 
 .gr-btn-light {
@@ -212,21 +210,22 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  background: #f4f5f6;
-  border: 1px solid #ffffff;
-  color: #090d10;
+  background: linear-gradient(180deg, #faf0df 0%, #ecc791 100%);
+  border: 1px solid #fae8c8;
+  color: #0b0d10;
   font-family: var(--gr-sans);
   font-size: 13.5px;
   font-weight: 600;
   padding: 10px 20px;
   border-radius: 999px;
   cursor: pointer;
-  transition: transform 120ms ease, background 120ms ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 8px 24px -10px rgba(236, 199, 145, 0.55);
+  transition: background-color 140ms ease, border-color 140ms ease, filter 140ms ease;
   white-space: nowrap;
 }
 
 .gr-btn-light:hover:not(:disabled) {
-  background: #ffffff;
+  filter: brightness(1.06);
 }
 
 .gr-btn-light-lg {
@@ -239,22 +238,23 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: #f5f2eb;
-  border: 1px solid #f5f2eb;
-  color: #080b0f;
+  background: linear-gradient(180deg, #faf0df 0%, #ecc791 100%);
+  border: 1px solid #fae8c8;
+  color: #0b0d10;
   font-family: var(--gr-sans);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   padding: 8px 16px;
   border-radius: 999px;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 8px 22px -10px rgba(236, 199, 145, 0.5);
+  transition: background-color 140ms ease, border-color 140ms ease, filter 140ms ease;
   white-space: nowrap;
 }
 
 .gr-btn-copper:hover:not(:disabled) {
-  background: #ffffff;
+  filter: brightness(1.06);
 }
 
 .gr-btn-copper-lg {
@@ -287,11 +287,11 @@
   gap: 8px;
   padding: 0;
   border-radius: 0;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.015em;
   text-transform: none;
-  color: var(--gr-ink-muted);
+  color: #e6cfa9;
   background: transparent;
   border: none;
 }
@@ -314,10 +314,11 @@
 .gr-display {
   font-family: var(--gr-serif);
   font-weight: 400;
-  font-variation-settings: "opsz" 60;
-  letter-spacing: -0.025em;
-  line-height: 1.04;
-  color: #f7f8fa;
+  font-variation-settings: "opsz" 72;
+  letter-spacing: -0.028em;
+  line-height: 1.02;
+  color: #faf7f0;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35);
   margin: 0;
 }
 

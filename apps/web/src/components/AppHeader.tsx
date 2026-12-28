@@ -64,11 +64,36 @@ export function RouteBreadcrumbs({
 export function BrandMark() {
   return (
     <span className="gr-brand-mark" aria-hidden="true">
-      <svg width="20" height="20" viewBox="0 0 32 32" fill="none">
-        <rect x="1" y="1" width="30" height="30" rx="8" fill="#080B0F" stroke="#26323D" strokeWidth="1.5" />
-        <rect x="7" y="7" width="7" height="18" rx="3.5" fill="#3B9BB0" />
-        <rect x="18" y="13" width="7" height="12" rx="3.5" fill="#E0713A" />
-        <circle cx="21.5" cy="8.5" r="2.75" fill="#F5F2EB" />
+      <svg width="24" height="24" viewBox="0 0 64 64" fill="none">
+        <defs>
+          <linearGradient id="gr-bm-gap" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#FAF0DF" />
+            <stop offset="55%" stopColor="#F0CFA0" />
+            <stop offset="100%" stopColor="#C99763" />
+          </linearGradient>
+          <linearGradient id="gr-bm-left" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#31363A" />
+            <stop offset="100%" stopColor="#556066" />
+          </linearGradient>
+          <linearGradient id="gr-bm-right" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#EDD9BC" />
+            <stop offset="100%" stopColor="#A69680" />
+          </linearGradient>
+        </defs>
+        <rect width="64" height="64" rx="14" fill="#0B0D10" />
+        <rect
+          x="1"
+          y="1"
+          width="62"
+          height="62"
+          rx="13"
+          stroke="#F0CFA0"
+          strokeOpacity="0.34"
+          strokeWidth="2"
+        />
+        <rect x="13" y="13" width="15" height="38" rx="2.5" fill="url(#gr-bm-left)" />
+        <rect x="30.5" y="13" width="6" height="38" rx="1.5" fill="url(#gr-bm-gap)" />
+        <rect x="39" y="19" width="12" height="32" rx="2.5" fill="url(#gr-bm-right)" />
       </svg>
     </span>
   );
