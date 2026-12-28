@@ -1,0 +1,261 @@
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
+import {
+  ArrowsClockwiseIcon,
+  HourglassIcon,
+  IdentificationBadgeIcon,
+  ShieldCheckIcon,
+  WarningOctagonIcon,
+} from "@phosphor-icons/react";
+import type { DemoOrderStatus } from "../state/demoOrders";
+
+interface QrPassCardProps {
+  orderId: string;
+  handle: string;
+  buyerWallet: string;
+  status: DemoOrderStatus;
+  sourceChainLabel: string;
+  amountUsdc: string;
+  isDemo: boolean;
+  passExpiresAt?: string | null;
+  apiBase?: string;
+  onRefreshOrder: () => Promise<void> | void;
+}
+
+type LiveAccessState =
+  | { kind: "idle" }
+  | { kind: "checking" }
+  | { kind: "active"; expiresAt?: string | null }
+  | { kind: "inactive" }
+  | { kind: "unavailable"; reason: string };
+
+export function QrPassCard({
+  orderId,
+  handle,
+  buyerWallet,
+  status,
+  sourceChainLabel,
+  amountUsdc,
+  isDemo,
+  passExpiresAt,
+  apiBase,
+  onRefreshOrder,
+}: QrPassCardProps) {
+  const shareUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/r/${encodeURIComponent(orderId)}`
+      : `https://usegrantis.vercel.app/r/${encodeURIComponent(orderId)}`;
+
+  const [qrSvg, setQrSvg] = useState<string>("");
+  const [liveCheck, setLiveCheck] = useState<LiveAccessState>({ kind: "idle" });
+
+  const effectiveUnavailable =
+    status === "unavailable_503" || liveCheck.kind === "unavailable";
+  const effectiveActive =
+    !effectiveUnavailable &&
+    (liveCheck.kind === "active" ||
+      (liveCheck.kind !== "inactive" && status === "active"));
+
+  const cardTone: "sage" | "copper" | "crimson" = effectiveUnavailable
+    ? "crimson"
+    : effectiveActive
+      ? "sage"
+      : "copper";
+
+  useEffect(() => {
+    let cancelled = false;
+    QRCode.toString(shareUrl, {
+      type: "svg",
+      width: 160,
+      margin: 1,
+      errorCorrectionLevel: "M",
+      color: {
+        dark: "#080B0F",
+        light: "#F5F2EB",
+      },
+    })
+      .then((svg) => {
+        if (!cancelled) setQrSvg(svg);
+      })
+      .catch(() => {
+        if (!cancelled) setQrSvg("");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [shareUrl]);
+
+  async function handleLiveCheck() {
+    await onRefreshOrder();
+
+    if (!apiBase || isDemo) {
+      setLiveCheck(
+        status === "active"
+          ? { kind: "active", expiresAt: passExpiresAt }
+          : status === "unavailable_503"
+            ? { kind: "unavailable", reason: "Simulated HTTP 503 access_unavailable" }
+            : { kind: "inactive" },
+      );
+      return;
+    }
+
+    setLiveCheck({ kind: "checking" });
+    try {
+      const res = await fetch(
+        `${apiBase}/v1/access/${encodeURIComponent(buyerWallet)}`,
+        { headers: { accept: "application/json" } },
+      );
+      if (res.status === 503) {
+        setLiveCheck({
+          kind: "unavailable",
+          reason: "HTTP 503 access_unavailable · fail-closed",
+        });
+        return;
+      }
+      if (!res.ok) {
+        setLiveCheck({
+          kind: "unavailable",
+          reason: `HTTP ${res.status} · cannot verify right now`,
+        });
+        return;
+      }
+      const data = (await res.json()) as {
+        active?: boolean;
+        expiresAt?: string | null;
+      };
+      if (data.active) {
+        setLiveCheck({
+          kind: "active",
+          expiresAt: data.expiresAt ?? passExpiresAt,
+        });
+      } else {
+        setLiveCheck({ kind: "inactive" });
+      }
+    } catch {
+      setLiveCheck({
+        kind: "unavailable",
+        reason: "Network error · cannot verify right now",
+      });
+    }
+  }
+
+  const label = effectiveUnavailable
+    ? "CANNOT VERIFY · HTTP 503"
+    : effectiveActive
+      ? "ACTIVE 30-DAY PASS"
+      : status === "paid_awaiting_approval"
+        ? "RECEIPT ONLY · NOT A PASS"
+        : status === "confirming"
+          ? "UNPAID RECEIPT · NOT A PASS"
+          : status === "approved_delivering"
+            ? "DELIVERING · NOT YET ACTIVE"
+            : "NO PASS ISSUED";
+
+  const headline = effectiveUnavailable
+    ? "Access check unavailable"
+    : effectiveActive
+      ? "Verified active pass"
+      : status === "paid_awaiting_approval"
+        ? "Paid · awaiting approval"
+        : status === "confirming"
+          ? "Awaiting payment"
+          : status === "approved_delivering"
+            ? "Approval dispatched"
+            : "Order closed";
+
+  const subtext = effectiveUnavailable
+    ? "Grantis fails closed. An unavailable check is never treated as false or active."
+    : effectiveActive
+      ? "Scan on any phone to reopen this live receipt and verify the 30-day pass status."
+      : status === "paid_awaiting_approval"
+        ? "Payment arrived on Stellar Testnet, but this QR code will not grant entry until the studio approves."
+        : "This QR code opens the live order receipt. It cannot grant access by itself.";
+
+  const displayedExpiry =
+    (liveCheck.kind === "active" && liveCheck.expiresAt) || passExpiresAt || null;
+
+  const BadgeIcon = effectiveUnavailable
+    ? WarningOctagonIcon
+    : effectiveActive
+      ? IdentificationBadgeIcon
+      : HourglassIcon;
+
+  return (
+    <section
+      className="gr-qr-pass"
+      data-tone={cardTone}
+      aria-label="Real-time QR pass card"
+    >
+      <div className="gr-qr-pass-frame">
+        <div
+          className="gr-qr-code-box"
+          role="img"
+          aria-label={`QR code linking to ${shareUrl}`}
+          dangerouslySetInnerHTML={qrSvg ? { __html: qrSvg } : undefined}
+        />
+        <span className="gr-qr-caption gr-mono">{label}</span>
+      </div>
+
+      <div className="gr-qr-pass-body">
+        <div className="gr-qr-pass-top">
+          <span className="gr-qr-pill" data-tone={cardTone}>
+            <BadgeIcon size={14} weight="regular" aria-hidden="true" />
+            {label}
+          </span>
+          <span className="gr-mono gr-qr-order">@{handle} · {orderId}</span>
+        </div>
+
+        <h2 className="gr-display gr-qr-title">{headline}</h2>
+        <p className="gr-qr-sub">{subtext}</p>
+
+        <div className="gr-qr-meta">
+          <div>
+            <span>Amount</span>
+            <strong className="gr-mono gr-tabular">{amountUsdc} USDC</strong>
+          </div>
+          <div>
+            <span>Origin chain</span>
+            <strong>{sourceChainLabel}</strong>
+          </div>
+          <div>
+            <span>{effectiveActive ? "Pass expires" : "Recipient"}</span>
+            <strong className="gr-mono">
+              {effectiveActive && displayedExpiry
+                ? displayedExpiry.slice(0, 10)
+                : `${buyerWallet.slice(0, 6)}…${buyerWallet.slice(-4)}`}
+            </strong>
+          </div>
+        </div>
+
+        <div className="gr-qr-actions">
+          <button
+            type="button"
+            className="gr-btn-ghost"
+            onClick={() => void handleLiveCheck()}
+            disabled={liveCheck.kind === "checking"}
+          >
+            <ArrowsClockwiseIcon size={14} weight="regular" aria-hidden="true" />
+            {liveCheck.kind === "checking" ? "Checking…" : "Check again"}
+          </button>
+
+          <span className="gr-qr-live-note">
+            <ShieldCheckIcon size={13} weight="regular" aria-hidden="true" />
+            {liveCheck.kind === "checking"
+              ? "Querying /v1/access…"
+              : liveCheck.kind === "active"
+                ? "Verified live via GET /v1/access"
+                : liveCheck.kind === "inactive"
+                  ? isDemo
+                    ? "Demo preview · awaiting approval"
+                    : "Live check: no active pass yet"
+                  : liveCheck.kind === "unavailable"
+                    ? liveCheck.reason
+                    : isDemo
+                      ? "Demo data · scan opens receipt link"
+                      : "Live receipt · scan opens real-time check"}
+          </span>
+        </div>
+      </div>
+    </section>
+  );
+}

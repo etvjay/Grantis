@@ -16,6 +16,7 @@ import {
   type DemoOrderStatus,
 } from "../state/demoOrders";
 import { BrandMark, RouteBreadcrumbs } from "../components/AppHeader";
+import { QrPassCard } from "../components/QrPassCard";
 import { UnifiedCorePanel } from "../components/UnifiedCorePanel";
 import { Link } from "../routing/router";
 
@@ -35,6 +36,7 @@ interface ApiReceiptPayload {
     };
     grant?: {
       status?: string;
+      passExpiresAt?: string | null;
       fujiGrantExplorerUrl?: string | null;
       stellarApprovalExplorerUrl?: string | null;
     };
@@ -184,6 +186,7 @@ interface PublicReceiptPageProps {
 export function PublicReceiptPage({ orderId, onNavigate }: PublicReceiptPageProps) {
   const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "").trim().replace(/\/+$/, "");
   const [order, setOrder] = useState<DemoOrder | null>(() => findDemoOrder(orderId));
+  const [passExpiresAt, setPassExpiresAt] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(() => !findDemoOrder(orderId) && Boolean(apiBase));
   const [apiError, setApiError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -192,6 +195,7 @@ export function PublicReceiptPage({ orderId, onNavigate }: PublicReceiptPageProp
     const localMatch = findDemoOrder(orderId);
     if (!apiBase) {
       setOrder(localMatch);
+      setPassExpiresAt(null);
       setLoading(false);
       setApiError(null);
       return;
@@ -210,6 +214,7 @@ export function PublicReceiptPage({ orderId, onNavigate }: PublicReceiptPageProp
         const data = (await res.json()) as ApiReceiptPayload;
         if (data.order) {
           setOrder(mapApiOrderToView(data.order));
+          setPassExpiresAt(data.order.grant?.passExpiresAt ?? null);
           setLoading(false);
           return;
         }
@@ -223,6 +228,7 @@ export function PublicReceiptPage({ orderId, onNavigate }: PublicReceiptPageProp
     }
 
     setOrder(localMatch);
+    setPassExpiresAt(null);
     setLoading(false);
   }, [apiBase, orderId]);
 
@@ -400,6 +406,21 @@ export function PublicReceiptPage({ orderId, onNavigate }: PublicReceiptPageProp
               Anyone with this link can view this receipt; it cannot grant access.
             </p>
           </div>
+        )}
+
+        {order && (
+          <QrPassCard
+            orderId={order.orderId}
+            handle={order.handle}
+            buyerWallet={order.buyerWallet}
+            status={order.status}
+            sourceChainLabel={order.sourceChainLabel}
+            amountUsdc={order.amountUsdc}
+            isDemo={Boolean(order.isDemo)}
+            passExpiresAt={passExpiresAt}
+            apiBase={apiBase}
+            onRefreshOrder={loadOrder}
+          />
         )}
 
         {order && (

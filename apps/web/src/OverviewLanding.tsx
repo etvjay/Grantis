@@ -3,9 +3,13 @@ import { MotionConfig, motion } from "motion/react";
 import {
   ArrowRightIcon,
   ArrowUpRightIcon,
+  CheckCircleIcon,
+  FingerprintIcon,
   HourglassIcon,
   IdentificationBadgeIcon,
+  LockKeyIcon,
   ReceiptIcon,
+  ShieldCheckIcon,
 } from "@phosphor-icons/react";
 import { MarketingHeader } from "./components/AppHeader";
 import { BlurWords, PillBloom, ScrollBeam } from "./components/MotionPrimitives";
@@ -120,8 +124,94 @@ const FAQ_ITEMS = [
   },
 ] as const;
 
+const PROTOCOL30_CARDS = [
+  {
+    kicker: "Privacy",
+    title: "ML-KEM-768 + SIWE",
+    summary:
+      "Share the receipt to prove you paid without exposing private invoice metadata or handing anyone your seat. Gated content enforces a wallet-signed SIWE session.",
+    badge: "401 siwe_session_required",
+    linkLabel: "Inspect API contract",
+    url: "/docs/api",
+    Icon: LockKeyIcon,
+  },
+  {
+    kicker: "Post-Quantum",
+    title: "ML-DSA-65 + Ed25519",
+    summary:
+      "Receipts are signed with both classic Ed25519 and FIPS 204 post-quantum ML-DSA-65, verified cross-language on Soroban Protocol 30 via GrantisPqAttestor.",
+    badge: "CAEPHGAX…RFQNV5XB",
+    linkLabel: "View attestation tx",
+    url: PQC_TX_URL,
+    Icon: ShieldCheckIcon,
+  },
+  {
+    kicker: "Zero-Knowledge",
+    title: "Circom Groth16 BN254",
+    summary:
+      "In the separate Stellar-only sponsored-seat flow, applicants prove Merkle eligibility once with a single-use nullifier (replay reverts #4, bad root reverts #3).",
+    badge: "CCTS7WHO…IGKQ53LG",
+    linkLabel: "View verifier tx",
+    url: ZK_TX_URL,
+    Icon: FingerprintIcon,
+  },
+] as const;
+
+const NORTHSTAR_STEPS = [
+  {
+    step: 1,
+    tab: "01 · Maya pays 10 USDC",
+    kicker: "Track 1 settles · Track 2 waits",
+    headline: "10.0000000 USDC lands on Stellar Testnet.",
+    body: "Maya pays 10 test USDC from Base Sepolia. Circle CCTP V2 settles the exact amount into Northstar Design Studio’s unique invoice address on Stellar Testnet. Because payment never opens the door automatically, Maya’s receipt holds in Seal Copper.",
+    rail1Label: "Payment",
+    rail1Value: "10.0000000 USDC received",
+    rail1Tone: "verdigris" as const,
+    rail2Label: "Access gate",
+    rail2Value: "Paid · awaiting approval",
+    rail2Tone: "copper" as const,
+    split: "Pending studio sign-off",
+    ctaLabel: "Open pending example",
+    ctaTo: "/r/gr_pending_01",
+  },
+  {
+    step: 2,
+    tab: "02 · Studio approves (3 / 7)",
+    kicker: "Explicit human decision",
+    headline: "Northstar clicks Approve with a 3 / 7 split.",
+    body: "Inside the studio queue, Northstar checks cohort capacity and signs one approval: 3 USDC allocated to the instructor, 7 USDC to @studio. No second payment moves; the router dispatches permission only.",
+    rail1Label: "Settlement split",
+    rail1Value: "3 instructor · 7 @studio",
+    rail1Tone: "verdigris" as const,
+    rail2Label: "Approval gate",
+    rail2Value: "Signed · dispatching pass",
+    rail2Tone: "copper" as const,
+    split: "Approved via GrantisMultiChainRouter",
+    ctaLabel: "Preview approval queue",
+    ctaTo: "/app/studio",
+  },
+  {
+    step: 3,
+    tab: "03 · QR Pass flips Sage",
+    kicker: "Verified active pass",
+    headline: "The same receipt becomes a 30-day QR pass.",
+    body: "Once the destination chain confirms the 30-day pass, Maya’s receipt and scannable QR code flip from Seal Copper to Verified Sage. Anyone can scan to re-check GET /v1/access in real time.",
+    rail1Label: "Payment",
+    rail1Value: "10.0000000 USDC settled",
+    rail1Tone: "verdigris" as const,
+    rail2Label: "Access pass",
+    rail2Value: "Access active · 30 days",
+    rail2Tone: "sage" as const,
+    split: "Expires 2,592,000s after grant",
+    ctaLabel: "View live granted receipt",
+    ctaTo: "/r/ord_c15d545bb494",
+  },
+] as const;
+
 export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
   const [dockMode, setDockMode] = useState<"pending" | "approved">("pending");
+  const [walkStep, setWalkStep] = useState<number>(0);
+  const activeStep = NORTHSTAR_STEPS[walkStep];
 
   function jumpTo(id: string) {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -198,6 +288,12 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.62, delay: 0.42, ease: EASE_OUT }}
           >
+            <img
+              src="/logo-mark.svg"
+              alt=""
+              aria-hidden="true"
+              className="gr-seal-watermark"
+            />
             <div className="gr-hero-receipt-top">
               <span className="gr-card-kicker">
                 Example receipt · @studio · 10 test USDC
@@ -375,6 +471,131 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               <Link to="/contracts" onNavigate={onNavigate} className="gr-inline-link">
                 Inspect contracts <ArrowRightIcon size={12} aria-hidden="true" />
               </Link>
+            </div>
+
+            {/* Interactive Northstar Design Studio Walkthrough */}
+            <div className="gr-northstar-card" aria-label="Northstar Design Studio walkthrough">
+              <div className="gr-northstar-head">
+                <div>
+                  <span className="gr-card-kicker">Interactive walkthrough · Northstar Design Studio (@studio)</span>
+                  <h3 className="gr-display gr-northstar-heading">
+                    Watch one order cross the approval gate.
+                  </h3>
+                </div>
+                <div className="gr-northstar-tabs" role="tablist" aria-label="Walkthrough steps">
+                  {NORTHSTAR_STEPS.map((item, idx) => (
+                    <button
+                      key={item.tab}
+                      type="button"
+                      role="tab"
+                      aria-selected={walkStep === idx}
+                      className="gr-northstar-tab"
+                      data-active={walkStep === idx ? "true" : "false"}
+                      onClick={() => setWalkStep(idx)}
+                    >
+                      {item.tab}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="gr-northstar-grid">
+                <div className="gr-northstar-copy">
+                  <span className="gr-eyebrow" style={{ marginBottom: 10 }}>
+                    {activeStep.kicker}
+                  </span>
+                  <h4>{activeStep.headline}</h4>
+                  <p>{activeStep.body}</p>
+                  <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 16 }}>
+                    <Link
+                      to={activeStep.ctaTo}
+                      onNavigate={onNavigate}
+                      className="gr-btn-light"
+                    >
+                      {activeStep.ctaLabel}
+                      <ArrowRightIcon size={13} aria-hidden="true" />
+                    </Link>
+                    <span className="gr-mono gr-northstar-split">{activeStep.split}</span>
+                  </div>
+                </div>
+
+                <div className="gr-northstar-visual" data-tone={activeStep.rail2Tone}>
+                  <div className="gr-northstar-seal">
+                    <div className="gr-northstar-rail" data-tone={activeStep.rail1Tone}>
+                      <span>{activeStep.rail1Label}</span>
+                      <strong className="gr-mono">{activeStep.rail1Value}</strong>
+                    </div>
+                    <div className="gr-northstar-gap" aria-hidden="true">
+                      <span>{walkStep === 2 ? "GRANTED" : walkStep === 1 ? "SIGNING" : "GATE"}</span>
+                    </div>
+                    <div className="gr-northstar-rail" data-tone={activeStep.rail2Tone}>
+                      <span>{activeStep.rail2Label}</span>
+                      <strong className="gr-mono">
+                        {walkStep === 2 ? (
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                            <CheckCircleIcon size={15} weight="regular" aria-hidden="true" />
+                            {activeStep.rail2Value}
+                          </span>
+                        ) : (
+                          activeStep.rail2Value
+                        )}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 03B · BUILT ON STELLAR PROTOCOL 30 */}
+        <section id="stellar-p30" className="gr-band gr-band-obsidian" style={{ paddingTop: 24, paddingBottom: 72 }}>
+          <div className="gr-container">
+            <div className="gr-section-split-head">
+              <div>
+                <span className="gr-eyebrow" style={{ marginBottom: 14 }}>
+                  <span className="gr-eyebrow-dot" />
+                  Why Stellar Protocol 30
+                </span>
+                <BlurWords
+                  className="gr-display gr-display-md"
+                  lines={["Privacy, post-quantum receipts,", "and zero-knowledge seats."]}
+                  align="left"
+                />
+              </div>
+              <Link to="/proofs" onNavigate={onNavigate} className="gr-btn-ghost">
+                Full proof details <ArrowRightIcon size={13} aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div className="gr-p30-grid">
+              {PROTOCOL30_CARDS.map(({ kicker, title, summary, badge, linkLabel, url, Icon }) => (
+                <article key={kicker} className="gr-p30-card">
+                  <div className="gr-p30-head">
+                    <span className="gr-card-kicker">{kicker}</span>
+                    <Icon size={18} weight="regular" className="gr-p30-icon" aria-hidden="true" />
+                  </div>
+                  <h3>{title}</h3>
+                  <p>{summary}</p>
+                  <div className="gr-p30-foot">
+                    <span className="gr-mono gr-p30-badge">{badge}</span>
+                    {url.startsWith("/") ? (
+                      <Link to={url} onNavigate={onNavigate} className="gr-inline-link">
+                        {linkLabel} <ArrowRightIcon size={12} aria-hidden="true" />
+                      </Link>
+                    ) : (
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="gr-inline-link"
+                      >
+                        {linkLabel} <ArrowUpRightIcon size={12} aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
+                </article>
+              ))}
             </div>
           </div>
         </section>
