@@ -64,14 +64,11 @@ export function RouteBreadcrumbs({
 export function BrandMark() {
   return (
     <span className="gr-brand-mark" aria-hidden="true">
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-        <path
-          d="M3 5.5L8 2.5L13 5.5V10.5L8 13.5L3 10.5V5.5Z"
-          stroke="currentColor"
-          strokeWidth="1.35"
-        />
-        <line x1="5" y1="6.8" x2="10" y2="6.8" stroke="#e0713a" strokeWidth="1.5" />
-        <line x1="5" y1="9.6" x2="8.5" y2="9.6" stroke="#a1d5df" strokeWidth="1.5" />
+      <svg width="20" height="20" viewBox="0 0 32 32" fill="none">
+        <rect x="1" y="1" width="30" height="30" rx="8" fill="#080B0F" stroke="#26323D" strokeWidth="1.5" />
+        <rect x="7" y="7" width="7" height="18" rx="3.5" fill="#3B9BB0" />
+        <rect x="18" y="13" width="7" height="12" rx="3.5" fill="#E0713A" />
+        <circle cx="21.5" cy="8.5" r="2.75" fill="#F5F2EB" />
       </svg>
     </span>
   );

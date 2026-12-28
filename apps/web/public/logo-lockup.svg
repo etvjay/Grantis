@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="72" viewBox="0 0 320 72" fill="none">
+  <defs>
+    <linearGradient id="lockupBg" x1="0" y1="0" x2="72" y2="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141B22"/>
+      <stop offset="100%" stop-color="#080B0F"/>
+    </linearGradient>
+  </defs>
+  <!-- Split Seal Mark -->
+  <g transform="translate(8, 8)">
+    <rect x="1.5" y="1.5" width="53" height="53" rx="14" fill="url(#lockupBg)" stroke="#2A3642" stroke-width="2"/>
+    <rect x="12" y="12" width="12" height="32" rx="6" fill="#3B9BB0"/>
+    <rect x="32" y="23" width="12" height="21" rx="6" fill="#E0713A"/>
+    <circle cx="38" cy="15.5" r="4.5" fill="#F5F2EB"/>
+  </g>
+  <!-- Wordmark -->
+  <text x="80" y="45" fill="#F5F2EB" font-family="Newsreader, Georgia, 'Times New Roman', serif" font-size="36" font-weight="500" letter-spacing="-0.025em">Grantis</text>
+  <text x="81" y="61" fill="#8C9AA6" font-family="'Geist Mono', ui-monospace, Menlo, monospace" font-size="10" letter-spacing="0.14em">PAID IS NOT GRANTED</text>
+</svg>

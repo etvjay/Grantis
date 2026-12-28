@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="sealBg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141B22"/>
+      <stop offset="100%" stop-color="#080B0F"/>
+    </linearGradient>
+    <linearGradient id="verdigris" x1="28" y1="26" x2="56" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#58B6CB"/>
+      <stop offset="100%" stop-color="#2D8397"/>
+    </linearGradient>
+    <linearGradient id="copper" x1="72" y1="52" x2="100" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EC8652"/>
+      <stop offset="100%" stop-color="#CC5D28"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#sealBg)" stroke="#2A3642" stroke-width="3"/>
+  <!-- Intentional vertical split: Payment ≠ Permission -->
+  <line x1="64" y1="28" x2="64" y2="100" stroke="#222C36" stroke-width="2" stroke-dasharray="4 6"/>
+  <!-- Track 1: Payment Settled (Verdigris) -->
+  <rect x="28" y="28" width="26" height="72" rx="13" fill="url(#verdigris)"/>
+  <!-- Track 2: Approval Gate (Seal Copper) -->
+  <rect x="74" y="54" width="26" height="46" rx="13" fill="url(#copper)"/>
+  <!-- Single-order proof keystone (Ivory Paper) -->
+  <circle cx="87" cy="37" r="10" fill="#F5F2EB"/>
+</svg>
