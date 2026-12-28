@@ -1,25 +1,11 @@
 import { useState } from "react";
-import { MotionConfig, motion } from "motion/react";
-import {
-  ArrowRightIcon,
-  ArrowUpRightIcon,
-  CheckCircleIcon,
-  FingerprintIcon,
-  HourglassIcon,
-  IdentificationBadgeIcon,
-  LockKeyIcon,
-  ReceiptIcon,
-  ShieldCheckIcon,
-} from "@phosphor-icons/react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { BrandMark, MarketingHeader } from "./components/AppHeader";
-import { BlurWords, PillBloom, ScrollBeam } from "./components/MotionPrimitives";
 import { Link } from "./routing/router";
 
 interface OverviewLandingProps {
   onNavigate: (to: string) => void;
 }
-
-const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
 const BASE_SETTLEMENT_URL =
   "https://stellar.expert/explorer/testnet/tx/7333aebb78aed6d7b7412e0f0997bf3734833dfece8d9bff72e4244729ea04b2";
@@ -46,6 +32,54 @@ const SEPOLIA_RECEIVER_URL =
 const SOURCIFY_FUJI_V2_URL =
   "https://repo.sourcify.dev/43113/0x580347826406e936213645e79E71434EF7C0593e";
 const GITHUB_REPO_URL = "https://github.com/etvjay/Grantis";
+
+const WALKTHROUGH_STEPS = [
+  {
+    index: "01",
+    tab: "Maya pays 10 test USDC",
+    kicker: "Current step · Settlement received, access waiting",
+    headline: "10.0000000 USDC lands on Stellar Testnet.",
+    body: "Maya pays 10 test USDC from Base Sepolia. Circle CCTP V2 settles the exact amount into Northstar Design Studio’s unique invoice address on Stellar Testnet. Because payment never opens the door automatically, her receipt holds in awaiting approval.",
+    paymentState: "10.0000000 USDC received on Stellar Testnet",
+    paymentTone: "settled" as const,
+    accessState: "Paid · awaiting approval",
+    accessTone: "waiting" as const,
+    note: "Do not pay again. Reopen this link after studio review.",
+    settlement: "Integer math · 0 rounding drift",
+    ctaLabel: "Open pending example",
+    ctaTo: "/r/gr_pending_01",
+  },
+  {
+    index: "02",
+    tab: "Studio approves (3 / 7 split)",
+    kicker: "Current step · Explicit human decision",
+    headline: "Northstar signs Approve with a 3 / 7 split.",
+    body: "Inside the studio queue, Northstar verifies cohort capacity and signs one approval: 3 USDC allocated to the instructor, 7 USDC to @studio. No second payment moves; the router dispatches permission only.",
+    paymentState: "3 instructor · 7 @studio allocated",
+    paymentTone: "settled" as const,
+    accessState: "Signed · dispatching 30-day pass",
+    accessTone: "waiting" as const,
+    note: "Dispatched via GrantisMultiChainRouter.",
+    settlement: "Single approval key · replay reverts #5",
+    ctaLabel: "Preview approval queue",
+    ctaTo: "/app/studio",
+  },
+  {
+    index: "03",
+    tab: "Access activates for 30 days",
+    kicker: "Current step · Destination confirmed",
+    headline: "The same receipt becomes an active 30-day pass.",
+    body: "Once the destination chain confirms the 30-day pass, Maya’s receipt and scannable QR code update to active. Anyone can scan the receipt link to re-check GET /v1/access/:wallet in real time.",
+    paymentState: "10.0000000 USDC settled",
+    paymentTone: "settled" as const,
+    accessState: "Access active · 30 days",
+    accessTone: "active" as const,
+    note: "Expires 2,592,000 seconds after grant confirmation.",
+    settlement: "Confirmed on-chain · fail-closed HTTP 503",
+    ctaLabel: "View live granted receipt",
+    ctaTo: "/r/ord_c15d545bb494",
+  },
+] as const;
 
 const EVIDENCE_ROWS = [
   {
@@ -114,9 +148,40 @@ const EVIDENCE_ROWS = [
   },
 ] as const;
 
+const ROLE_ENTRIES = [
+  {
+    role: "Buyer",
+    note: "",
+    desc: "Check payment and pass status separately with no wallet required.",
+    verb: "Open my receipt",
+    to: "/app/tickets",
+  },
+  {
+    role: "Studio",
+    note: "",
+    desc: "Review settled orders and explicitly approve before access starts.",
+    verb: "Preview approval queue",
+    to: "/app/studio",
+  },
+  {
+    role: "Sponsor",
+    note: "Separate Stellar-only flow",
+    desc: "On cancellation, 2 student + 2 sponsor test USDC restore cleanly to balance 0.",
+    verb: "See sponsored cancellation",
+    to: "/app/studio/ticket",
+  },
+  {
+    role: "Judge",
+    note: "Read-only verification",
+    desc: "Inspect a live settled and granted testnet order without signing in.",
+    verb: "Verify a testnet order",
+    to: "/r/ord_c15d545bb494",
+  },
+] as const;
+
 const FAQ_ITEMS = [
   {
-    q: "Does payment guarantee entry?",
+    q: "Does paying grant access?",
     a: "No. Receiving test USDC and granting access are separate decisions. A receipt reads “Paid · awaiting approval” until the studio explicitly approves and delivery of the 30-day pass is confirmed.",
   },
   {
@@ -129,98 +194,15 @@ const FAQ_ITEMS = [
   },
   {
     q: "How are buyers and studios both protected?",
-    a: "GrantisEscrowRouter v2 holds settled USDC in time-locked escrow on Stellar Testnet. Buyers are protected by instant 100% refunds on studio decline and permissionless refund_expired after deadline (late approvals revert). Studios are protected because early refunds revert before deadline, passes only issue against funded escrow, and approved orders atomically pay the 3/7 split and permanently block chargebacks. (Sponsored-seat cancellation also restores 2 student + 2 sponsor USDC to 0 balance; reverse CCTP V2 bridge-back to EVM wallets is not yet wired.)",
-  },
-] as const;
-
-const PROTOCOL30_CARDS = [
-  {
-    kicker: "Privacy",
-    title: "ML-KEM-768 + SIWE",
-    summary:
-      "Share the receipt to prove you paid without exposing private invoice metadata or handing anyone your seat. Gated content enforces a wallet-signed SIWE session.",
-    badge: "401 siwe_session_required",
-    linkLabel: "Inspect API contract",
-    url: "/docs/api",
-    Icon: LockKeyIcon,
-  },
-  {
-    kicker: "Post-Quantum",
-    title: "ML-DSA-65 + Ed25519",
-    summary:
-      "Receipts are signed with both classic Ed25519 and FIPS 204 post-quantum ML-DSA-65, verified cross-language on Soroban Protocol 30 via GrantisPqAttestor.",
-    badge: "CAEPHGAX…RFQNV5XB",
-    linkLabel: "View attestation tx",
-    url: PQC_TX_URL,
-    Icon: ShieldCheckIcon,
-  },
-  {
-    kicker: "Zero-Knowledge",
-    title: "Circom Groth16 BN254",
-    summary:
-      "In the separate Stellar-only sponsored-seat flow, applicants prove Merkle eligibility once with a single-use nullifier (replay reverts #4, bad root reverts #3).",
-    badge: "CCTS7WHO…IGKQ53LG",
-    linkLabel: "View verifier tx",
-    url: ZK_TX_URL,
-    Icon: FingerprintIcon,
-  },
-] as const;
-
-const NORTHSTAR_STEPS = [
-  {
-    step: 1,
-    tab: "01 · Maya pays 10 USDC",
-    kicker: "Track 1 settles · Track 2 waits",
-    headline: "10.0000000 USDC lands on Stellar Testnet.",
-    body: "Maya pays 10 test USDC from Base Sepolia. Circle CCTP V2 settles the exact amount into Northstar Design Studio’s unique invoice address on Stellar Testnet. Because payment never opens the door automatically, Maya’s receipt holds in waiting amber.",
-    rail1Label: "Payment",
-    rail1Value: "10.0000000 USDC received",
-    rail1Tone: "verdigris" as const,
-    rail2Label: "Access gate",
-    rail2Value: "Paid · awaiting approval",
-    rail2Tone: "copper" as const,
-    split: "Pending studio sign-off",
-    ctaLabel: "Open pending example",
-    ctaTo: "/r/gr_pending_01",
-  },
-  {
-    step: 2,
-    tab: "02 · Studio approves (3 / 7)",
-    kicker: "Explicit human decision",
-    headline: "Northstar clicks Approve with a 3 / 7 split.",
-    body: "Inside the studio queue, Northstar checks cohort capacity and signs one approval: 3 USDC allocated to the instructor, 7 USDC to @studio. No second payment moves; the router dispatches permission only.",
-    rail1Label: "Settlement split",
-    rail1Value: "3 instructor · 7 @studio",
-    rail1Tone: "verdigris" as const,
-    rail2Label: "Approval gate",
-    rail2Value: "Signed · dispatching pass",
-    rail2Tone: "copper" as const,
-    split: "Approved via GrantisMultiChainRouter",
-    ctaLabel: "Preview approval queue",
-    ctaTo: "/app/studio",
-  },
-  {
-    step: 3,
-    tab: "03 · QR Pass flips active",
-    kicker: "Verified active pass",
-    headline: "The same receipt becomes a 30-day QR pass.",
-    body: "Once the destination chain confirms the 30-day pass, Maya’s receipt and scannable QR code flip to active sage. Anyone can scan to re-check GET /v1/access in real time.",
-    rail1Label: "Payment",
-    rail1Value: "10.0000000 USDC settled",
-    rail1Tone: "verdigris" as const,
-    rail2Label: "Access pass",
-    rail2Value: "Access active · 30 days",
-    rail2Tone: "sage" as const,
-    split: "Expires 2,592,000s after grant",
-    ctaLabel: "View live granted receipt",
-    ctaTo: "/r/ord_c15d545bb494",
+    a: "GrantisEscrowRouter v2 holds settled USDC in time-locked escrow on Stellar Testnet. Buyers receive instant 100% refunds on studio decline and permissionless refund_expired after deadline (late approvals revert). Studios are protected because early refunds revert before deadline, passes issue only against funded escrow, and approved orders atomically pay the 3/7 split and block chargebacks. Reverse CCTP V2 bridge-back to EVM wallets is not yet wired.",
   },
 ] as const;
 
 export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
-  const [dockMode, setDockMode] = useState<"pending" | "approved">("pending");
-  const [walkStep, setWalkStep] = useState<number>(0);
-  const activeStep = NORTHSTAR_STEPS[walkStep];
+  const [heroMode, setHeroMode] = useState<"pending" | "approved">("pending");
+  const [walkIndex, setWalkIndex] = useState<number>(0);
+  const prefersReducedMotion = useReducedMotion();
+  const activeStep = WALKTHROUGH_STEPS[walkIndex];
 
   function jumpTo(id: string) {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -231,486 +213,457 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
       <div className="gr-root">
         <MarketingHeader onNavigate={onNavigate} onJump={jumpTo} />
 
-        {/* 01 · SCENE HERO */}
-        <section className="gr-hero">
-          <div className="gr-scene-bg" aria-hidden="true">
-            <img
-              src="/scene-hero.webp"
-              alt=""
-              width={1408}
-              height={768}
-              fetchPriority="high"
-              className="gr-scene-bg-img"
-            />
-            <div className="gr-scene-veil gr-scene-veil-hero" />
-          </div>
+        {/* 01 · HERO — 6:6 split on #0A0A09; unoccluded photograph on right */}
+        <section className="gr-hero-split" aria-labelledby="hero-heading">
+          <div className="gr-hero-copy-col">
+            <span className="gr-eyebrow">Studio pass checkout · Testnet only</span>
 
-          <div className="gr-hero-center">
-            <motion.span
-              className="gr-eyebrow"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, ease: EASE_OUT }}
-            >
-              Studio pass checkout · Testnet only
-            </motion.span>
+            <h1 id="hero-heading" className="gr-display gr-display-xl">
+              Paid is not
+              <br />
+              granted.
+            </h1>
 
-            <BlurWords
-              as="h1"
-              className="gr-display gr-display-xl"
-              lines={["Paid is not", "granted."]}
-              align="left"
-              immediate
-              delay={0.06}
-            />
+            <p className="gr-lead">
+              Buyers pay in test USDC from any supported wallet. Funds settle on Stellar Testnet,
+              but only the studio can activate a 30-day pass. One shareable receipt keeps both
+              states distinct.
+            </p>
 
-            <motion.p
-              className="gr-subhead gr-hero-sub"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.52, delay: 0.28, ease: EASE_OUT }}
-            >
-              Buyers pay in test USDC from any supported wallet. The money settles on Stellar
-              Testnet, but only the studio can activate a 30-day pass. One shareable receipt keeps
-              both states distinct.
-            </motion.p>
+            <div className="gr-hero-actions">
+              <Link
+                to="/r/ord_c15d545bb494"
+                onNavigate={onNavigate}
+                className="gr-btn-light gr-btn-light-lg"
+              >
+                Inspect a receipt
+              </Link>
+              <Link
+                to="/@studio"
+                onNavigate={onNavigate}
+                className="gr-text-link"
+              >
+                Try test checkout
+              </Link>
+            </div>
 
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "flex-start" }}>
-              <PillBloom immediate delay={0.36}>
+            {/* Flat two-line receipt on #151411 — zero backdrop blur, single horizontal rule */}
+            <div className="gr-receipt-sample" aria-label="Example receipt preview">
+              <div className="gr-receipt-sample-head">
+                <span className="gr-mono">
+                  Sample · @studio ·{" "}
+                  <Link
+                    to={heroMode === "pending" ? "/r/gr_pending_01" : "/r/ord_c15d545bb494"}
+                    onNavigate={onNavigate}
+                    className="gr-text-link"
+                    style={{ fontSize: 12 }}
+                  >
+                    {heroMode === "pending" ? "/r/gr_pending_01" : "/r/ord_c15d545bb494"}
+                  </Link>
+                </span>
                 <button
                   type="button"
-                  className="gr-btn-light gr-btn-light-lg"
-                  onClick={() => onNavigate("/@studio")}
+                  className="gr-text-link"
+                  style={{ fontSize: 12 }}
+                  onClick={() =>
+                    setHeroMode((m) => (m === "pending" ? "approved" : "pending"))
+                  }
                 >
-                  Try test checkout
+                  {heroMode === "pending"
+                    ? "Preview approved state"
+                    : "Preview pending state"}
                 </button>
-              </PillBloom>
-              <motion.button
-                type="button"
-                className="gr-btn-ghost"
-                style={{ padding: "11px 20px", fontSize: 14 }}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.46, delay: 0.44, ease: EASE_OUT }}
-                onClick={() => onNavigate("/r/ord_c15d545bb494")}
-              >
-                View live receipt
-              </motion.button>
-            </div>
-          </div>
+              </div>
 
-          <div className="gr-hero-dock-wrap">
-            <motion.div
-              className="gr-hero-receipt-dock"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.58, delay: 0.4, ease: EASE_OUT }}
-            >
-              <div className="gr-hero-receipt-top">
-                <span className="gr-card-kicker">
-                  Example receipt · @studio · 10 test USDC
-                </span>
-                <div className="gr-dock-controls">
-                  <Link
-                    to={dockMode === "pending" ? "/r/gr_pending_01" : "/r/ord_c15d545bb494"}
-                    onNavigate={onNavigate}
-                    className="gr-mono gr-dock-link"
-                  >
-                    {dockMode === "pending" ? "/r/gr_pending_01" : "/r/ord_c15d545bb494"}
-                  </Link>
-                  <button
-                    type="button"
-                    className="gr-dock-toggle"
-                    onClick={() =>
-                      setDockMode((m) => (m === "pending" ? "approved" : "pending"))
-                    }
-                  >
-                    {dockMode === "pending"
-                      ? "Preview approved example"
-                      : "View pending example"}
-                  </button>
+              <div className="gr-receipt-sample-row">
+                <span className="gr-receipt-sample-key">Payment</span>
+                <div className="gr-receipt-sample-val">
+                  <span className="gr-state-label gr-mono" data-state="settled">
+                    10 test USDC received on Stellar Testnet
+                  </span>
+                  <span className="gr-receipt-sample-note">
+                    Integer math · 0 rounding drift
+                  </span>
                 </div>
               </div>
 
-              <div className="gr-hero-receipt-grid">
-                <div className="gr-hero-receipt-cell">
-                  <div className="gr-card-kicker" style={{ marginBottom: 8 }}>
-                    Payment
-                  </div>
-                  <span className="gr-state" data-state="settled">
-                    <ReceiptIcon size={15} weight="regular" aria-hidden="true" />
-                    10 USDC received on Stellar Testnet
-                  </span>
-                  <div className="gr-hero-receipt-meta">
-                    Converted with integer math (0 rounding drift)
-                  </div>
-                </div>
-
-                <div className="gr-hero-receipt-cell">
-                  <div className="gr-card-kicker" style={{ marginBottom: 8 }}>
-                    Access
-                  </div>
-                  {dockMode === "pending" ? (
+              <div className="gr-receipt-sample-row">
+                <span className="gr-receipt-sample-key">Access</span>
+                <div className="gr-receipt-sample-val">
+                  {heroMode === "pending" ? (
                     <>
-                      <span className="gr-state" data-state="waiting">
-                        <HourglassIcon size={15} weight="regular" aria-hidden="true" />
+                      <span className="gr-state-label" data-state="waiting">
                         Paid · awaiting approval
                       </span>
-                      <div className="gr-hero-receipt-meta">
+                      <span className="gr-receipt-sample-note">
                         Do not pay again. Reopen this link after studio review.
-                      </div>
+                      </span>
                     </>
                   ) : (
                     <>
-                      <span className="gr-state" data-state="active">
-                        <IdentificationBadgeIcon size={15} weight="regular" aria-hidden="true" />
+                      <span className="gr-state-label" data-state="active">
                         Access active · 30 days
                       </span>
-                      <div className="gr-hero-receipt-meta">
+                      <span className="gr-receipt-sample-note">
                         Confirmed on-chain after explicit studio approval.
-                      </div>
+                      </span>
                     </>
                   )}
                 </div>
               </div>
-            </motion.div>
+            </div>
           </div>
+
+          <figure className="gr-hero-media-col" style={{ margin: 0 }}>
+            <img
+              src="/scene-hero.webp"
+              alt=""
+              width={1672}
+              height={941}
+              fetchPriority="high"
+            />
+          </figure>
         </section>
 
-        {/* 02 · DATED EVIDENCE STRIP */}
-        <div className="gr-evidence-strip">
-          <div className="gr-container gr-evidence-strip-inner">
-            <span>Testnet only</span>
-            <span className="gr-evidence-strip-sep">·</span>
-            <span className="gr-tabular">Last verifier run: 29/29 passed, 27 Dec 2026</span>
-            <span className="gr-evidence-strip-sep">·</span>
-            <a
-              href={SOURCIFY_FUJI_V2_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="gr-inline-link"
-              style={{ fontSize: 12.5 }}
-            >
-              Source match, not a security audit
-            </a>
-            <span className="gr-evidence-strip-sep">·</span>
-            <button
-              type="button"
-              className="gr-inline-link"
-              style={{ fontSize: 12.5 }}
-              onClick={() => jumpTo("proof")}
-            >
-              View evidence <ArrowRightIcon size={12} aria-hidden="true" />
-            </button>
+        {/* Quiet status strip */}
+        <div className="gr-evidence-bar">
+          <div className="gr-shell gr-evidence-bar-inner">
+            <span className="gr-tabular">
+              Testnet only · Last verifier run: 29/29 passed, 27 Dec 2026
+            </span>
+            <div style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "center" }}>
+              <a
+                href={SOURCIFY_FUJI_V2_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="gr-text-link"
+                style={{ fontSize: 13 }}
+              >
+                Source match, not a security audit
+              </a>
+              <button
+                type="button"
+                className="gr-text-link"
+                style={{ fontSize: 13 }}
+                onClick={() => jumpTo("proof")}
+              >
+                Jump to evidence ledger
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* 03 · ONE ORDER WALKTHROUGH (3 sequential portals) */}
-        <section id="solution" className="gr-band">
-          <div className="gr-scene-bg" aria-hidden="true">
-            <img
-              src="/scene-walkthrough.webp"
-              alt=""
-              loading="lazy"
-              className="gr-scene-bg-img"
-            />
-            <div className="gr-scene-veil" />
-          </div>
+        {/* Unoccluded architectural interlude 1 — three sequential portals */}
+        <figure className="gr-plate-wide">
+          <img
+            src="/scene-walkthrough.webp"
+            alt=""
+            width={1672}
+            height={941}
+            loading="lazy"
+          />
+        </figure>
 
-          <div className="gr-container">
-            <div className="gr-section-split-head">
+        {/* 02 · HOW IT WORKS / WALKTHROUGH — 4:8 split on #0E0E0C */}
+        <section id="solution" className="gr-band gr-band-a">
+          <div className="gr-shell">
+            <div className="gr-walk-grid">
               <div>
-                <span className="gr-eyebrow" style={{ marginBottom: 12 }}>
-                  How it works
-                </span>
-                <BlurWords
-                  className="gr-display gr-display-lg"
-                  lines={["One link. One order.", "One proof."]}
-                  align="left"
-                />
-              </div>
-              <button
-                type="button"
-                className="gr-btn-light"
-                onClick={() => onNavigate("/@studio")}
-              >
-                Try test checkout
-              </button>
-            </div>
+                <span className="gr-eyebrow">How it works</span>
+                <h2 className="gr-display gr-display-lg" style={{ marginTop: 12 }}>
+                  One link. One order. One proof.
+                </h2>
+                <p className="gr-body" style={{ marginTop: 14 }}>
+                  Follow Northstar Design Studio (<span className="gr-mono">@studio</span>) as a
+                  single order crosses the approval gate without moving a second payment.
+                </p>
 
-            <div className="gr-beam-wrap">
-              <ScrollBeam />
-              <div className="gr-timeline-grid">
-                <div className="gr-timeline-step">
-                  <span className="gr-eyebrow">01 · Pay</span>
-                  <h3>Buyer pays 10 test USDC</h3>
-                  <p>
-                    The buyer pays on Base Sepolia, Avalanche Fuji, Ethereum Sepolia, or directly
-                    from a Stellar wallet. Exact USDC settles into a unique invoice address on
-                    Stellar Testnet.
-                  </p>
-                  <div className="gr-step-meta-box">
-                    Receipt immediately shows <strong>Paid · awaiting approval</strong>.
-                  </div>
-                </div>
-
-                <div className="gr-timeline-step">
-                  <span className="gr-eyebrow gr-eyebrow-copper">02 · Studio decides</span>
-                  <h3>Only the studio can say yes</h3>
-                  <p>
-                    Settled funds never open the door automatically. The studio reviews capacity
-                    or instructor splits in the approval queue and explicitly signs approval.
-                  </p>
-                  <button
-                    type="button"
-                    className="gr-btn-ghost"
-                    style={{ alignSelf: "flex-start" }}
-                    onClick={() => onNavigate("/app/studio")}
-                  >
-                    Preview approval queue
-                  </button>
-                </div>
-
-                <div className="gr-timeline-step">
-                  <span className="gr-eyebrow">03 · Pass activates</span>
-                  <h3>Delivery is confirmed on-chain</h3>
-                  <p>
-                    Approval sends permission, not a second payment. Once the destination confirms
-                    the 30-day pass, the same receipt updates to <strong>Access active</strong>.
-                  </p>
-                  <div className="gr-step-meta-box">
-                    If the check fails, access reads return <strong>HTTP 503</strong> — never{" "}
-                    <code>false</code>.
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="gr-scope-line">
-              <strong>Example route:</strong> Pay on Base Sepolia · Settle on Stellar Testnet ·
-              Receive pass on Avalanche Fuji.{" "}
-              <strong>Registered pass destinations:</strong> Stellar Testnet (native local pass),
-              Avalanche Fuji, Base Sepolia, and Ethereum Sepolia.{" "}
-              <Link to="/contracts" onNavigate={onNavigate} className="gr-inline-link">
-                Inspect contracts <ArrowRightIcon size={12} aria-hidden="true" />
-              </Link>
-            </div>
-
-            {/* Interactive Northstar Design Studio Walkthrough */}
-            <div className="gr-northstar-card" aria-label="Northstar Design Studio walkthrough">
-              <div className="gr-northstar-head">
-                <div>
-                  <span className="gr-card-kicker">
-                    Interactive walkthrough · Northstar Design Studio (@studio)
-                  </span>
-                  <h3 className="gr-display gr-northstar-heading">
-                    Watch one order cross the approval gate.
-                  </h3>
-                </div>
-                <div className="gr-northstar-tabs" role="tablist" aria-label="Walkthrough steps">
-                  {NORTHSTAR_STEPS.map((item, idx) => (
+                <div
+                  className="gr-walk-steps"
+                  role="tablist"
+                  aria-label="Order lifecycle steps"
+                >
+                  {WALKTHROUGH_STEPS.map((step, idx) => (
                     <button
-                      key={item.tab}
+                      key={step.index}
                       type="button"
                       role="tab"
-                      aria-selected={walkStep === idx}
-                      className="gr-northstar-tab"
-                      data-active={walkStep === idx ? "true" : "false"}
-                      onClick={() => setWalkStep(idx)}
+                      aria-selected={walkIndex === idx}
+                      className="gr-walk-step-btn"
+                      onClick={() => setWalkIndex(idx)}
                     >
-                      {item.tab}
+                      <small>{step.index}</small>
+                      <strong>{step.tab}</strong>
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="gr-northstar-grid">
-                <div className="gr-northstar-copy">
-                  <span className="gr-eyebrow" style={{ marginBottom: 10 }}>
-                    {activeStep.kicker}
-                  </span>
-                  <h4>{activeStep.headline}</h4>
-                  <p>{activeStep.body}</p>
-                  <div
-                    style={{
-                      display: "flex",
-                      gap: 12,
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      marginTop: 18,
-                    }}
-                  >
-                    <Link
-                      to={activeStep.ctaTo}
-                      onNavigate={onNavigate}
-                      className="gr-btn-light"
+              <div>
+                <div className="gr-walk-panel" aria-live="polite">
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                      key={activeStep.index}
+                      initial={prefersReducedMotion ? false : { opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                      transition={{ duration: prefersReducedMotion ? 0 : 0.14 }}
                     >
-                      {activeStep.ctaLabel}
-                      <ArrowRightIcon size={13} aria-hidden="true" />
-                    </Link>
-                    <span className="gr-mono gr-northstar-split">{activeStep.split}</span>
-                  </div>
+                      <span className="gr-eyebrow">{activeStep.kicker}</span>
+                      <h3>{activeStep.headline}</h3>
+                      <p className="gr-body">{activeStep.body}</p>
+
+                      <dl className="gr-walk-dl">
+                        <div className="gr-walk-dl-row">
+                          <dt>Payment</dt>
+                          <dd>
+                            <span
+                              className="gr-state-label gr-mono"
+                              data-state={activeStep.paymentTone}
+                            >
+                              {activeStep.paymentState}
+                            </span>
+                          </dd>
+                        </div>
+                        <div className="gr-walk-dl-row">
+                          <dt>Access gate</dt>
+                          <dd>
+                            <span
+                              className="gr-state-label"
+                              data-state={activeStep.accessTone}
+                            >
+                              {activeStep.accessState}
+                            </span>
+                            <div className="gr-receipt-sample-note" style={{ marginTop: 4 }}>
+                              {activeStep.note}
+                            </div>
+                          </dd>
+                        </div>
+                        <div className="gr-walk-dl-row">
+                          <dt>Verification</dt>
+                          <dd className="gr-mono" style={{ fontSize: 13 }}>
+                            {activeStep.settlement}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      <div className="gr-walk-foot">
+                        <Link
+                          to={activeStep.ctaTo}
+                          onNavigate={onNavigate}
+                          className="gr-btn-light"
+                        >
+                          {activeStep.ctaLabel}
+                        </Link>
+                        <span className="gr-mono" style={{ fontSize: 12, color: "var(--gr-ink-dim)" }}>
+                          Step {activeStep.index} of 03
+                        </span>
+                      </div>
+                    </motion.div>
+                  </AnimatePresence>
                 </div>
 
-                <div className="gr-northstar-visual" data-tone={activeStep.rail2Tone}>
-                  <div className="gr-northstar-seal">
-                    <div className="gr-northstar-rail" data-tone={activeStep.rail1Tone}>
-                      <span>{activeStep.rail1Label}</span>
-                      <strong className="gr-mono">{activeStep.rail1Value}</strong>
-                    </div>
-                    <div className="gr-northstar-gap" aria-hidden="true">
-                      <span>{walkStep === 2 ? "GRANTED" : walkStep === 1 ? "SIGNING" : "GATE"}</span>
-                    </div>
-                    <div className="gr-northstar-rail" data-tone={activeStep.rail2Tone}>
-                      <span>{activeStep.rail2Label}</span>
-                      <strong className="gr-mono">
-                        {walkStep === 2 ? (
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                            <CheckCircleIcon size={15} weight="regular" aria-hidden="true" />
-                            {activeStep.rail2Value}
-                          </span>
-                        ) : (
-                          activeStep.rail2Value
-                        )}
-                      </strong>
-                    </div>
-                  </div>
-                </div>
+                <p className="gr-scope-note">
+                  <strong>Example route:</strong> Pay on Base Sepolia · Settle on Stellar Testnet ·
+                  Receive pass on Avalanche Fuji. <strong>Registered destinations:</strong> Stellar
+                  Testnet (native pass), Avalanche Fuji, Base Sepolia, and Ethereum Sepolia.{" "}
+                  <Link to="/contracts" onNavigate={onNavigate} className="gr-text-link">
+                    Inspect contracts
+                  </Link>
+                </p>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 03B · BUILT ON STELLAR PROTOCOL 30 (coffered ceiling + vertical light slits) */}
-        <section id="stellar-p30" className="gr-band gr-band-compact">
-          <div className="gr-scene-bg" aria-hidden="true">
+        {/* 03 · PROTOCOL 30 — 40:60 editorial split; photo left, ruled <dl> right */}
+        <section id="stellar-p30" className="gr-p30-split" aria-labelledby="p30-heading">
+          <figure className="gr-p30-media" style={{ margin: 0 }}>
             <img
               src="/scene-protocol.webp"
               alt=""
+              width={1672}
+              height={941}
               loading="lazy"
-              className="gr-scene-bg-img"
             />
-            <div className="gr-scene-veil" />
-          </div>
+          </figure>
 
-          <div className="gr-container">
-            <div className="gr-section-split-head">
-              <div>
-                <span className="gr-eyebrow" style={{ marginBottom: 12 }}>
-                  Why Stellar Protocol 30
-                </span>
-                <BlurWords
-                  className="gr-display gr-display-md"
-                  lines={["Privacy, post-quantum receipts,", "and zero-knowledge seats."]}
-                  align="left"
-                />
+          <div className="gr-p30-copy">
+            <span className="gr-eyebrow">Verification environment</span>
+            <h2 id="p30-heading" className="gr-display gr-display-lg">
+              What Soroban Protocol 30 covers.
+            </h2>
+            <p className="gr-body">
+              Soroban Protocol 30 is the verification environment; the 30-day pass is the access
+              duration after studio approval. No mainnet service or security audit is claimed.
+            </p>
+
+            <dl className="gr-spec-dl">
+              <div className="gr-spec-dl-row">
+                <dt>
+                  Privacy &amp; access gate
+                  <span>ML-KEM-768 + SIWE</span>
+                </dt>
+                <dd>
+                  Share a receipt to prove payment without exposing private invoice metadata.
+                  Gated content enforces a wallet-signed SIWE session (returns{" "}
+                  <code className="gr-mono">401 siwe_session_required</code>).
+                  <Link to="/docs/api" onNavigate={onNavigate} className="gr-text-link">
+                    Inspect API contract
+                  </Link>
+                </dd>
               </div>
-              <Link to="/proofs" onNavigate={onNavigate} className="gr-btn-ghost">
-                Full proof details <ArrowRightIcon size={13} aria-hidden="true" />
-              </Link>
-            </div>
 
-            <div className="gr-p30-grid">
-              {PROTOCOL30_CARDS.map(({ kicker, title, summary, badge, linkLabel, url, Icon }) => (
-                <article key={kicker} className="gr-p30-card">
-                  <div className="gr-p30-head">
-                    <span className="gr-card-kicker">{kicker}</span>
-                    <Icon size={18} weight="regular" className="gr-p30-icon" aria-hidden="true" />
-                  </div>
-                  <h3>{title}</h3>
-                  <p>{summary}</p>
-                  <div className="gr-p30-foot">
-                    <span className="gr-mono gr-p30-badge">{badge}</span>
-                    {url.startsWith("/") ? (
-                      <Link to={url} onNavigate={onNavigate} className="gr-inline-link">
-                        {linkLabel} <ArrowRightIcon size={12} aria-hidden="true" />
-                      </Link>
-                    ) : (
-                      <a
-                        href={url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="gr-inline-link"
-                      >
-                        {linkLabel} <ArrowUpRightIcon size={12} aria-hidden="true" />
-                      </a>
-                    )}
-                  </div>
-                </article>
-              ))}
+              <div className="gr-spec-dl-row">
+                <dt>
+                  Post-quantum receipts
+                  <span>CAEPHGAX…RFQNV5XB</span>
+                </dt>
+                <dd>
+                  Receipts carry hybrid classic Ed25519 and FIPS 204 ML-DSA-65 signatures, verified
+                  cross-language via GrantisPqAttestor.
+                  <a
+                    href={PQC_TX_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="gr-text-link"
+                  >
+                    Attestation tx
+                  </a>
+                </dd>
+              </div>
+
+              <div className="gr-spec-dl-row">
+                <dt>
+                  Sponsored-seat ZK
+                  <span>Separate Stellar-only flow</span>
+                </dt>
+                <dd>
+                  Circom Groth16 (BN254) Merkle eligibility check with single-use nullifier
+                  (<code className="gr-mono">CCTS7WHO…IGKQ53LG</code>). Replay reverts{" "}
+                  <code className="gr-mono">#4</code>; tampered root reverts{" "}
+                  <code className="gr-mono">#3</code>.
+                  <a
+                    href={ZK_TX_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="gr-text-link"
+                  >
+                    Verifier tx
+                  </a>
+                </dd>
+              </div>
+
+              <div className="gr-spec-dl-row">
+                <dt>
+                  Escrow router v2
+                  <span>CBYOGABK…55MFYI6</span>
+                </dt>
+                <dd>
+                  Settled USDC sits in time-locked escrow on Stellar Testnet. Atomic 3/7 split +
+                  pass blocks chargebacks; decline or timeout refunds 100%. Reverse CCTP V2
+                  bridge-back to EVM wallets is not yet wired.
+                  <a
+                    href={STELLAR_ESCROW_ROUTER_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="gr-text-link"
+                  >
+                    Escrow router contract
+                  </a>
+                </dd>
+              </div>
+            </dl>
+
+            <div>
+              <Link to="/proofs" onNavigate={onNavigate} className="gr-btn-ghost">
+                View full proof details
+              </Link>
             </div>
           </div>
         </section>
 
-        {/* 04 · RULED EVIDENCE TABLE (monolithic archive niches) */}
-        <section id="proof" className="gr-band">
-          <div className="gr-scene-bg" aria-hidden="true">
-            <img
-              src="/scene-evidence.webp"
-              alt=""
-              loading="lazy"
-              className="gr-scene-bg-img"
-            />
-            <div className="gr-scene-veil gr-scene-veil-deep" />
-          </div>
+        {/* Unoccluded architectural interlude 2 — archive niches */}
+        <figure className="gr-plate-wide">
+          <img
+            src="/scene-evidence.webp"
+            alt=""
+            width={1672}
+            height={941}
+            loading="lazy"
+          />
+        </figure>
 
-          <div className="gr-container">
-            <div className="gr-section-split-head">
+        {/* 04 · EVIDENCE LEDGER — full solid #151411 band, zero outer box */}
+        <section id="proof" className="gr-band gr-band-b">
+          <div className="gr-shell">
+            <div className="gr-ledger-head">
               <div>
-                <span className="gr-eyebrow" style={{ marginBottom: 12 }}>
-                  Evidence &amp; Scope
-                </span>
-                <BlurWords
-                  className="gr-display gr-display-lg"
-                  lines={["Verify each event", "independently."]}
-                  align="left"
-                />
+                <span className="gr-eyebrow">Evidence ledger</span>
+                <h2 className="gr-display gr-display-lg" style={{ marginTop: 12 }}>
+                  Verify each event independently.
+                </h2>
               </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
                 <Link to="/proofs" onNavigate={onNavigate} className="gr-btn-light">
                   Proof details
                 </Link>
                 <Link to="/contracts" onNavigate={onNavigate} className="gr-btn-ghost">
-                  Contracts
+                  Contracts registry
                 </Link>
               </div>
             </div>
 
-            <div className="gr-evidence-table-wrap">
-              <table className="gr-evidence-table">
+            <div
+              className="gr-ledger-scroll"
+              role="region"
+              aria-label="Verification ledger"
+              tabIndex={0}
+            >
+              <table className="gr-ledger-table">
+                <caption>
+                  Public testnet records verified directly on Stellar Testnet, Avalanche Fuji,
+                  Base Sepolia, and Ethereum Sepolia.
+                </caption>
+                <colgroup>
+                  <col className="col-claim" />
+                  <col className="col-env" />
+                  <col className="col-date" />
+                  <col className="col-link" />
+                </colgroup>
                 <thead>
                   <tr>
-                    <th>Claim</th>
-                    <th>Environment</th>
-                    <th>Last checked</th>
-                    <th>Evidence</th>
+                    <th scope="col">Claim</th>
+                    <th scope="col">Environment</th>
+                    <th scope="col">Last checked</th>
+                    <th scope="col" className="gr-col-link">
+                      Evidence
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {EVIDENCE_ROWS.map((row) => (
                     <tr key={row.claim}>
-                      <td>{row.claim}</td>
-                      <td>{row.env}</td>
-                      <td className="gr-mono gr-tabular" style={{ whiteSpace: "nowrap" }}>
-                        {row.checked}
-                      </td>
-                      <td style={{ whiteSpace: "nowrap" }}>
+                      <th scope="row">{row.claim}</th>
+                      <td className="gr-col-env">{row.env}</td>
+                      <td className="gr-col-date gr-tabular">{row.checked}</td>
+                      <td className="gr-col-link">
                         {row.url.startsWith("/") ? (
                           <Link
                             to={row.url}
                             onNavigate={onNavigate}
-                            className="gr-inline-link"
+                            className="gr-text-link"
                           >
-                            {row.linkLabel} <ArrowRightIcon size={12} aria-hidden="true" />
+                            {row.linkLabel}
                           </Link>
                         ) : (
                           <a
                             href={row.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="gr-inline-link"
+                            className="gr-text-link"
                           >
-                            {row.linkLabel} <ArrowUpRightIcon size={12} aria-hidden="true" />
+                            {row.linkLabel}
                           </a>
                         )}
                       </td>
@@ -722,147 +675,122 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
           </div>
         </section>
 
-        {/* 05 · ROLE ENTRY POINTS (4 arched passageways) */}
-        <section id="audience" className="gr-band gr-band-compact">
-          <div className="gr-scene-bg" aria-hidden="true">
-            <img
-              src="/scene-roles.webp"
-              alt=""
-              loading="lazy"
-              className="gr-scene-bg-img"
-            />
-            <div className="gr-scene-veil" />
-          </div>
+        {/* 05 · ROLE DIRECTORY — 5:7 split on #0E0E0C; 4 arches left, ruled rows right */}
+        <section id="audience" className="gr-band gr-band-a">
+          <div className="gr-shell">
+            <div className="gr-roles-grid">
+              <figure className="gr-roles-media" style={{ margin: 0 }}>
+                <img
+                  src="/scene-roles.webp"
+                  alt=""
+                  width={1672}
+                  height={941}
+                  loading="lazy"
+                />
+              </figure>
 
-          <div className="gr-container">
-            <div className="gr-section-head">
-              <span className="gr-eyebrow">Start by task</span>
-              <BlurWords
-                className="gr-display gr-display-md"
-                lines={["Built for every role", "on the same receipt."]}
-              />
-            </div>
+              <div>
+                <span className="gr-eyebrow">Start by task</span>
+                <h2 className="gr-display gr-display-md" style={{ marginTop: 12 }}>
+                  Four jobs, one directory.
+                </h2>
 
-            <div className="gr-audience-grid">
-              <div className="gr-audience-card">
-                <span className="gr-card-kicker">Buyer</span>
-                <h4>&ldquo;I paid. Can I get in?&rdquo;</h4>
-                <p>Check payment and pass status separately with no wallet required.</p>
-                <button
-                  type="button"
-                  className="gr-inline-link"
-                  onClick={() => onNavigate("/app/tickets")}
-                >
-                  Open my receipt <ArrowRightIcon size={13} aria-hidden="true" />
-                </button>
-              </div>
-              <div className="gr-audience-card">
-                <span className="gr-card-kicker">Studio</span>
-                <h4>&ldquo;Can I control the last seat?&rdquo;</h4>
-                <p>Review settled orders and explicitly approve before access starts.</p>
-                <button
-                  type="button"
-                  className="gr-inline-link"
-                  onClick={() => onNavigate("/app/studio")}
-                >
-                  Preview approval queue <ArrowRightIcon size={13} aria-hidden="true" />
-                </button>
-              </div>
-              <div className="gr-audience-card">
-                <span className="gr-card-kicker">Sponsor</span>
-                <h4>&ldquo;What happens on cancel?&rdquo;</h4>
-                <p>Separate Stellar-only flow: 2 student + 2 sponsor USDC restored cleanly.</p>
-                <button
-                  type="button"
-                  className="gr-inline-link"
-                  onClick={() => onNavigate("/app/studio/ticket")}
-                >
-                  See sponsored cancellation <ArrowRightIcon size={13} aria-hidden="true" />
-                </button>
-              </div>
-              <div className="gr-audience-card">
-                <span className="gr-card-kicker">Judge</span>
-                <h4>&ldquo;What can I verify now?&rdquo;</h4>
-                <p>Inspect a live settled and granted testnet order without signing in.</p>
-                <button
-                  type="button"
-                  className="gr-inline-link"
-                  onClick={() => onNavigate("/r/ord_c15d545bb494")}
-                >
-                  Verify a testnet order <ArrowRightIcon size={13} aria-hidden="true" />
-                </button>
+                <div className="gr-role-list">
+                  {ROLE_ENTRIES.map((entry) => (
+                    <Link
+                      key={entry.role}
+                      to={entry.to}
+                      onNavigate={onNavigate}
+                      className="gr-role-row"
+                    >
+                      <div className="gr-role-row-meta">
+                        <div className="gr-role-row-title">
+                          <strong>{entry.role}</strong>
+                          {entry.note ? <span>{entry.note}</span> : null}
+                        </div>
+                        <span className="gr-role-row-desc">{entry.desc}</span>
+                      </div>
+                      <span className="gr-role-row-verb">{entry.verb}</span>
+                    </Link>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 06 · SHORT FAQ (stepped basalt gallery stair) */}
-        <section id="faq" className="gr-band gr-band-compact">
-          <div className="gr-scene-bg" aria-hidden="true">
-            <img
-              src="/scene-faq.webp"
-              alt=""
-              loading="lazy"
-              className="gr-scene-bg-img"
-            />
-            <div className="gr-scene-veil" />
-          </div>
+        {/* 06 · FAQ — 4:8 split on #0A0A09; small 16:9 stair photo under heading */}
+        <section id="faq" className="gr-band gr-band-obsidian">
+          <div className="gr-shell">
+            <div className="gr-faq-grid">
+              <div className="gr-faq-rail">
+                <span className="gr-eyebrow">FAQ</span>
+                <h2 className="gr-display gr-display-md">Straight answers.</h2>
+                <figure className="gr-faq-figure">
+                  <img
+                    src="/scene-faq.webp"
+                    alt=""
+                    width={1672}
+                    height={941}
+                    loading="lazy"
+                  />
+                </figure>
+              </div>
 
-          <div className="gr-container" style={{ maxWidth: 820 }}>
-            <div className="gr-section-head">
-              <span className="gr-eyebrow gr-eyebrow-copper">FAQ</span>
-              <BlurWords
-                className="gr-display gr-display-md"
-                lines={["Straight answers."]}
-              />
-            </div>
-
-            <div className="gr-faq-list">
-              {FAQ_ITEMS.map((item, idx) => (
-                <details key={item.q} className="gr-faq-details" open={idx === 0}>
-                  <summary>{item.q}</summary>
-                  <p>{item.a}</p>
-                </details>
-              ))}
+              <div>
+                <div className="gr-faq-list">
+                  {FAQ_ITEMS.map((item, idx) => (
+                    <details key={item.q} className="gr-faq-details" open={idx === 0}>
+                      <summary>{item.q}</summary>
+                      <p>{item.a}</p>
+                    </details>
+                  ))}
+                </div>
+                <figure className="gr-faq-figure gr-faq-figure-mobile">
+                  <img
+                    src="/scene-faq.webp"
+                    alt=""
+                    width={1672}
+                    height={941}
+                    loading="lazy"
+                  />
+                </figure>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* 07 · CLOSING PAVILION + ARCHITECTURAL FOOTER */}
-        <footer className="gr-closing">
-          <div className="gr-scene-bg" aria-hidden="true">
-            <img
-              src="/scene-footer.webp"
-              alt=""
-              loading="lazy"
-              className="gr-scene-bg-img"
-            />
-            <div className="gr-scene-veil gr-scene-veil-footer" />
-          </div>
+        {/* Unoccluded closing horizon plate */}
+        <figure className="gr-plate-wide">
+          <img
+            src="/scene-footer.webp"
+            alt=""
+            width={1672}
+            height={941}
+            loading="lazy"
+          />
+        </figure>
 
-          <div className="gr-container">
-            <div className="gr-closing-cta">
+        {/* 07 · COLOPHON FOOTER — solid #0A0A09, Aesop-style rules */}
+        <footer className="gr-colophon">
+          <div className="gr-shell">
+            <div className="gr-colophon-cta">
               <span className="gr-eyebrow">Stellar Hacks · Full Orbit</span>
-              <BlurWords
-                className="gr-display gr-display-lg"
-                lines={["See where the 10 USDC landed.", "Then check who opened the door."]}
-              />
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
-                <PillBloom delay={0.14}>
-                  <Link
-                    to="/@studio"
-                    onNavigate={onNavigate}
-                    className="gr-btn-light gr-btn-light-lg"
-                  >
-                    Try test checkout
-                  </Link>
-                </PillBloom>
+              <h2 className="gr-display gr-display-lg" style={{ maxWidth: "24ch" }}>
+                See where the 10 USDC landed. Then check who opened the door.
+              </h2>
+              <div className="gr-colophon-links-row">
                 <Link
-                  to="/docs"
+                  to="/r/ord_c15d545bb494"
                   onNavigate={onNavigate}
-                  className="gr-btn-ghost"
-                  style={{ padding: "11px 20px", fontSize: 14 }}
+                  className="gr-btn-light gr-btn-light-lg"
                 >
+                  Inspect a receipt
+                </Link>
+                <Link to="/@studio" onNavigate={onNavigate} className="gr-text-link">
+                  Try test checkout
+                </Link>
+                <Link to="/docs" onNavigate={onNavigate} className="gr-text-link">
                   Read developer docs
                 </Link>
               </div>
@@ -877,11 +805,11 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                   Grantis
                 </div>
                 <p className="gr-footer-note">
-                  Testnet-only prototype for Stellar Hacks: Full Orbit. Use test tokens only. No
-                  mainnet service or security audit is claimed; Sourcify verification is source
-                  match only.
+                  Testnet-only prototype · test tokens only · no mainnet service or security audit
+                  claimed. Sourcify verification is source match only.
                 </p>
               </div>
+
               <div className="gr-footer-col">
                 <h5>Product</h5>
                 <Link to="/@studio" onNavigate={onNavigate}>Test checkout</Link>
@@ -889,6 +817,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                 <Link to="/app/studio" onNavigate={onNavigate}>Sample approval queue</Link>
                 <Link to="/connect" onNavigate={onNavigate}>Sign in to manage</Link>
               </div>
+
               <div className="gr-footer-col">
                 <h5>Documentation</h5>
                 <Link to="/docs" onNavigate={onNavigate}>Docs overview</Link>
@@ -896,8 +825,9 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                 <Link to="/proofs" onNavigate={onNavigate}>PQC &amp; ZK proofs</Link>
                 <Link to="/contracts" onNavigate={onNavigate}>Contracts registry</Link>
               </div>
+
               <div className="gr-footer-col">
-                <h5>Source &amp; Explorers</h5>
+                <h5>Explorers</h5>
                 <a href={GITHUB_REPO_URL} target="_blank" rel="noreferrer">GitHub repo</a>
                 <a href={STELLAR_ROUTER_URL} target="_blank" rel="noreferrer">Multi-chain router</a>
                 <a href={FUJI_RECEIVER_URL} target="_blank" rel="noreferrer">Fuji receiver</a>
