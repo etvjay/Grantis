@@ -13,7 +13,6 @@ import {
 } from "@phosphor-icons/react";
 import { MarketingHeader } from "./components/AppHeader";
 import { BlurWords, PillBloom, ScrollBeam } from "./components/MotionPrimitives";
-import { DualRailPlate } from "./components/DualRailPlate";
 import { Link } from "./routing/router";
 
 interface OverviewLandingProps {
@@ -231,10 +230,18 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
       <div className="gr-root">
         <MarketingHeader onNavigate={onNavigate} onJump={jumpTo} />
 
-        {/* 01 · HERO + DOCKED INTERACTIVE EXAMPLE RECEIPT */}
+        {/* 01 · SCENE HERO + DOCKED INTERACTIVE EXAMPLE RECEIPT */}
         <section className="gr-hero">
           <div className="gr-hero-art-bg" aria-hidden="true">
-            <DualRailPlate />
+            <img
+              src="/hero-threshold.png"
+              alt=""
+              width={1408}
+              height={768}
+              fetchPriority="high"
+              className="gr-hero-backdrop-img"
+            />
+            <div className="gr-hero-scrim" />
           </div>
 
           <div className="gr-hero-center">
@@ -244,7 +251,6 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, ease: EASE_OUT }}
             >
-              <span className="gr-eyebrow-dot" />
               Studio pass checkout · Testnet only
             </motion.span>
 
@@ -252,6 +258,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               as="h1"
               className="gr-display gr-display-xl"
               lines={["Paid is not", "granted."]}
+              align="left"
               immediate
               delay={0.06}
             />
@@ -267,7 +274,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               both states distinct.
             </motion.p>
 
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "flex-start" }}>
               <PillBloom immediate delay={0.36}>
                 <button
                   type="button"
@@ -291,12 +298,13 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
             </div>
           </div>
 
-          <motion.div
-            className="gr-hero-receipt-dock"
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.62, delay: 0.42, ease: EASE_OUT }}
-          >
+          <div className="gr-hero-dock-wrap">
+            <motion.div
+              className="gr-hero-receipt-dock"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.62, delay: 0.42, ease: EASE_OUT }}
+            >
             <img
               src="/logo-mark.svg"
               alt=""
@@ -371,6 +379,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               </div>
             </div>
           </motion.div>
+          </div>
         </section>
 
         {/* 02 · DATED EVIDENCE STRIP */}
