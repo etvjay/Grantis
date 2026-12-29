@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "test": "node --test test/*.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -15,6 +16,7 @@
     "@phosphor-icons/react": "2.1.10",
     "@privy-io/react-auth": "3.54.0",
     "@stellar/freighter-api": "^6.0.2",
+    "@stellar/stellar-sdk": "^14.2.0",
     "geist": "^1.10.0",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",

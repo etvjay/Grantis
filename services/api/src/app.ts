@@ -107,8 +107,8 @@ const MAX_BODY_BYTES = 1_048_576; // 1 MiB
 function isAuthorizedOperator(req: IncomingMessage): boolean {
   const expected = process.env.OPERATOR_API_TOKEN?.trim();
   if (!expected) {
-    // Allow unauthenticated local dev/tests; fail closed when NODE_ENV=production.
-    return process.env.NODE_ENV !== "production";
+    // Fail closed unless local dev/tests opt in explicitly.
+    return process.env.ALLOW_UNAUTHENTICATED_OPERATOR === "1";
   }
   const authHeader = req.headers["authorization"] ?? "";
   if (!authHeader.startsWith("Bearer ")) return false;
@@ -190,7 +190,14 @@ function isTxHash(value: unknown): value is string {
 export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
   const siwe = new SiweAuthService();
   const buyerSessions = new Map<string, `0x${string}`>();
-  const pqcKeys = generateHybridSigningKeyPair();
+  // Stable issuer keys: without a seed, every restart would sign with a different identity.
+  const seedHex = process.env.ATTESTATION_SEED_HEX?.trim();
+  if (seedHex && !/^[0-9a-fA-F]{64}$/.test(seedHex)) {
+    throw new Error("ATTESTATION_SEED_HEX must be 64 hex characters");
+  }
+  const pqcKeys = generateHybridSigningKeyPair(
+    seedHex ? new Uint8Array(Buffer.from(seedHex, "hex")) : undefined,
+  );
   const zkVerifier = createZkVerifierAdapter("local-merkle-commitment");
   const zkCohorts = new Map<string, { merkleRootHex: string; usedNullifiers: Set<string> }>();
   return createServer(async (req, res) => {
@@ -908,7 +915,7 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
         const burnParams = prepareDepositForBurnWithHookParams({
           stellarNetDueUnits: netDueStellarUnits,
           cctpForwarderContractId: config.stellarCctpForwarderId,
-          sourceUsdcAddress: config.fujiUsdcAddress,
+          sourceUsdcAddress: (supported.usdcAddress ?? config.fujiUsdcAddress) as `0x${string}`,
           invoiceMuxedAddress: invoiceMuxedM,
         });
 

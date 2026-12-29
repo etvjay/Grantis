@@ -124,6 +124,7 @@ function AppContent({ privy }: { privy: PrivyBridgeProps | null }) {
     connectedWallet,
     connectedChainLabel,
     freighterAddress: freighter?.address ?? null,
+    freighterSession: freighter,
     onConnectEvm: handleConnectEvm,
     onConnectFreighter: handleConnectFreighter,
   };
@@ -143,6 +144,7 @@ function AppContent({ privy }: { privy: PrivyBridgeProps | null }) {
           onNavigate={navigate}
           connectedWallet={connectedWallet}
           freighterAddress={freighter?.address ?? null}
+          freighterSession={freighter}
           onConnectEvm={handleConnectEvm}
           onConnectFreighter={handleConnectFreighter}
         />
@@ -152,7 +154,14 @@ function AppContent({ privy }: { privy: PrivyBridgeProps | null }) {
       screen = <PublicReceiptLookupPage onNavigate={navigate} />;
       break;
     case "receipt":
-      screen = <PublicReceiptPage orderId={route.orderId} onNavigate={navigate} />;
+      screen = (
+        <PublicReceiptPage
+          orderId={route.orderId}
+          onNavigate={navigate}
+          freighterSession={freighter}
+          onConnectFreighter={handleConnectFreighter}
+        />
+      );
       break;
     case "connect":
       screen = (

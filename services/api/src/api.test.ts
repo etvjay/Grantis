@@ -281,3 +281,45 @@ test("GET /v1/members/pilot/resource requires SIWE wallet ownership AND active F
     await srv.close();
   }
 });
+
+test("checkout uses the USDC address of the chain the buyer pays from", async () => {
+  const srv = await startServer(SAMPLE_CONFIG);
+  try {
+    const expected: Record<string, string> = {
+      "avalanche-fuji": "0x5425890298aed601595a70AB815c96711a31Bc65",
+      "ethereum-sepolia": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+      "base-sepolia": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    };
+    for (const [sourceChain, usdc] of Object.entries(expected)) {
+      const res = await fetch(`${srv.baseUrl}/v1/orders`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          buyerFujiWallet: "0x1111111111111111111111111111111111111111",
+          sourceChain,
+        }),
+      });
+      const body = (await res.json()) as any;
+      assert.equal(body.depositForBurnWithHook.burnToken, usdc, sourceChain);
+    }
+  } finally {
+    await srv.close();
+  }
+});
+
+test("operator routes reject everyone when no token is configured", async () => {
+  const token = process.env.OPERATOR_API_TOKEN;
+  const allow = process.env.ALLOW_UNAUTHENTICATED_OPERATOR;
+  delete process.env.OPERATOR_API_TOKEN;
+  delete process.env.ALLOW_UNAUTHENTICATED_OPERATOR;
+  const srv = await startServer(SAMPLE_CONFIG);
+  try {
+    assert.equal((await fetch(`${srv.baseUrl}/v1/orders`)).status, 401);
+    const disable = await fetch(`${srv.baseUrl}/v1/merchants/%40studio/disable`, { method: "POST" });
+    assert.equal(disable.status, 401);
+  } finally {
+    if (token !== undefined) process.env.OPERATOR_API_TOKEN = token;
+    if (allow !== undefined) process.env.ALLOW_UNAUTHENTICATED_OPERATOR = allow;
+    await srv.close();
+  }
+});

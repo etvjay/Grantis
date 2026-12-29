@@ -1,12 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ArrowCounterClockwiseIcon,
   ArrowRightIcon,
+  ArrowsClockwiseIcon,
   CheckIcon,
   CopyIcon,
   HourglassIcon,
   IdentificationBadgeIcon,
   ReceiptIcon,
+  WarningOctagonIcon,
 } from "@phosphor-icons/react";
 import {
   loadDemoOrders,
@@ -19,14 +21,50 @@ import {
 import { RouteBreadcrumbs, WorkspaceHeader } from "../components/AppHeader";
 import { Link } from "../routing/router";
 import { getPrivyOnboardingConfig } from "../wallets/privyOnboarding";
+import {
+  approveEscrowOrder,
+  declineEscrowOrder,
+  getEscrowOrder,
+  getEscrowPass,
+  listRecentEscrowOrderKeys,
+  type EscrowOrderView,
+} from "../wallets/escrowClient";
+import type { FreighterSession } from "../wallets/freighterWallet";
+import {
+  formatStellarEscrowError,
+  formatUtcDateTime,
+  getConfiguredStudioStellarAddress,
+  isValidStudioEscrowOrder,
+  loadLocalEscrowKeys,
+  saveLocalEscrowRecord,
+} from "../state/escrowStore";
 
 interface WorkspaceProps {
   onNavigate: (to: string) => void;
   connectedWallet: string | null;
   connectedChainLabel: string | null;
   freighterAddress: string | null;
+  freighterSession?: FreighterSession | null;
   onConnectEvm: () => void;
   onConnectFreighter: () => void;
+}
+
+function escrowLabel(order: EscrowOrderView): string {
+  if (order.status === "escrowed") return "Paid, waiting for approval";
+  if (order.status === "approved") return "Approved, you can enter";
+  return order.resolvedAt > order.approvalDeadline
+    ? "Expired, money returned"
+    : "Declined, money returned";
+}
+
+function escrowBadge(order: EscrowOrderView): "waiting" | "active" | "closed" {
+  if (order.status === "approved") return "active";
+  if (order.status === "escrowed") return "waiting";
+  return "closed";
+}
+
+function shortAddr(addr: string): string {
+  return addr.length > 14 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr;
 }
 
 function useSyncedOrders() {
@@ -44,9 +82,108 @@ function useSyncedOrders() {
 }
 
 export function BuyerTicketsPage(props: WorkspaceProps) {
-  const orders = useSyncedOrders();
-  const pending = orders.filter((o) => o.status === "paid_awaiting_approval" || o.status === "confirming");
-  const active = orders.filter((o) => o.status === "active");
+  const sampleOrders = useSyncedOrders();
+  const samplePending = sampleOrders.filter(
+    (o) => o.status === "paid_awaiting_approval" || o.status === "confirming",
+  );
+  const sampleActive = sampleOrders.filter((o) => o.status === "active");
+  const studioConfig = getConfiguredStudioStellarAddress();
+
+  const [realOrders, setRealOrders] = useState<EscrowOrderView[]>([]);
+  const [realPass, setRealPass] = useState<{ active: boolean; expiresAt: number } | null>(null);
+  const [loadingReal, setLoadingReal] = useState(false);
+  const [realError, setRealError] = useState<string | null>(null);
+
+  const loadBuyerOrders = useCallback(async () => {
+    const wallet = props.freighterAddress;
+    if (!wallet) {
+      setRealOrders([]);
+      setRealPass(null);
+      setRealError(null);
+      setLoadingReal(false);
+      return;
+    }
+
+    if (!studioConfig.address) {
+      setRealOrders([]);
+      setRealPass(null);
+      setRealError("Can't check right now");
+      setLoadingReal(false);
+      return;
+    }
+
+    setLoadingReal(true);
+    setRealError(null);
+    let eventScanFailed = false;
+    let recentKeys: string[] = [];
+    try {
+      recentKeys = await listRecentEscrowOrderKeys(studioConfig.address);
+    } catch {
+      eventScanFailed = true;
+    }
+
+    const keys = [...new Set([...recentKeys, ...loadLocalEscrowKeys()])];
+    if (keys.length === 0) {
+      setRealOrders([]);
+      setRealPass(null);
+      setRealError(eventScanFailed ? "Can't check right now" : null);
+      setLoadingReal(false);
+      return;
+    }
+
+    const results = await Promise.allSettled(keys.map((k) => getEscrowOrder(k)));
+    const loaded: EscrowOrderView[] = [];
+    let failedCount = 0;
+    for (const r of results) {
+      if (r.status === "fulfilled") {
+        if (
+          r.value &&
+          isValidStudioEscrowOrder(r.value, studioConfig.address) &&
+          (r.value.payer === wallet || r.value.beneficiary === wallet)
+        ) {
+          loaded.push(r.value);
+        }
+      } else {
+        failedCount += 1;
+      }
+    }
+
+    loaded.sort((a, b) => b.openedAt - a.openedAt);
+    if (failedCount === results.length || (eventScanFailed && loaded.length === 0 && failedCount > 0)) {
+      setRealOrders([]);
+      setRealPass(null);
+      setRealError("Can't check right now");
+      setLoadingReal(false);
+      return;
+    }
+
+    let pass: { active: boolean; expiresAt: number } | null = null;
+    if (loaded.some((o) => o.status === "approved")) {
+      try {
+        pass = await getEscrowPass(wallet);
+      } catch {
+        pass = null;
+      }
+    }
+
+    setRealOrders(loaded);
+    setRealPass(pass);
+    setRealError(eventScanFailed ? "Could not load recent chain events; showing locally saved orders." : null);
+    setLoadingReal(false);
+  }, [props.freighterAddress, studioConfig.address]);
+
+  useEffect(() => {
+    void loadBuyerOrders();
+    const sync = () => {
+      void loadBuyerOrders();
+    };
+    window.addEventListener("storage", sync);
+    window.addEventListener("grantis-escrow-updated", sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("grantis-escrow-updated", sync);
+    };
+  }, [loadBuyerOrders]);
 
   return (
     <div className="gr-app-shell">
@@ -61,7 +198,6 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
           backLabel="Back to Grantis"
           onNavigate={props.onNavigate}
         />
-        <div className="gr-demo-banner">Demo workspace · local browser state</div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16, marginBottom: 24 }}>
           <div>
             <span className="gr-eyebrow">Buyer workspace</span>
@@ -72,16 +208,131 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
           </Link>
         </div>
 
-        <div className="gr-plate" data-level="1" style={{ padding: 20, marginBottom: 18 }}>
-          <h2 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 500 }}>
-            Pending approval ({pending.length})
-          </h2>
-          {pending.length === 0 ? (
+        <div className="gr-plate" data-level="1" style={{ padding: 20, marginBottom: 24 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
+            <h2 style={{ margin: 0, fontSize: 15, fontWeight: 500 }}>
+              Real orders (Stellar Testnet)
+            </h2>
+            {props.freighterAddress && studioConfig.address && (
+              <button
+                type="button"
+                className="gr-btn-ghost"
+                style={{ padding: "5px 10px", fontSize: 12.5 }}
+                onClick={() => void loadBuyerOrders()}
+                disabled={loadingReal}
+              >
+                <ArrowsClockwiseIcon size={14} aria-hidden="true" />
+                {loadingReal ? "Refreshing…" : "Refresh"}
+              </button>
+            )}
+          </div>
+
+          {!studioConfig.address ? (
+            <div
+              role="alert"
+              style={{
+                padding: "10px 12px",
+                border: "1px solid #8a4b3f",
+                background: "#1c1311",
+                color: "#f4cfc5",
+                fontSize: 13,
+              }}
+            >
+              <strong>Can&rsquo;t check right now.</strong> {studioConfig.reason}
+            </div>
+          ) : !props.freighterAddress ? (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)" }}>
+                Connect your Stellar wallet to see your real escrow orders and passes.
+              </p>
+              <button type="button" className="gr-btn-copper" onClick={props.onConnectFreighter}>
+                Connect Stellar wallet
+              </button>
+            </div>
+          ) : loadingReal && realOrders.length === 0 ? (
             <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)" }}>
-              No pending tickets yet. Open <span className="gr-mono">/@studio</span> to create one.
+              Checking Stellar Testnet for your orders…
+            </p>
+          ) : realError && realOrders.length === 0 ? (
+            <div
+              role="alert"
+              style={{
+                padding: "10px 12px",
+                border: "1px solid #8a4b3f",
+                background: "#1c1311",
+                color: "#f4cfc5",
+                fontSize: 13,
+              }}
+            >
+              {realError}
+            </div>
+          ) : realOrders.length === 0 ? (
+            <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)" }}>
+              No real Stellar escrow orders found for <span className="gr-mono">{shortAddr(props.freighterAddress)}</span>.
             </p>
           ) : (
-            pending.map((o) => (
+            <>
+              {realError && (
+                <p style={{ margin: "0 0 12px", fontSize: 12.5, color: "#e8b4a0" }}>
+                  {realError}
+                </p>
+              )}
+              {realPass && realPass.expiresAt > 0 && (
+                <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--ink-muted)" }}>
+                  Stellar pass status:{" "}
+                  <strong style={{ color: "var(--ink)" }}>
+                    {realPass.active ? "Active" : "Expired"}
+                  </strong>{" "}
+                  ({realPass.active ? "expires" : "expired"} {formatUtcDateTime(realPass.expiresAt)} UTC)
+                </p>
+              )}
+              {realOrders.map((o) => {
+                const Icon =
+                  o.status === "approved"
+                    ? IdentificationBadgeIcon
+                    : o.status === "escrowed"
+                      ? HourglassIcon
+                      : WarningOctagonIcon;
+                return (
+                  <div key={o.orderKeyHex} className="gr-aud-row">
+                    <div>
+                      <div className="gr-mono" style={{ fontSize: 13 }}>
+                        esc_{o.orderKeyHex.slice(0, 10)}…{o.orderKeyHex.slice(-6)}
+                      </div>
+                      <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
+                        10 USDC · Studio {shortAddr(o.studio)}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="gr-state" data-state={escrowBadge(o)}>
+                        <Icon size={15} aria-hidden="true" />
+                        {escrowLabel(o)}
+                      </span>
+                    </div>
+                    <Link to={`/r/esc_${o.orderKeyHex}`} onNavigate={props.onNavigate} className="gr-inline-link">
+                      Open receipt <ArrowRightIcon size={13} aria-hidden="true" />
+                    </Link>
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </div>
+
+        <h2 style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 500, color: "var(--ink-muted)" }}>
+          Sample orders (no real money)
+        </h2>
+
+        <div className="gr-plate" data-level="1" style={{ padding: 20, marginBottom: 18 }}>
+          <h3 style={{ margin: "0 0 12px", fontSize: 14.5, fontWeight: 500 }}>
+            Pending approval ({samplePending.length})
+          </h3>
+          {samplePending.length === 0 ? (
+            <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)" }}>
+              No sample pending tickets.
+            </p>
+          ) : (
+            samplePending.map((o) => (
               <div key={o.orderId} className="gr-aud-row">
                 <div>
                   <div className="gr-mono" style={{ fontSize: 13 }}>{o.orderId}</div>
@@ -102,15 +353,15 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
         </div>
 
         <div className="gr-plate" data-level="1" style={{ padding: 20 }}>
-          <h2 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 500 }}>
-            Active passes ({active.length})
-          </h2>
-          {active.length === 0 ? (
+          <h3 style={{ margin: "0 0 12px", fontSize: 14.5, fontWeight: 500 }}>
+            Active passes ({sampleActive.length})
+          </h3>
+          {sampleActive.length === 0 ? (
             <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)" }}>
-              No active passes yet.
+              No sample active passes.
             </p>
           ) : (
-            active.map((o) => (
+            sampleActive.map((o) => (
               <div key={o.orderId} className="gr-aud-row">
                 <div>
                   <div className="gr-mono" style={{ fontSize: 13 }}>{o.orderId}</div>
@@ -135,8 +386,116 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
 }
 
 export function StudioQueuePage(props: WorkspaceProps) {
-  const orders = useSyncedOrders();
+  const sampleOrders = useSyncedOrders();
+  const studioConfig = getConfiguredStudioStellarAddress();
+  const isStudioWallet = Boolean(
+    studioConfig.address &&
+      props.freighterAddress &&
+      props.freighterAddress === studioConfig.address,
+  );
+
   const [copiedLink, setCopiedLink] = useState(false);
+  const [realOrders, setRealOrders] = useState<EscrowOrderView[]>([]);
+  const [loadingReal, setLoadingReal] = useState(false);
+  const [realError, setRealError] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionStatus, setActionStatus] = useState<string | null>(null);
+
+  const loadRealOrders = useCallback(async () => {
+    if (!studioConfig.address || !isStudioWallet) {
+      setRealOrders([]);
+      setRealError(null);
+      setLoadingReal(false);
+      return;
+    }
+
+    setLoadingReal(true);
+    setRealError(null);
+    let eventScanFailed = false;
+    let recentKeys: string[] = [];
+    try {
+      recentKeys = await listRecentEscrowOrderKeys(studioConfig.address);
+    } catch {
+      eventScanFailed = true;
+    }
+
+    const keys = [...new Set([...recentKeys, ...loadLocalEscrowKeys()])];
+    if (keys.length === 0) {
+      setRealOrders([]);
+      setRealError(eventScanFailed ? "Can't check right now" : null);
+      setLoadingReal(false);
+      return;
+    }
+
+    const results = await Promise.allSettled(keys.map((k) => getEscrowOrder(k)));
+    const loaded: EscrowOrderView[] = [];
+    let failedCount = 0;
+    for (const r of results) {
+      if (r.status === "fulfilled") {
+        if (r.value && isValidStudioEscrowOrder(r.value, studioConfig.address)) {
+          loaded.push(r.value);
+        }
+      } else {
+        failedCount += 1;
+      }
+    }
+
+    loaded.sort((a, b) => b.openedAt - a.openedAt);
+    if (failedCount === results.length || (eventScanFailed && loaded.length === 0 && failedCount > 0)) {
+      setRealOrders([]);
+      setRealError("Can't check right now");
+      setLoadingReal(false);
+      return;
+    }
+
+    setRealOrders(loaded);
+    setRealError(eventScanFailed ? "Could not load recent chain events; showing locally saved orders." : null);
+    setLoadingReal(false);
+  }, [isStudioWallet, studioConfig.address]);
+
+  useEffect(() => {
+    void loadRealOrders();
+    const sync = () => {
+      void loadRealOrders();
+    };
+    window.addEventListener("storage", sync);
+    window.addEventListener("grantis-escrow-updated", sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("grantis-escrow-updated", sync);
+    };
+  }, [loadRealOrders]);
+
+  async function handleStudioAction(orderKeyHex: string, kind: "approve" | "decline") {
+    setActionError(null);
+    setActionStatus(null);
+    if (!props.freighterAddress || !isStudioWallet) {
+      setActionError("Connect the studio wallet to approve orders.");
+      return;
+    }
+    if (props.freighterSession && !props.freighterSession.isTestnet) {
+      setActionError("Switch your Stellar wallet to Testnet before approving or declining orders.");
+      return;
+    }
+
+    setBusyKey(orderKeyHex);
+    setActionStatus("Waiting for wallet…");
+    try {
+      const txHash =
+        kind === "approve"
+          ? await approveEscrowOrder(orderKeyHex, props.freighterAddress)
+          : await declineEscrowOrder(orderKeyHex, props.freighterAddress);
+      saveLocalEscrowRecord({ orderKeyHex, resolveTxHash: txHash });
+      setActionStatus(null);
+      await loadRealOrders();
+    } catch (e) {
+      setActionStatus(null);
+      setActionError(formatStellarEscrowError(e, "action"));
+    } finally {
+      setBusyKey(null);
+    }
+  }
 
   async function copyShareLink() {
     try {
@@ -162,7 +521,6 @@ export function StudioQueuePage(props: WorkspaceProps) {
           backLabel="Back to Grantis"
           onNavigate={props.onNavigate}
         />
-        <div className="gr-demo-banner">Demo studio queue · synced across tabs</div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16, marginBottom: 24 }}>
           <div>
             <span className="gr-eyebrow gr-eyebrow-copper">Studio workspace · @studio</span>
@@ -173,15 +531,197 @@ export function StudioQueuePage(props: WorkspaceProps) {
               {copiedLink ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
               {copiedLink ? "Copied /@studio link" : "Copy checkout link"}
             </button>
-            <button type="button" className="gr-btn-ghost" onClick={resetDemoOrders}>
-              <ArrowCounterClockwiseIcon size={15} />
-              Reset demo
-            </button>
           </div>
         </div>
 
+        <div className="gr-plate" data-level="1" style={{ padding: 20, marginBottom: 24 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+            <h2 style={{ margin: 0, fontSize: 15, fontWeight: 500 }}>
+              Real orders (Stellar Testnet escrow)
+            </h2>
+            {isStudioWallet && (
+              <button
+                type="button"
+                className="gr-btn-ghost"
+                style={{ padding: "5px 10px", fontSize: 12.5 }}
+                onClick={() => void loadRealOrders()}
+                disabled={loadingReal || Boolean(busyKey)}
+              >
+                <ArrowsClockwiseIcon size={14} aria-hidden="true" />
+                {loadingReal ? "Refreshing…" : "Refresh"}
+              </button>
+            )}
+          </div>
+
+          {!studioConfig.address ? (
+            <div
+              role="alert"
+              style={{
+                padding: "10px 12px",
+                border: "1px solid #8a4b3f",
+                background: "#1c1311",
+                color: "#f4cfc5",
+                fontSize: 13,
+              }}
+            >
+              <strong>Can&rsquo;t check right now.</strong> {studioConfig.reason}
+            </div>
+          ) : !isStudioWallet ? (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <div>
+                <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink)" }}>
+                  Connect the studio wallet to approve orders.
+                </p>
+                {props.freighterAddress && (
+                  <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--ink-muted)" }}>
+                    Connected wallet <span className="gr-mono">{shortAddr(props.freighterAddress)}</span> does not match{" "}
+                    <span className="gr-mono">{shortAddr(studioConfig.address)}</span>.
+                  </p>
+                )}
+              </div>
+              <button type="button" className="gr-btn-copper" onClick={props.onConnectFreighter}>
+                Connect Stellar wallet
+              </button>
+            </div>
+          ) : (
+            <>
+              {actionStatus && (
+                <div
+                  role="status"
+                  style={{
+                    marginBottom: 12,
+                    padding: "10px 12px",
+                    border: "1px solid #39362e",
+                    background: "#151411",
+                    color: "#e8d2ad",
+                    fontSize: 13,
+                  }}
+                >
+                  {actionStatus}
+                </div>
+              )}
+
+              {actionError && (
+                <div
+                  role="alert"
+                  style={{
+                    marginBottom: 12,
+                    padding: "10px 12px",
+                    border: "1px solid #8a4b3f",
+                    background: "#1c1311",
+                    color: "#f4cfc5",
+                    fontSize: 13,
+                  }}
+                >
+                  {actionError}
+                </div>
+              )}
+
+              {loadingReal && realOrders.length === 0 ? (
+                <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)" }}>
+                  Checking Stellar Testnet for escrow orders…
+                </p>
+              ) : realError && realOrders.length === 0 ? (
+                <div
+                  role="alert"
+                  style={{
+                    padding: "10px 12px",
+                    border: "1px solid #8a4b3f",
+                    background: "#1c1311",
+                    color: "#f4cfc5",
+                    fontSize: 13,
+                  }}
+                >
+                  {realError}
+                </div>
+              ) : realOrders.length === 0 ? (
+                <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)" }}>
+                  No real escrow orders found yet for studio{" "}
+                  <span className="gr-mono">{shortAddr(studioConfig.address)}</span>.
+                </p>
+              ) : (
+                <>
+                  {realError && (
+                    <p style={{ margin: "0 0 12px", fontSize: 12.5, color: "#e8b4a0" }}>
+                      {realError}
+                    </p>
+                  )}
+                  {realOrders.map((o) => {
+                    const isBusy = busyKey === o.orderKeyHex;
+                    const Icon =
+                      o.status === "approved"
+                        ? IdentificationBadgeIcon
+                        : o.status === "escrowed"
+                          ? HourglassIcon
+                          : WarningOctagonIcon;
+                    return (
+                      <div key={o.orderKeyHex} className="gr-aud-row gr-queue-row">
+                        <div className="gr-queue-details">
+                          <div className="gr-mono" style={{ fontSize: 13.5 }}>
+                            esc_{o.orderKeyHex.slice(0, 10)}…{o.orderKeyHex.slice(-6)}
+                          </div>
+                          <div style={{ fontSize: 12.5, color: "var(--ink-muted)", wordBreak: "break-word" }}>
+                            10 USDC · Buyer {shortAddr(o.payer)}
+                          </div>
+                        </div>
+                        <div className="gr-queue-status">
+                          <span className="gr-state" data-state={escrowBadge(o)}>
+                            <Icon size={15} aria-hidden="true" />
+                            {escrowLabel(o)}
+                          </span>
+                        </div>
+                        <div className="gr-queue-actions">
+                          {o.status === "escrowed" && (
+                            <>
+                              <button
+                                type="button"
+                                className="gr-btn-copper"
+                                style={{ padding: "6px 12px", fontSize: 12.5 }}
+                                disabled={Boolean(busyKey)}
+                                onClick={() => void handleStudioAction(o.orderKeyHex, "approve")}
+                              >
+                                {isBusy ? "Waiting for wallet…" : "Approve"}
+                              </button>
+                              <button
+                                type="button"
+                                className="gr-btn-ghost"
+                                style={{ padding: "6px 10px", fontSize: 12.5 }}
+                                disabled={Boolean(busyKey)}
+                                onClick={() => void handleStudioAction(o.orderKeyHex, "decline")}
+                              >
+                                Decline
+                              </button>
+                            </>
+                          )}
+                          <Link
+                            to={`/r/esc_${o.orderKeyHex}`}
+                            onNavigate={props.onNavigate}
+                            className="gr-btn-ghost"
+                            style={{ padding: "6px 10px", fontSize: 12.5 }}
+                          >
+                            Receipt
+                          </Link>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </>
+              )}
+            </>
+          )}
+        </div>
+
         <div className="gr-plate" data-level="1" style={{ padding: 20 }}>
-          {orders.map((o) => (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+            <h2 style={{ margin: 0, fontSize: 15, fontWeight: 500, color: "var(--ink-muted)" }}>
+              Sample orders (no real money)
+            </h2>
+            <button type="button" className="gr-btn-ghost" style={{ padding: "5px 10px", fontSize: 12.5 }} onClick={resetDemoOrders}>
+              <ArrowCounterClockwiseIcon size={14} />
+              Reset demo
+            </button>
+          </div>
+          {sampleOrders.map((o) => (
             <div key={o.orderId} className="gr-aud-row gr-queue-row">
               <div className="gr-queue-details">
                 <div className="gr-mono" style={{ fontSize: 13.5 }}>{o.orderId}</div>

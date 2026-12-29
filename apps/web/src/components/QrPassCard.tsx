@@ -9,6 +9,13 @@ import {
 } from "@phosphor-icons/react";
 import type { DemoOrderStatus } from "../state/demoOrders";
 
+export type LiveAccessState =
+  | { kind: "idle" }
+  | { kind: "checking" }
+  | { kind: "active"; expiresAt?: string | null }
+  | { kind: "inactive" }
+  | { kind: "unavailable"; reason: string };
+
 interface QrPassCardProps {
   orderId: string;
   handle: string;
@@ -20,14 +27,8 @@ interface QrPassCardProps {
   passExpiresAt?: string | null;
   apiBase?: string;
   onRefreshOrder: () => Promise<void> | void;
+  onCustomLiveCheck?: () => Promise<LiveAccessState>;
 }
-
-type LiveAccessState =
-  | { kind: "idle" }
-  | { kind: "checking" }
-  | { kind: "active"; expiresAt?: string | null }
-  | { kind: "inactive" }
-  | { kind: "unavailable"; reason: string };
 
 export function QrPassCard({
   orderId,
@@ -40,6 +41,7 @@ export function QrPassCard({
   passExpiresAt,
   apiBase,
   onRefreshOrder,
+  onCustomLiveCheck,
 }: QrPassCardProps) {
   const shareUrl =
     typeof window !== "undefined"
@@ -86,6 +88,20 @@ export function QrPassCard({
   }, [shareUrl]);
 
   async function handleLiveCheck() {
+    if (onCustomLiveCheck) {
+      setLiveCheck({ kind: "checking" });
+      try {
+        const result = await onCustomLiveCheck();
+        setLiveCheck(result);
+      } catch {
+        setLiveCheck({
+          kind: "unavailable",
+          reason: "Can't check right now",
+        });
+      }
+      return;
+    }
+
     await onRefreshOrder();
 
     if (!apiBase || isDemo) {
@@ -258,9 +274,13 @@ export function QrPassCard({
           <span className="gr-qr-live-note">
             <ShieldCheckIcon size={13} weight="regular" aria-hidden="true" />
             {liveCheck.kind === "checking"
-              ? "Querying /v1/access…"
+              ? onCustomLiveCheck
+                ? "Checking Stellar Testnet…"
+                : "Querying /v1/access…"
               : liveCheck.kind === "active"
-                ? "Verified live via GET /v1/access"
+                ? onCustomLiveCheck
+                  ? "Verified live on Stellar Testnet"
+                  : "Verified live via GET /v1/access"
                 : liveCheck.kind === "inactive"
                   ? isDemo
                     ? "Demo preview · awaiting approval"
@@ -269,7 +289,9 @@ export function QrPassCard({
                     ? liveCheck.reason
                     : isDemo
                       ? "Demo data · scan opens receipt link"
-                      : "Live receipt · scan opens real-time check"}
+                      : onCustomLiveCheck
+                        ? "Live escrow receipt · no wallet needed to view"
+                        : "Live receipt · scan opens real-time check"}
           </span>
         </div>
       </div>

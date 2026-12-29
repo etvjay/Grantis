@@ -82,3 +82,11 @@ test("support matrix accepts live testnet routes and gates planned routes until 
     null
   );
 });
+
+test("every EVM route has real contract addresses", () => {
+  for (const route of SUPPORT_MATRIX) {
+    for (const address of [route.usdcAddress, route.tokenMessengerV2]) {
+      if (address !== undefined) assert.match(address, /^0x[0-9a-fA-F]{40}$/, route.id);
+    }
+  }
+});
