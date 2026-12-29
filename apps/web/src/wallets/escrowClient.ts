@@ -1,0 +1,172 @@
+import {
+  Account,
+  Address,
+  BASE_FEE,
+  Contract,
+  Keypair,
+  TransactionBuilder,
+  nativeToScVal,
+  rpc,
+  scValToNative,
+  xdr,
+} from "@stellar/stellar-sdk";
+import {
+  STELLAR_TESTNET_PASSPHRASE,
+  STELLAR_TESTNET_RPC_URL,
+  signStellarTransactionXdr,
+} from "./freighterWallet";
+
+export const ESCROW_CONTRACT_ID = "CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6";
+/** Stellar Testnet USDC token contract (SAC), from config/networks/testnet.json. */
+export const STELLAR_USDC_SAC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
+export const TEN_USDC = 100_000_000n; // 7 decimals on Stellar
+export const THIRTY_DAYS = 2_592_000n;
+
+export type EscrowStatus = "escrowed" | "approved" | "refunded";
+
+export interface EscrowOrderView {
+  orderKeyHex: string;
+  status: EscrowStatus;
+  payer: string;
+  beneficiary: string;
+  studio: string;
+  amountUnits: bigint;
+  openedAt: number;
+  approvalDeadline: number;
+  resolvedAt: number;
+}
+
+const server = () => new rpc.Server(STELLAR_TESTNET_RPC_URL);
+const addr = (a: string) => new Address(a).toScVal();
+const u64 = (v: bigint) => nativeToScVal(v, { type: "u64" });
+const i128 = (v: bigint) => nativeToScVal(v, { type: "i128" });
+const bytes32 = (hex: string) => {
+  if (!/^[0-9a-f]{64}$/.test(hex)) throw new Error("Invalid order key.");
+  return xdr.ScVal.scvBytes(Buffer.from(hex, "hex"));
+};
+
+export function newOrderKeyHex(): string {
+  const b = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+export function openOrderArgs(p: {
+  orderKeyHex: string;
+  buyer: string;
+  studio: string;
+  deadlineUnix: bigint;
+}): xdr.ScVal[] {
+  return [
+    bytes32(p.orderKeyHex), // order_key
+    addr(STELLAR_USDC_SAC), // token
+    addr(p.buyer), // payer
+    addr(p.buyer), // refund_address
+    addr(p.buyer), // beneficiary
+    addr(p.studio), // studio
+    addr(p.studio), // instructor
+    i128(TEN_USDC), // amount
+    i128(0n), // instructor_share
+    u64(p.deadlineUnix), // approval_deadline
+    bytes32(p.orderKeyHex), // settlement_ref
+  ];
+}
+
+async function invoke(method: string, args: xdr.ScVal[], signer: string): Promise<string> {
+  const s = server();
+  const account = await s.getAccount(signer);
+  const tx = new TransactionBuilder(account, {
+    fee: BASE_FEE,
+    networkPassphrase: STELLAR_TESTNET_PASSPHRASE,
+  })
+    .addOperation(new Contract(ESCROW_CONTRACT_ID).call(method, ...args))
+    .setTimeout(180)
+    .build();
+  // Simulates first, so contract errors show up before the wallet opens.
+  const prepared = await s.prepareTransaction(tx);
+  const { signedTxXdr } = await signStellarTransactionXdr(prepared.toXDR(), signer);
+  const sent = await s.sendTransaction(
+    TransactionBuilder.fromXDR(signedTxXdr, STELLAR_TESTNET_PASSPHRASE),
+  );
+  if (sent.status === "ERROR") throw new Error("Stellar rejected the transaction.");
+  const done = await s.pollTransaction(sent.hash, { attempts: 30 });
+  if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
+    throw new Error(`Transaction ${sent.hash} did not succeed (${done.status}).`);
+  }
+  return sent.hash;
+}
+
+export async function openEscrowOrder(p: { buyer: string; studio: string }) {
+  const orderKeyHex = newOrderKeyHex();
+  const deadlineUnix = BigInt(Math.floor(Date.now() / 1000) + 24 * 60 * 60);
+  const txHash = await invoke(
+    "open_order",
+    openOrderArgs({ orderKeyHex, buyer: p.buyer, studio: p.studio, deadlineUnix }),
+    p.buyer,
+  );
+  return { orderKeyHex, txHash };
+}
+
+export const approveEscrowOrder = (orderKeyHex: string, caller: string) =>
+  invoke("approve_order", [bytes32(orderKeyHex), addr(caller), u64(THIRTY_DAYS)], caller);
+
+export const declineEscrowOrder = (orderKeyHex: string, caller: string) =>
+  invoke("decline_order", [bytes32(orderKeyHex), addr(caller)], caller);
+
+export const refundExpiredEscrowOrder = (orderKeyHex: string, caller: string) =>
+  invoke("refund_expired", [bytes32(orderKeyHex)], caller);
+
+/** Read-only call: simulated, never signed, needs no wallet. */
+async function read(method: string, args: xdr.ScVal[]): Promise<unknown> {
+  const tx = new TransactionBuilder(new Account(Keypair.random().publicKey(), "0"), {
+    fee: BASE_FEE,
+    networkPassphrase: STELLAR_TESTNET_PASSPHRASE,
+  })
+    .addOperation(new Contract(ESCROW_CONTRACT_ID).call(method, ...args))
+    .setTimeout(30)
+    .build();
+  const sim = await server().simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return sim.result ? scValToNative(sim.result.retval) : null;
+}
+
+export async function getEscrowOrder(orderKeyHex: string): Promise<EscrowOrderView | null> {
+  const o = (await read("get_order", [bytes32(orderKeyHex)])) as Record<string, unknown> | null;
+  if (!o) return null;
+  return {
+    orderKeyHex,
+    status: (["escrowed", "approved", "refunded"] as const)[Number(o.status)],
+    payer: String(o.payer),
+    beneficiary: String(o.beneficiary),
+    studio: String(o.studio),
+    amountUnits: BigInt(o.amount as bigint),
+    openedAt: Number(o.opened_at),
+    approvalDeadline: Number(o.approval_deadline),
+    resolvedAt: Number(o.resolved_at),
+  };
+}
+
+export async function getEscrowPass(wallet: string): Promise<{ active: boolean; expiresAt: number }> {
+  const p = (await read("get_pass", [addr(wallet)])) as { active: boolean; expires_at: bigint };
+  return { active: p.active, expiresAt: Number(p.expires_at) };
+}
+
+/** Recent orders for one studio, newest first. RPC keeps only recent events, so also cache keys locally. */
+export async function listRecentEscrowOrderKeys(studio: string): Promise<string[]> {
+  const s = server();
+  const { sequence } = await s.getLatestLedger();
+  const filters: rpc.Api.EventFilter[] = [
+    {
+      type: "contract",
+      contractIds: [ESCROW_CONTRACT_ID],
+      topics: [[xdr.ScVal.scvSymbol("order_escrowed").toXDR("base64"), "*", addr(studio).toXDR("base64")]],
+    },
+  ];
+  const keys: string[] = [];
+  let page = await s.getEvents({ startLedger: Math.max(1, sequence - 9_000), filters, limit: 100 });
+  for (;;) {
+    for (const e of page.events) keys.push(Buffer.from(scValToNative(e.topic[1])).toString("hex"));
+    if (page.events.length < 100) break;
+    page = await s.getEvents({ cursor: page.cursor, filters, limit: 100 });
+  }
+  return [...new Set(keys)].reverse();
+}

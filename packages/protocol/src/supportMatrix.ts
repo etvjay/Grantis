@@ -82,7 +82,7 @@ export const SUPPORT_MATRIX: readonly SupportedRoute[] = [
     canonicalPassChain: "avalanche-fuji",
     asset: "USDC",
     usdcAddress: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
-    tokenMessengerV2: "******************************************",
+    tokenMessengerV2: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
     action: "grant_30d_pass",
     status: "live_testnet",
     bridge: "circle_cctp_v2",

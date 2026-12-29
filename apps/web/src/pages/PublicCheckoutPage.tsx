@@ -7,6 +7,8 @@ import {
   persistPendingBurnTx,
   sendCctpBurnWithHookTx,
   sendUsdcApproveTx,
+  waitForEvmReceipt,
+  EVM_TESTNET_CHAINS,
   type EvmChainKey,
 } from "../wallets/evmWallet";
 import { getPrivyOnboardingConfig } from "../wallets/privyOnboarding";
@@ -139,12 +141,15 @@ export function PublicCheckoutPage({
 
       const burn = created.depositForBurnWithHook;
       setStepMessage(`Step 1 of 2: Approve 10 USDC on ${chain.label} in your wallet…`);
-      await sendUsdcApproveTx({
+      const usdc = EVM_TESTNET_CHAINS[evmChainKey].usdcAddress;
+      const approveHash = await sendUsdcApproveTx({
         from: connectedWallet as `0x${string}`,
         chainKey: evmChainKey,
         amount: BigInt(burn.amount),
-        tokenAddress: burn.burnToken,
+        tokenAddress: usdc,
       });
+      setStepMessage("Waiting for the approval to confirm…");
+      await waitForEvmReceipt(approveHash);
 
       setStepMessage(`Step 2 of 2: Confirm the 10 USDC CCTP V2 transfer in your wallet…`);
       const txHash = await sendCctpBurnWithHookTx({
@@ -153,7 +158,7 @@ export function PublicCheckoutPage({
         amount: BigInt(burn.amount),
         destinationDomain: burn.destinationDomain,
         mintRecipient: burn.mintRecipient,
-        burnToken: burn.burnToken,
+        burnToken: usdc,
         destinationCaller: burn.destinationCaller,
         maxFee: BigInt(burn.maxFee),
         minFinalityThreshold: burn.minFinalityThreshold,

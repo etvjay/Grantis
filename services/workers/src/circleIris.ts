@@ -6,6 +6,9 @@ import {
   parseRawCctpV2Message,
 } from "@grantis-stellar/protocol";
 
+/** Avalanche Fuji (1), Ethereum Sepolia (0), Base Sepolia (6). */
+const EVM_SOURCE_DOMAINS: readonly number[] = [CCTP_DOMAIN_AVALANCHE, 0, 6];
+
 export interface IrisMessageRecord {
   status: string;
   message?: `0x${string}`;
@@ -38,24 +41,26 @@ export async function pollIrisForFujiBurn(params: {
   fetchImpl?: typeof fetch;
 }): Promise<IrisPollResult> {
   const fetchFn = params.fetchImpl ?? fetch;
-  const url = `${params.irisHost.replace(/\/$/, "")}/v2/messages/${CCTP_DOMAIN_AVALANCHE}?transactionHash=${encodeURIComponent(
-    params.burnTxHash
-  )}`;
-
-  const res = await fetchFn(url);
-  if (res.status === 404) return { state: "pending" };
-  if (!res.ok) {
-    throw new Error(`Circle Iris HTTP ${res.status}`);
+  let msg: IrisMessageRecord | undefined;
+  for (const domain of EVM_SOURCE_DOMAINS) {
+    const url = `${params.irisHost.replace(/\/$/, "")}/v2/messages/${domain}?transactionHash=${encodeURIComponent(
+      params.burnTxHash
+    )}`;
+    const res = await fetchFn(url);
+    if (res.status === 404) continue;
+    if (!res.ok) {
+      throw new Error(`Circle Iris HTTP ${res.status}`);
+    }
+    const body = (await res.json()) as { messages?: IrisMessageRecord[] };
+    msg = body.messages?.[0];
+    if (msg) break;
   }
-
-  const body = (await res.json()) as { messages?: IrisMessageRecord[] };
-  const msg = body.messages?.[0];
   if (!msg || msg.status !== "complete" || !msg.message || !msg.attestation) {
     return { state: "pending" };
   }
 
   const parsed = parseRawCctpV2Message(msg.message);
-  if (parsed.sourceDomain !== CCTP_DOMAIN_AVALANCHE) {
+  if (!EVM_SOURCE_DOMAINS.includes(parsed.sourceDomain)) {
     return { state: "review", reason: `unexpected_source_domain:${parsed.sourceDomain}` };
   }
   if (parsed.destinationDomain !== CCTP_DOMAIN_STELLAR) {
