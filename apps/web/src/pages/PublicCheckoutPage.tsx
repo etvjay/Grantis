@@ -12,11 +12,16 @@ import {
   type EvmChainKey,
 } from "../wallets/evmWallet";
 import { getPrivyOnboardingConfig } from "../wallets/privyOnboarding";
-import { openEscrowOrder } from "../wallets/escrowClient";
+import {
+  newOrderKeyHex,
+  openEscrowOrder,
+  StellarTxConfirmationTimeoutError,
+} from "../wallets/escrowClient";
 import type { FreighterSession } from "../wallets/freighterWallet";
 import {
   formatStellarEscrowError,
   getConfiguredStudioStellarAddress,
+  removeLocalEscrowRecord,
   saveLocalEscrowRecord,
 } from "../state/escrowStore";
 
@@ -228,22 +233,53 @@ export function PublicCheckoutPage({
       return;
     }
 
+    const studioAddress = studioConfig.address;
     setSubmitting(true);
     setStepMessage("Waiting for wallet…");
+    const orderKeyHex = newOrderKeyHex();
+    saveLocalEscrowRecord({
+      orderKeyHex,
+      buyer: freighterSession.address,
+      studio: studioAddress,
+      createdAt: new Date().toISOString(),
+    });
     try {
-      const { orderKeyHex, txHash } = await openEscrowOrder({
+      const { txHash } = await openEscrowOrder({
         buyer: freighterSession.address,
-        studio: studioConfig.address,
+        studio: studioAddress,
+        orderKeyHex,
+        onSubmitted: (hash) => {
+          setStepMessage("Payment sent, confirming on Stellar Testnet…");
+          saveLocalEscrowRecord({
+            orderKeyHex,
+            buyer: freighterSession.address,
+            studio: studioAddress,
+            openTxHash: hash,
+            pendingConfirmation: true,
+          });
+        },
       });
       saveLocalEscrowRecord({
         orderKeyHex,
         buyer: freighterSession.address,
-        studio: studioConfig.address,
+        studio: studioAddress,
         openTxHash: txHash,
-        createdAt: new Date().toISOString(),
+        pendingConfirmation: false,
       });
       onNavigate(`/r/esc_${orderKeyHex}`);
     } catch (e) {
+      if (e instanceof StellarTxConfirmationTimeoutError) {
+        saveLocalEscrowRecord({
+          orderKeyHex,
+          buyer: freighterSession.address,
+          studio: studioAddress,
+          openTxHash: e.txHash,
+          pendingConfirmation: true,
+        });
+        onNavigate(`/r/esc_${orderKeyHex}`);
+        return;
+      }
+      removeLocalEscrowRecord(orderKeyHex);
       setStepMessage(null);
       setError(formatStellarEscrowError(e, "payment"));
     } finally {

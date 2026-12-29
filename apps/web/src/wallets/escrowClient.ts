@@ -16,10 +16,11 @@ import {
   signStellarTransactionXdr,
 } from "./freighterWallet";
 
+import { STELLAR_USDC_SAC, TEN_USDC } from "../state/escrowRules";
+
+export { STELLAR_USDC_SAC, TEN_USDC };
+
 export const ESCROW_CONTRACT_ID = "CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6";
-/** Stellar Testnet USDC token contract (SAC), from config/networks/testnet.json. */
-export const STELLAR_USDC_SAC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
-export const TEN_USDC = 100_000_000n; // 7 decimals on Stellar
 export const THIRTY_DAYS = 2_592_000n;
 
 export type EscrowStatus = "escrowed" | "approved" | "refunded";
@@ -30,6 +31,7 @@ export interface EscrowOrderView {
   payer: string;
   beneficiary: string;
   studio: string;
+  token: string;
   amountUnits: bigint;
   openedAt: number;
   approvalDeadline: number;
@@ -83,7 +85,21 @@ export function openOrderArgs(p: {
   ];
 }
 
-async function invoke(method: string, args: xdr.ScVal[], signer: string): Promise<string> {
+export class StellarTxConfirmationTimeoutError extends Error {
+  readonly txHash: string;
+  constructor(txHash: string) {
+    super(`Transaction ${txHash} was sent and is still confirming.`);
+    this.name = "StellarTxConfirmationTimeoutError";
+    this.txHash = txHash;
+  }
+}
+
+async function invoke(
+  method: string,
+  args: xdr.ScVal[],
+  signer: string,
+  onSubmitted?: (txHash: string) => void,
+): Promise<string> {
   const s = server();
   const account = await s.getAccount(signer);
   const tx = new TransactionBuilder(account, {
@@ -100,20 +116,35 @@ async function invoke(method: string, args: xdr.ScVal[], signer: string): Promis
     TransactionBuilder.fromXDR(signedTxXdr, STELLAR_TESTNET_PASSPHRASE),
   );
   if (sent.status === "ERROR") throw new Error("Stellar rejected the transaction.");
-  const done = await s.pollTransaction(sent.hash, { attempts: 30 });
+  onSubmitted?.(sent.hash);
+  let done: rpc.Api.GetTransactionResponse;
+  try {
+    done = await s.pollTransaction(sent.hash, { attempts: 30 });
+  } catch {
+    throw new StellarTxConfirmationTimeoutError(sent.hash);
+  }
+  if (done.status === rpc.Api.GetTransactionStatus.NOT_FOUND) {
+    throw new StellarTxConfirmationTimeoutError(sent.hash);
+  }
   if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
     throw new Error(`Transaction ${sent.hash} did not succeed (${done.status}).`);
   }
   return sent.hash;
 }
 
-export async function openEscrowOrder(p: { buyer: string; studio: string }) {
-  const orderKeyHex = newOrderKeyHex();
+export async function openEscrowOrder(p: {
+  buyer: string;
+  studio: string;
+  orderKeyHex?: string;
+  onSubmitted?: (txHash: string) => void;
+}) {
+  const orderKeyHex = p.orderKeyHex ?? newOrderKeyHex();
   const deadlineUnix = BigInt(Math.floor(Date.now() / 1000) + 24 * 60 * 60);
   const txHash = await invoke(
     "open_order",
     openOrderArgs({ orderKeyHex, buyer: p.buyer, studio: p.studio, deadlineUnix }),
     p.buyer,
+    p.onSubmitted,
   );
   return { orderKeyHex, txHash };
 }
@@ -150,6 +181,7 @@ export async function getEscrowOrder(orderKeyHex: string): Promise<EscrowOrderVi
     payer: String(o.payer),
     beneficiary: String(o.beneficiary),
     studio: String(o.studio),
+    token: String(o.token),
     amountUnits: BigInt(o.amount as bigint),
     openedAt: Number(o.opened_at),
     approvalDeadline: Number(o.approval_deadline),

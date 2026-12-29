@@ -30,12 +30,24 @@ export function getConfiguredStudioStellarAddress(): {
   return { address: raw, reason: null };
 }
 
+export {
+  STELLAR_USDC_SAC,
+  TEN_USDC,
+  formatStellarEscrowError,
+  isValidStudioEscrowOrder,
+  isWalletCancellationError,
+  validateStudioEscrowOrder,
+  type EscrowOrderValidation,
+  type ValidatableEscrowOrder,
+} from "./escrowRules";
+
 export interface LocalEscrowRecord {
   orderKeyHex: string;
   studio?: string;
   buyer?: string;
   openTxHash?: string;
   resolveTxHash?: string;
+  pendingConfirmation?: boolean;
   createdAt: string;
 }
 
@@ -82,6 +94,10 @@ export function saveLocalEscrowRecord(
       buyer: entry.buyer ?? existing?.buyer,
       openTxHash: entry.openTxHash ?? existing?.openTxHash,
       resolveTxHash: entry.resolveTxHash ?? existing?.resolveTxHash,
+      pendingConfirmation:
+        entry.pendingConfirmation !== undefined
+          ? entry.pendingConfirmation
+          : existing?.pendingConfirmation,
       createdAt: entry.createdAt ?? existing?.createdAt ?? new Date().toISOString(),
     };
     const next = [merged, ...current.filter((r) => r.orderKeyHex !== entry.orderKeyHex)];
@@ -92,55 +108,17 @@ export function saveLocalEscrowRecord(
   }
 }
 
-export function formatStellarEscrowError(
-  err: unknown,
-  mode: "payment" | "action" = "payment",
-): string {
-  const raw = err instanceof Error ? err.message : String(err ?? "");
-  const msg = raw.toLowerCase();
-
-  if (
-    msg.includes("user rejected") ||
-    msg.includes("user declined") ||
-    msg.includes("declined") ||
-    msg.includes("rejected") ||
-    msg.includes("cancel") ||
-    msg.includes("denied")
-  ) {
-    return mode === "payment"
-      ? "You cancelled the payment. Nothing was sent."
-      : "You cancelled the transaction in your wallet.";
+export function removeLocalEscrowRecord(orderKeyHex: string): void {
+  if (!ESCROW_KEY_HEX_RE.test(orderKeyHex)) return;
+  try {
+    const current = loadLocalEscrowRecords();
+    const next = current.filter((r) => r.orderKeyHex !== orderKeyHex);
+    if (next.length === current.length) return;
+    window.localStorage.setItem(ESCROW_STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event("grantis-escrow-updated"));
+  } catch {
+    // Ignore storage quota or private-mode errors.
   }
-
-  if (
-    msg.includes("account not found") ||
-    msg.includes("tx_no_account") ||
-    msg.includes("tx_insufficient_balance") ||
-    msg.includes("tx_insufficient_fee") ||
-    msg.includes("minimum balance") ||
-    msg.includes("not funded") ||
-    (msg.includes("404") && msg.includes("account"))
-  ) {
-    return "This wallet needs test XLM first.";
-  }
-
-  if (
-    msg.includes("trustline") ||
-    msg.includes("no_trust") ||
-    msg.includes("no trust") ||
-    msg.includes("underfunded") ||
-    msg.includes("op_underfunded") ||
-    msg.includes("op_no_trust") ||
-    msg.includes("balance is not sufficient") ||
-    msg.includes("insufficient balance") ||
-    msg.includes("not within the allowed range") ||
-    msg.includes("error(contract, #10)") ||
-    msg.includes("error(contract, #13)")
-  ) {
-    return "Add USDC to this wallet and get 10 test USDC first.";
-  }
-
-  return raw.trim() || "Transaction failed.";
 }
 
 export function formatUtcDateTime(unixSeconds: number): string {

@@ -34,6 +34,7 @@ import {
   formatStellarEscrowError,
   formatUtcDateTime,
   getConfiguredStudioStellarAddress,
+  isValidStudioEscrowOrder,
   loadLocalEscrowKeys,
   saveLocalEscrowRecord,
 } from "../state/escrowStore";
@@ -103,16 +104,22 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
       return;
     }
 
+    if (!studioConfig.address) {
+      setRealOrders([]);
+      setRealPass(null);
+      setRealError("Can't check right now");
+      setLoadingReal(false);
+      return;
+    }
+
     setLoadingReal(true);
     setRealError(null);
     let eventScanFailed = false;
     let recentKeys: string[] = [];
-    if (studioConfig.address) {
-      try {
-        recentKeys = await listRecentEscrowOrderKeys(studioConfig.address);
-      } catch {
-        eventScanFailed = true;
-      }
+    try {
+      recentKeys = await listRecentEscrowOrderKeys(studioConfig.address);
+    } catch {
+      eventScanFailed = true;
     }
 
     const keys = [...new Set([...recentKeys, ...loadLocalEscrowKeys()])];
@@ -129,7 +136,11 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
     let failedCount = 0;
     for (const r of results) {
       if (r.status === "fulfilled") {
-        if (r.value && (r.value.payer === wallet || r.value.beneficiary === wallet)) {
+        if (
+          r.value &&
+          isValidStudioEscrowOrder(r.value, studioConfig.address) &&
+          (r.value.payer === wallet || r.value.beneficiary === wallet)
+        ) {
           loaded.push(r.value);
         }
       } else {
@@ -202,7 +213,7 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
             <h2 style={{ margin: 0, fontSize: 15, fontWeight: 500 }}>
               Real orders (Stellar Testnet)
             </h2>
-            {props.freighterAddress && (
+            {props.freighterAddress && studioConfig.address && (
               <button
                 type="button"
                 className="gr-btn-ghost"
@@ -216,7 +227,20 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
             )}
           </div>
 
-          {!props.freighterAddress ? (
+          {!studioConfig.address ? (
+            <div
+              role="alert"
+              style={{
+                padding: "10px 12px",
+                border: "1px solid #8a4b3f",
+                background: "#1c1311",
+                color: "#f4cfc5",
+                fontSize: 13,
+              }}
+            >
+              <strong>Can&rsquo;t check right now.</strong> {studioConfig.reason}
+            </div>
+          ) : !props.freighterAddress ? (
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
               <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)" }}>
                 Connect your Stellar wallet to see your real escrow orders and passes.
@@ -409,7 +433,7 @@ export function StudioQueuePage(props: WorkspaceProps) {
     let failedCount = 0;
     for (const r of results) {
       if (r.status === "fulfilled") {
-        if (r.value && r.value.studio === studioConfig.address) {
+        if (r.value && isValidStudioEscrowOrder(r.value, studioConfig.address)) {
           loaded.push(r.value);
         }
       } else {
@@ -540,7 +564,7 @@ export function StudioQueuePage(props: WorkspaceProps) {
                 fontSize: 13,
               }}
             >
-              {studioConfig.reason}
+              <strong>Can&rsquo;t check right now.</strong> {studioConfig.reason}
             </div>
           ) : !isStudioWallet ? (
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>

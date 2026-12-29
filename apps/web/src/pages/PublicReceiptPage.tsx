@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowSquareOutIcon,
   CheckIcon,
@@ -31,9 +31,11 @@ import {
   STELLAR_EXPERT_CONTRACT_URL,
   formatStellarEscrowError,
   formatUtcDateTime,
+  getConfiguredStudioStellarAddress,
   getLocalEscrowRecord,
   saveLocalEscrowRecord,
   stellarExpertTxUrl,
+  validateStudioEscrowOrder,
 } from "../state/escrowStore";
 
 interface ApiReceiptPayload {
@@ -207,26 +209,46 @@ function EscrowReceiptPage({
 }: PublicReceiptPageProps) {
   const escrowKeyHex = orderId.slice(4);
   const isValidKey = ESCROW_KEY_HEX_RE.test(escrowKeyHex);
+  const studioConfig = getConfiguredStudioStellarAddress();
 
   const [escrowOrder, setEscrowOrder] = useState<EscrowOrderView | null>(null);
   const [escrowPass, setEscrowPass] = useState<{ active: boolean; expiresAt: number } | null>(null);
-  const [loading, setLoading] = useState<boolean>(isValidKey);
+  const [loading, setLoading] = useState<boolean>(isValidKey && Boolean(studioConfig.address));
   const [notFound, setNotFound] = useState<boolean>(!isValidKey);
-  const [readError, setReadError] = useState<string | null>(null);
+  const [pendingConfirming, setPendingConfirming] = useState<boolean>(false);
+  const [invalidOrder, setInvalidOrder] = useState<boolean>(false);
+  const [readError, setReadError] = useState<string | null>(() =>
+    isValidKey && !studioConfig.address ? "Can't check right now" : null,
+  );
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [claimingRefund, setClaimingRefund] = useState(false);
   const [copied, setCopied] = useState(false);
   const [nowUnix, setNowUnix] = useState(() => Math.floor(Date.now() / 1000));
   const [localVersion, setLocalVersion] = useState(0);
+  const requestSeqRef = useRef(0);
 
   const loadEscrowOrder = useCallback(
     async (silent = false) => {
+      const seq = ++requestSeqRef.current;
       if (!isValidKey) {
         setEscrowOrder(null);
         setEscrowPass(null);
+        setPendingConfirming(false);
+        setInvalidOrder(false);
         setReadError(null);
         setNotFound(true);
+        setLoading(false);
+        return;
+      }
+      if (!studioConfig.address) {
+        // Fail closed when VITE_STUDIO_STELLAR_ADDRESS is not configured.
+        setEscrowOrder(null);
+        setEscrowPass(null);
+        setPendingConfirming(false);
+        setInvalidOrder(false);
+        setNotFound(false);
+        setReadError("Can't check right now");
         setLoading(false);
         return;
       }
@@ -236,34 +258,78 @@ function EscrowReceiptPage({
       }
       try {
         const ord = await getEscrowOrder(escrowKeyHex);
+        if (seq !== requestSeqRef.current) return;
         if (!ord) {
+          const rec = getLocalEscrowRecord(escrowKeyHex);
+          if (rec?.pendingConfirmation) {
+            setEscrowOrder(null);
+            setEscrowPass(null);
+            setInvalidOrder(false);
+            setNotFound(false);
+            setReadError(null);
+            setPendingConfirming(true);
+            setLoading(false);
+            return;
+          }
           setEscrowOrder(null);
           setEscrowPass(null);
+          setInvalidOrder(false);
+          setPendingConfirming(false);
           setReadError(null);
           setNotFound(true);
+          setLoading(false);
+          return;
+        }
+        if (getLocalEscrowRecord(escrowKeyHex)?.pendingConfirmation) {
+          saveLocalEscrowRecord({ orderKeyHex: escrowKeyHex, pendingConfirmation: false });
+        }
+        const validation = validateStudioEscrowOrder(ord, studioConfig.address);
+        if (validation === "unconfigured") {
+          setEscrowOrder(null);
+          setEscrowPass(null);
+          setInvalidOrder(false);
+          setPendingConfirming(false);
+          setNotFound(false);
+          setReadError("Can't check right now");
+          setLoading(false);
+          return;
+        }
+        if (validation === "invalid") {
+          setEscrowOrder(null);
+          setEscrowPass(null);
+          setPendingConfirming(false);
+          setNotFound(false);
+          setReadError(null);
+          setInvalidOrder(true);
           setLoading(false);
           return;
         }
         let pass: { active: boolean; expiresAt: number } | null = null;
         if (ord.status === "approved") {
           pass = await getEscrowPass(ord.beneficiary);
+          if (seq !== requestSeqRef.current) return;
         }
         setNowUnix(Math.floor(Date.now() / 1000));
         setEscrowOrder(ord);
         setEscrowPass(pass);
+        setInvalidOrder(false);
+        setPendingConfirming(false);
         setReadError(null);
         setNotFound(false);
         setLoading(false);
       } catch {
+        if (seq !== requestSeqRef.current) return;
         // Fail closed: never show active or inactive on a failed read.
         setEscrowOrder(null);
         setEscrowPass(null);
+        setInvalidOrder(false);
+        setPendingConfirming(false);
         setNotFound(false);
         setReadError("Can't check right now");
         setLoading(false);
       }
     },
-    [escrowKeyHex, isValidKey],
+    [escrowKeyHex, isValidKey, studioConfig.address],
   );
 
   useEffect(() => {
@@ -271,19 +337,26 @@ function EscrowReceiptPage({
     setEscrowPass(null);
     setActionError(null);
     setActionMessage(null);
+    setPendingConfirming(false);
+    setInvalidOrder(false);
     setNotFound(!isValidKey);
-    setReadError(null);
+    setReadError(isValidKey && !studioConfig.address ? "Can't check right now" : null);
     void loadEscrowOrder(false);
-  }, [isValidKey, loadEscrowOrder, orderId]);
+  }, [isValidKey, loadEscrowOrder, orderId, studioConfig.address]);
+
+  const shouldPoll =
+    isValidKey &&
+    Boolean(studioConfig.address) &&
+    (escrowOrder?.status === "escrowed" || pendingConfirming || Boolean(readError));
 
   useEffect(() => {
-    if (escrowOrder?.status !== "escrowed") return;
+    if (!shouldPoll) return;
     const timer = window.setInterval(() => {
       setNowUnix(Math.floor(Date.now() / 1000));
       void loadEscrowOrder(true);
     }, 5_000);
     return () => window.clearInterval(timer);
-  }, [escrowOrder?.status, loadEscrowOrder]);
+  }, [shouldPoll, loadEscrowOrder]);
 
   useEffect(() => {
     const sync = () => setLocalVersion((v) => v + 1);
@@ -335,22 +408,67 @@ function EscrowReceiptPage({
   }
 
   const handleCustomLiveCheck = useCallback(async (): Promise<LiveAccessState> => {
+    if (!studioConfig.address) {
+      setEscrowOrder(null);
+      setEscrowPass(null);
+      setInvalidOrder(false);
+      setPendingConfirming(false);
+      setNotFound(false);
+      setReadError("Can't check right now");
+      return { kind: "unavailable", reason: "Can't check right now" };
+    }
+    const seq = ++requestSeqRef.current;
     try {
       const ord = await getEscrowOrder(escrowKeyHex);
+      if (seq !== requestSeqRef.current) {
+        return { kind: "unavailable", reason: "Can't check right now" };
+      }
       if (!ord) {
+        const rec = getLocalEscrowRecord(escrowKeyHex);
         setEscrowOrder(null);
         setEscrowPass(null);
-        setNotFound(true);
+        setInvalidOrder(false);
         setReadError(null);
+        if (rec?.pendingConfirmation) {
+          setNotFound(false);
+          setPendingConfirming(true);
+          return { kind: "unavailable", reason: "Payment sent, still confirming. Don't pay again." };
+        }
+        setPendingConfirming(false);
+        setNotFound(true);
         return { kind: "unavailable", reason: "Order not found on contract" };
+      }
+      const validation = validateStudioEscrowOrder(ord, studioConfig.address);
+      if (validation === "unconfigured") {
+        setEscrowOrder(null);
+        setEscrowPass(null);
+        setInvalidOrder(false);
+        setPendingConfirming(false);
+        setNotFound(false);
+        setReadError("Can't check right now");
+        return { kind: "unavailable", reason: "Can't check right now" };
+      }
+      if (validation === "invalid") {
+        setEscrowOrder(null);
+        setEscrowPass(null);
+        setPendingConfirming(false);
+        setNotFound(false);
+        setReadError(null);
+        setInvalidOrder(true);
+        return { kind: "unavailable", reason: "This is not a valid @studio order" };
       }
       let pass: { active: boolean; expiresAt: number } | null = null;
       if (ord.status === "approved") {
         pass = await getEscrowPass(ord.beneficiary);
+        if (seq !== requestSeqRef.current) {
+          return { kind: "unavailable", reason: "Can't check right now" };
+        }
       }
       setNowUnix(Math.floor(Date.now() / 1000));
       setEscrowOrder(ord);
       setEscrowPass(pass);
+      setInvalidOrder(false);
+      setPendingConfirming(false);
       setNotFound(false);
       setReadError(null);
 
@@ -362,12 +480,18 @@ function EscrowReceiptPage({
       }
       return { kind: "inactive" };
     } catch {
+      if (seq !== requestSeqRef.current) {
+        return { kind: "unavailable", reason: "Can't check right now" };
+      }
       setEscrowOrder(null);
       setEscrowPass(null);
+      setInvalidOrder(false);
+      setPendingConfirming(false);
+      setNotFound(false);
       setReadError("Can't check right now");
       return { kind: "unavailable", reason: "Can't check right now" };
     }
-  }, [escrowKeyHex]);
+  }, [escrowKeyHex, studioConfig.address]);
 
   void localVersion;
   const localRec = isValidKey ? getLocalEscrowRecord(escrowKeyHex) : null;
@@ -488,17 +612,30 @@ function EscrowReceiptPage({
               Can&rsquo;t check right now
             </h1>
             <p className="gr-lead" style={{ fontSize: 14, marginBottom: 18 }}>
-              We could not reach Stellar Testnet to read order <span className="gr-mono">{shortId}</span>.
-              Access is never shown as active or inactive when a check fails.
+              {studioConfig.address ? (
+                <>
+                  We could not reach Stellar Testnet to read order{" "}
+                  <span className="gr-mono">{shortId}</span>. Retrying automatically every 5
+                  seconds. Access is never shown as active or inactive when a check fails.
+                </>
+              ) : (
+                <>
+                  The studio address (<span className="gr-mono">VITE_STUDIO_STELLAR_ADDRESS</span>)
+                  is not configured, so order <span className="gr-mono">{shortId}</span> cannot be
+                  checked right now.
+                </>
+              )}
             </p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-              <button
-                type="button"
-                className="gr-btn-copper"
-                onClick={() => void loadEscrowOrder(false)}
-              >
-                Try again
-              </button>
+              {studioConfig.address && (
+                <button
+                  type="button"
+                  className="gr-btn-copper"
+                  onClick={() => void loadEscrowOrder(false)}
+                >
+                  Try again
+                </button>
+              )}
               <a
                 href={STELLAR_EXPERT_CONTRACT_URL}
                 target="_blank"
@@ -508,6 +645,77 @@ function EscrowReceiptPage({
                 View contract on stellar.expert{" "}
                 <ArrowSquareOutIcon size={13} aria-hidden="true" />
               </a>
+            </div>
+          </div>
+        ) : invalidOrder ? (
+          <div className="gr-plate" data-level="2" style={{ padding: 28 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <span className="gr-state" data-state="closed">
+                <WarningOctagonIcon size={16} weight="regular" aria-hidden="true" />
+                Invalid order
+              </span>
+            </div>
+            <h1 className="gr-display gr-display-md" style={{ marginBottom: 10 }}>
+              This is not a valid @studio order
+            </h1>
+            <p className="gr-lead" style={{ fontSize: 14, marginBottom: 18 }}>
+              Order <span className="gr-mono">{shortId}</span> does not match the @studio address,
+              Stellar Testnet USDC token, or exact 10 USDC amount.
+            </p>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+              <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-copper">
+                Open /@studio
+              </Link>
+              <a
+                href={STELLAR_EXPERT_CONTRACT_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="gr-inline-link"
+              >
+                View contract on stellar.expert{" "}
+                <ArrowSquareOutIcon size={13} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+        ) : pendingConfirming ? (
+          <div className="gr-plate" data-level="2" style={{ padding: 28 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <span className="gr-state" data-state="waiting">
+                <HourglassIcon size={16} weight="regular" aria-hidden="true" />
+                Still confirming
+              </span>
+            </div>
+            <h1 className="gr-display gr-display-md" style={{ marginBottom: 10 }}>
+              Payment sent, still confirming. Don&rsquo;t pay again.
+            </h1>
+            <p className="gr-lead" style={{ fontSize: 14, marginBottom: 18 }}>
+              We saved order <span className="gr-mono">{shortId}</span> and are checking Stellar
+              Testnet every 5 seconds until it appears.
+            </p>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+              <button type="button" className="gr-btn-copper" onClick={copyLink}>
+                {copied ? <CheckIcon size={15} weight="regular" /> : <CopyIcon size={15} weight="regular" />}
+                {copied ? "Copied receipt link" : "Copy receipt link"}
+              </button>
+              <a
+                href={STELLAR_EXPERT_CONTRACT_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="gr-inline-link"
+              >
+                Escrow contract (stellar.expert){" "}
+                <ArrowSquareOutIcon size={13} aria-hidden="true" />
+              </a>
+              {localRec?.openTxHash && (
+                <a
+                  href={stellarExpertTxUrl(localRec.openTxHash)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="gr-inline-link"
+                >
+                  Payment tx <ArrowSquareOutIcon size={13} aria-hidden="true" />
+                </a>
+              )}
             </div>
           </div>
         ) : notFound || !escrowOrder ? (
