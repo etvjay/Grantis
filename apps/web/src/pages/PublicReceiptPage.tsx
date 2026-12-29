@@ -16,8 +16,25 @@ import {
   type DemoOrderStatus,
 } from "../state/demoOrders";
 import { BrandMark, RouteBreadcrumbs } from "../components/AppHeader";
-import { QrPassCard } from "../components/QrPassCard";
+import { QrPassCard, type LiveAccessState } from "../components/QrPassCard";
 import { Link } from "../routing/router";
+import {
+  ESCROW_CONTRACT_ID,
+  getEscrowOrder,
+  getEscrowPass,
+  refundExpiredEscrowOrder,
+  type EscrowOrderView,
+} from "../wallets/escrowClient";
+import type { FreighterSession } from "../wallets/freighterWallet";
+import {
+  ESCROW_KEY_HEX_RE,
+  STELLAR_EXPERT_CONTRACT_URL,
+  formatStellarEscrowError,
+  formatUtcDateTime,
+  getLocalEscrowRecord,
+  saveLocalEscrowRecord,
+  stellarExpertTxUrl,
+} from "../state/escrowStore";
 
 interface ApiReceiptPayload {
   order?: {
@@ -178,9 +195,587 @@ export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps
 interface PublicReceiptPageProps {
   orderId: string;
   onNavigate: (to: string) => void;
+  freighterSession?: FreighterSession | null;
+  onConnectFreighter?: () => void;
 }
 
-export function PublicReceiptPage({ orderId, onNavigate }: PublicReceiptPageProps) {
+function EscrowReceiptPage({
+  orderId,
+  onNavigate,
+  freighterSession,
+  onConnectFreighter,
+}: PublicReceiptPageProps) {
+  const escrowKeyHex = orderId.slice(4);
+  const isValidKey = ESCROW_KEY_HEX_RE.test(escrowKeyHex);
+
+  const [escrowOrder, setEscrowOrder] = useState<EscrowOrderView | null>(null);
+  const [escrowPass, setEscrowPass] = useState<{ active: boolean; expiresAt: number } | null>(null);
+  const [loading, setLoading] = useState<boolean>(isValidKey);
+  const [notFound, setNotFound] = useState<boolean>(!isValidKey);
+  const [readError, setReadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [claimingRefund, setClaimingRefund] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [nowUnix, setNowUnix] = useState(() => Math.floor(Date.now() / 1000));
+  const [localVersion, setLocalVersion] = useState(0);
+
+  const loadEscrowOrder = useCallback(
+    async (silent = false) => {
+      if (!isValidKey) {
+        setEscrowOrder(null);
+        setEscrowPass(null);
+        setReadError(null);
+        setNotFound(true);
+        setLoading(false);
+        return;
+      }
+      if (!silent) {
+        setLoading(true);
+        setReadError(null);
+      }
+      try {
+        const ord = await getEscrowOrder(escrowKeyHex);
+        if (!ord) {
+          setEscrowOrder(null);
+          setEscrowPass(null);
+          setReadError(null);
+          setNotFound(true);
+          setLoading(false);
+          return;
+        }
+        let pass: { active: boolean; expiresAt: number } | null = null;
+        if (ord.status === "approved") {
+          pass = await getEscrowPass(ord.beneficiary);
+        }
+        setNowUnix(Math.floor(Date.now() / 1000));
+        setEscrowOrder(ord);
+        setEscrowPass(pass);
+        setReadError(null);
+        setNotFound(false);
+        setLoading(false);
+      } catch {
+        // Fail closed: never show active or inactive on a failed read.
+        setEscrowOrder(null);
+        setEscrowPass(null);
+        setNotFound(false);
+        setReadError("Can't check right now");
+        setLoading(false);
+      }
+    },
+    [escrowKeyHex, isValidKey],
+  );
+
+  useEffect(() => {
+    setEscrowOrder(null);
+    setEscrowPass(null);
+    setActionError(null);
+    setActionMessage(null);
+    setNotFound(!isValidKey);
+    setReadError(null);
+    void loadEscrowOrder(false);
+  }, [isValidKey, loadEscrowOrder, orderId]);
+
+  useEffect(() => {
+    if (escrowOrder?.status !== "escrowed") return;
+    const timer = window.setInterval(() => {
+      setNowUnix(Math.floor(Date.now() / 1000));
+      void loadEscrowOrder(true);
+    }, 5_000);
+    return () => window.clearInterval(timer);
+  }, [escrowOrder?.status, loadEscrowOrder]);
+
+  useEffect(() => {
+    const sync = () => setLocalVersion((v) => v + 1);
+    window.addEventListener("storage", sync);
+    window.addEventListener("grantis-escrow-updated", sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("grantis-escrow-updated", sync);
+    };
+  }, []);
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/r/${orderId}`);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures.
+    }
+  }
+
+  async function handleClaimRefund() {
+    setActionError(null);
+    setActionMessage(null);
+    if (!freighterSession) {
+      onConnectFreighter?.();
+      setActionMessage("Connect your Stellar Testnet wallet, then click Claim refund again.");
+      return;
+    }
+    if (!freighterSession.isTestnet) {
+      setActionError("Switch your Stellar wallet to Testnet before claiming a refund.");
+      return;
+    }
+
+    setClaimingRefund(true);
+    setActionMessage("Waiting for wallet…");
+    try {
+      const txHash = await refundExpiredEscrowOrder(escrowKeyHex, freighterSession.address);
+      saveLocalEscrowRecord({ orderKeyHex: escrowKeyHex, resolveTxHash: txHash });
+      setLocalVersion((v) => v + 1);
+      setActionMessage(null);
+      await loadEscrowOrder(true);
+    } catch (e) {
+      setActionMessage(null);
+      setActionError(formatStellarEscrowError(e, "action"));
+    } finally {
+      setClaimingRefund(false);
+    }
+  }
+
+  const handleCustomLiveCheck = useCallback(async (): Promise<LiveAccessState> => {
+    try {
+      const ord = await getEscrowOrder(escrowKeyHex);
+      if (!ord) {
+        setEscrowOrder(null);
+        setEscrowPass(null);
+        setNotFound(true);
+        setReadError(null);
+        return { kind: "unavailable", reason: "Order not found on contract" };
+      }
+      let pass: { active: boolean; expiresAt: number } | null = null;
+      if (ord.status === "approved") {
+        pass = await getEscrowPass(ord.beneficiary);
+      }
+      setNowUnix(Math.floor(Date.now() / 1000));
+      setEscrowOrder(ord);
+      setEscrowPass(pass);
+      setNotFound(false);
+      setReadError(null);
+
+      if (ord.status === "approved" && pass?.active) {
+        return {
+          kind: "active",
+          expiresAt: pass.expiresAt ? new Date(pass.expiresAt * 1000).toISOString() : null,
+        };
+      }
+      return { kind: "inactive" };
+    } catch {
+      setEscrowOrder(null);
+      setEscrowPass(null);
+      setReadError("Can't check right now");
+      return { kind: "unavailable", reason: "Can't check right now" };
+    }
+  }, [escrowKeyHex]);
+
+  void localVersion;
+  const localRec = isValidKey ? getLocalEscrowRecord(escrowKeyHex) : null;
+
+  const isExpiredRefund = Boolean(
+    escrowOrder &&
+      escrowOrder.status === "refunded" &&
+      escrowOrder.resolvedAt > escrowOrder.approvalDeadline,
+  );
+  const isPastDeadline = Boolean(
+    escrowOrder && escrowOrder.status === "escrowed" && nowUnix > escrowOrder.approvalDeadline,
+  );
+
+  const headline = escrowOrder
+    ? escrowOrder.status === "escrowed"
+      ? "Paid, waiting for approval"
+      : escrowOrder.status === "approved"
+        ? "Approved, you can enter"
+        : isExpiredRefund
+          ? "Expired, money returned"
+          : "Declined, money returned"
+    : "";
+
+  const paymentText = escrowOrder
+    ? escrowOrder.status === "escrowed"
+      ? "10 USDC held in escrow"
+      : escrowOrder.status === "approved"
+        ? "10 USDC paid to the studio"
+        : "10 USDC refunded"
+    : "";
+
+  const accessText = escrowOrder
+    ? escrowOrder.status === "escrowed"
+      ? "Locked until the studio approves"
+      : escrowOrder.status === "approved"
+        ? escrowPass && escrowPass.expiresAt > 0
+          ? escrowPass.active
+            ? `Active · expires ${formatUtcDateTime(escrowPass.expiresAt)} UTC`
+            : `Expired on ${formatUtcDateTime(escrowPass.expiresAt)} UTC`
+          : "Active"
+        : "Not granted"
+    : "";
+
+  const badgeKey: "waiting" | "active" | "closed" =
+    escrowOrder?.status === "approved" && escrowPass?.active !== false
+      ? "active"
+      : escrowOrder?.status === "escrowed"
+        ? "waiting"
+        : "closed";
+
+  const cardStatus: DemoOrderStatus =
+    escrowOrder?.status === "approved"
+      ? escrowPass?.active === false
+        ? "declined"
+        : "active"
+      : escrowOrder?.status === "escrowed"
+        ? "paid_awaiting_approval"
+        : "declined";
+
+  const StateIcon =
+    escrowOrder?.status === "approved"
+      ? IdentificationBadgeIcon
+      : escrowOrder?.status === "escrowed"
+        ? HourglassIcon
+        : WarningOctagonIcon;
+
+  const shortId = orderId.length > 20 ? `${orderId.slice(0, 12)}…${orderId.slice(-6)}` : orderId;
+
+  return (
+    <div className="gr-page">
+      <header className="gr-nav-wrap">
+        <nav className="gr-nav" aria-label="Receipt">
+          <Link to="/" onNavigate={onNavigate} className="gr-brand">
+            <BrandMark />
+            Grantis
+          </Link>
+          <span className="gr-eyebrow gr-mono" style={{ justifySelf: "center" }}>
+            /r/{shortId}
+          </span>
+          <div className="gr-nav-actions">
+            <Link to="/app/studio" onNavigate={onNavigate} className="gr-btn-ghost">
+              Studio Queue
+            </Link>
+          </div>
+        </nav>
+      </header>
+
+      <main className="gr-surface-narrow">
+        <RouteBreadcrumbs
+          items={[
+            { label: "Grantis", to: "/" },
+            { label: "Receipts", to: "/r" },
+            { label: shortId },
+          ]}
+          backTo="/r"
+          backLabel="Open another receipt"
+          onNavigate={onNavigate}
+        />
+
+        {loading ? (
+          <div className="gr-plate" data-level="2" style={{ padding: 28 }}>
+            <h1 className="gr-display gr-display-md" style={{ marginBottom: 10 }}>
+              Loading receipt…
+            </h1>
+            <p className="gr-lead" style={{ fontSize: 14, marginBottom: 0 }}>
+              Reading escrow order <span className="gr-mono">{shortId}</span> from Stellar Testnet.
+            </p>
+          </div>
+        ) : readError ? (
+          <div className="gr-plate" data-level="2" style={{ padding: 28 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <span className="gr-state" data-state="closed">
+                <WarningOctagonIcon size={16} weight="regular" aria-hidden="true" />
+                Status unavailable
+              </span>
+            </div>
+            <h1 className="gr-display gr-display-md" style={{ marginBottom: 10 }}>
+              Can&rsquo;t check right now
+            </h1>
+            <p className="gr-lead" style={{ fontSize: 14, marginBottom: 18 }}>
+              We could not reach Stellar Testnet to read order <span className="gr-mono">{shortId}</span>.
+              Access is never shown as active or inactive when a check fails.
+            </p>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+              <button
+                type="button"
+                className="gr-btn-copper"
+                onClick={() => void loadEscrowOrder(false)}
+              >
+                Try again
+              </button>
+              <a
+                href={STELLAR_EXPERT_CONTRACT_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="gr-inline-link"
+              >
+                View contract on stellar.expert{" "}
+                <ArrowSquareOutIcon size={13} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+        ) : notFound || !escrowOrder ? (
+          <div className="gr-plate" data-level="2" style={{ padding: 28 }}>
+            <h1 className="gr-display gr-display-md" style={{ marginBottom: 10 }}>
+              Receipt not found.
+            </h1>
+            <p className="gr-lead" style={{ fontSize: 14, marginBottom: 18 }}>
+              Order <span className="gr-mono">{shortId}</span> was not found on the Stellar escrow
+              contract.
+            </p>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+              <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-copper">
+                Open /@studio
+              </Link>
+              <a
+                href={STELLAR_EXPERT_CONTRACT_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="gr-inline-link"
+              >
+                View contract on stellar.expert{" "}
+                <ArrowSquareOutIcon size={13} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+        ) : (
+          <>
+            <QrPassCard
+              key={`${orderId}-${cardStatus}`}
+              orderId={orderId}
+              handle="studio"
+              buyerWallet={escrowOrder.beneficiary}
+              status={cardStatus}
+              sourceChainLabel="Stellar Testnet"
+              amountUsdc="10"
+              isDemo={false}
+              passExpiresAt={
+                escrowPass?.expiresAt
+                  ? new Date(escrowPass.expiresAt * 1000).toISOString()
+                  : null
+              }
+              onRefreshOrder={() => loadEscrowOrder(true)}
+              onCustomLiveCheck={handleCustomLiveCheck}
+            />
+
+            <div className="gr-plate" data-level="2" style={{ padding: 28, marginTop: 18 }}>
+              <div className="gr-demo-banner">
+                Live escrow order · read directly from Stellar Testnet
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 12,
+                  flexWrap: "wrap",
+                  marginBottom: 12,
+                }}
+              >
+                <span className="gr-eyebrow gr-mono">{shortId}</span>
+                <span className="gr-state" data-state={badgeKey}>
+                  <StateIcon size={16} weight="regular" aria-hidden="true" />
+                  {headline}
+                </span>
+              </div>
+
+              <h1 className="gr-display gr-display-md" style={{ marginBottom: 8 }}>
+                {headline}
+              </h1>
+              <p className="gr-lead" style={{ fontSize: 14.5, marginBottom: 20 }}>
+                {escrowOrder.status === "escrowed"
+                  ? isPastDeadline
+                    ? "The 24-hour approval deadline has passed. Anyone can claim the full 10 USDC refund back to the buyer wallet."
+                    : "Your 10 USDC is held in escrow on Stellar Testnet. The pass stays locked until the studio approves. Refreshing automatically every 5 seconds."
+                  : escrowOrder.status === "approved"
+                    ? "The studio approved this order. The 10 USDC was released to the studio and your 30-day pass is recorded on Stellar Testnet."
+                    : isExpiredRefund
+                      ? "The approval deadline passed without studio approval. The full 10 USDC was returned to the buyer wallet and no pass was granted."
+                      : "The studio declined this order. The full 10 USDC was returned to the buyer wallet and no pass was granted."}
+              </p>
+
+              <dl className="gr-receipt-dl">
+                <div className="gr-receipt-dl-row">
+                  <dt>Payment</dt>
+                  <dd>{paymentText}</dd>
+                </div>
+                <div className="gr-receipt-dl-row">
+                  <dt>Access</dt>
+                  <dd>{accessText}</dd>
+                </div>
+                <div className="gr-receipt-dl-row">
+                  <dt>Approval deadline</dt>
+                  <dd style={{ fontSize: 13 }}>
+                    {formatUtcDateTime(escrowOrder.approvalDeadline)} UTC
+                  </dd>
+                </div>
+              </dl>
+
+              {actionMessage && (
+                <div
+                  role="status"
+                  style={{
+                    marginTop: 14,
+                    padding: "10px 12px",
+                    border: "1px solid #39362e",
+                    background: "#151411",
+                    color: "#e8d2ad",
+                    fontSize: 13,
+                  }}
+                >
+                  {actionMessage}
+                </div>
+              )}
+
+              {actionError && (
+                <div
+                  role="alert"
+                  style={{
+                    marginTop: 14,
+                    padding: "10px 12px",
+                    border: "1px solid #8a4b3f",
+                    background: "#1c1311",
+                    color: "#f4cfc5",
+                    fontSize: 13,
+                  }}
+                >
+                  {actionError}
+                </div>
+              )}
+
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 20 }}>
+                {isPastDeadline && (
+                  <button
+                    type="button"
+                    className="gr-btn-copper"
+                    disabled={claimingRefund}
+                    onClick={() => void handleClaimRefund()}
+                  >
+                    {claimingRefund ? "Waiting for wallet…" : "Claim refund"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={isPastDeadline ? "gr-btn-ghost" : "gr-btn-copper"}
+                  onClick={copyLink}
+                >
+                  {copied ? <CheckIcon size={15} weight="regular" /> : <CopyIcon size={15} weight="regular" />}
+                  {copied ? "Copied receipt link" : "Copy receipt link"}
+                </button>
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  gap: 16,
+                  flexWrap: "wrap",
+                  marginTop: 18,
+                  fontSize: 13,
+                }}
+              >
+                <a
+                  href={STELLAR_EXPERT_CONTRACT_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="gr-inline-link"
+                >
+                  Escrow contract (stellar.expert){" "}
+                  <ArrowSquareOutIcon size={13} aria-hidden="true" />
+                </a>
+                {localRec?.openTxHash && (
+                  <a
+                    href={stellarExpertTxUrl(localRec.openTxHash)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="gr-inline-link"
+                  >
+                    Payment tx <ArrowSquareOutIcon size={13} aria-hidden="true" />
+                  </a>
+                )}
+                {localRec?.resolveTxHash && (
+                  <a
+                    href={stellarExpertTxUrl(localRec.resolveTxHash)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="gr-inline-link"
+                  >
+                    {escrowOrder.status === "approved" ? "Approval tx" : "Refund tx"}{" "}
+                    <ArrowSquareOutIcon size={13} aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+
+              <details
+                style={{
+                  marginTop: 22,
+                  padding: "12px 14px",
+                  border: "1px solid #39362e",
+                  borderRadius: "2px",
+                  background: "#0e0e0c",
+                }}
+              >
+                <summary
+                  style={{
+                    cursor: "pointer",
+                    fontSize: 13,
+                    fontWeight: 500,
+                    color: "#e8d2ad",
+                  }}
+                >
+                  Verify code, hashes, and technical details
+                </summary>
+                <div style={{ marginTop: 14, display: "grid", gap: 12 }}>
+                  <dl className="gr-receipt-dl" style={{ margin: 0 }}>
+                    <div className="gr-receipt-dl-row">
+                      <dt>Order key</dt>
+                      <dd className="gr-mono" style={{ wordBreak: "break-all" }}>{escrowOrder.orderKeyHex}</dd>
+                    </div>
+                    <div className="gr-receipt-dl-row">
+                      <dt>Escrow contract</dt>
+                      <dd className="gr-mono" style={{ wordBreak: "break-all" }}>{ESCROW_CONTRACT_ID}</dd>
+                    </div>
+                    <div className="gr-receipt-dl-row">
+                      <dt>Buyer / beneficiary</dt>
+                      <dd className="gr-mono" style={{ wordBreak: "break-all" }}>{escrowOrder.beneficiary}</dd>
+                    </div>
+                    <div className="gr-receipt-dl-row">
+                      <dt>Studio</dt>
+                      <dd className="gr-mono" style={{ wordBreak: "break-all" }}>{escrowOrder.studio}</dd>
+                    </div>
+                    <div className="gr-receipt-dl-row">
+                      <dt>Exact units</dt>
+                      <dd className="gr-mono">{escrowOrder.amountUnits.toString()} stroops (7 decimals)</dd>
+                    </div>
+                    <div className="gr-receipt-dl-row">
+                      <dt>Opened at</dt>
+                      <dd style={{ fontSize: 13 }}>{formatUtcDateTime(escrowOrder.openedAt)} UTC</dd>
+                    </div>
+                    {escrowOrder.resolvedAt > 0 && (
+                      <div className="gr-receipt-dl-row">
+                        <dt>Resolved at</dt>
+                        <dd style={{ fontSize: 13 }}>{formatUtcDateTime(escrowOrder.resolvedAt)} UTC</dd>
+                      </div>
+                    )}
+                  </dl>
+                </div>
+              </details>
+
+              <p style={{ margin: "16px 0 0", fontSize: 12, color: "var(--ink-muted)" }}>
+                Anyone with this link can view this receipt. It cannot grant access by itself.
+              </p>
+            </div>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export function PublicReceiptPage(props: PublicReceiptPageProps) {
+  if (props.orderId.startsWith("esc_")) {
+    return <EscrowReceiptPage {...props} />;
+  }
+  return <ApiOrDemoReceiptPage orderId={props.orderId} onNavigate={props.onNavigate} />;
+}
+
+function ApiOrDemoReceiptPage({ orderId, onNavigate }: { orderId: string; onNavigate: (to: string) => void }) {
   const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "").trim().replace(/\/+$/, "");
   const [order, setOrder] = useState<DemoOrder | null>(() => findDemoOrder(orderId));
   const [passExpiresAt, setPassExpiresAt] = useState<string | null>(null);

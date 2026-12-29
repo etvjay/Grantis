@@ -40,9 +40,21 @@ const server = () => new rpc.Server(STELLAR_TESTNET_RPC_URL);
 const addr = (a: string) => new Address(a).toScVal();
 const u64 = (v: bigint) => nativeToScVal(v, { type: "u64" });
 const i128 = (v: bigint) => nativeToScVal(v, { type: "i128" });
+function hexToBytes(hex: string): Uint8Array {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i += 1) {
+    out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
 const bytes32 = (hex: string) => {
   if (!/^[0-9a-f]{64}$/.test(hex)) throw new Error("Invalid order key.");
-  return xdr.ScVal.scvBytes(Buffer.from(hex, "hex"));
+  return nativeToScVal(hexToBytes(hex), { type: "bytes" });
 };
 
 export function newOrderKeyHex(): string {
@@ -164,8 +176,11 @@ export async function listRecentEscrowOrderKeys(studio: string): Promise<string[
   const keys: string[] = [];
   let page = await s.getEvents({ startLedger: Math.max(1, sequence - 9_000), filters, limit: 100 });
   for (;;) {
-    for (const e of page.events) keys.push(Buffer.from(scValToNative(e.topic[1])).toString("hex"));
-    if (page.events.length < 100) break;
+    for (const e of page.events) {
+      const rawTopic = scValToNative(e.topic[1]);
+      if (rawTopic instanceof Uint8Array) keys.push(bytesToHex(rawTopic));
+    }
+    if (!page.cursor || page.events.length < 100) break;
     page = await s.getEvents({ cursor: page.cursor, filters, limit: 100 });
   }
   return [...new Set(keys)].reverse();

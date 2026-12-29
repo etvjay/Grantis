@@ -12,8 +12,15 @@ import {
   type EvmChainKey,
 } from "../wallets/evmWallet";
 import { getPrivyOnboardingConfig } from "../wallets/privyOnboarding";
+import { openEscrowOrder } from "../wallets/escrowClient";
+import type { FreighterSession } from "../wallets/freighterWallet";
+import {
+  formatStellarEscrowError,
+  getConfiguredStudioStellarAddress,
+  saveLocalEscrowRecord,
+} from "../state/escrowStore";
 
-type CheckoutChainKey = "base-sepolia" | "avalanche-fuji" | "ethereum-sepolia" | "stellar-testnet";
+type CheckoutChainKey = "stellar-testnet" | "base-sepolia" | "avalanche-fuji" | "ethereum-sepolia";
 
 interface CheckoutChainOption {
   key: CheckoutChainKey;
@@ -23,14 +30,13 @@ interface CheckoutChainOption {
 }
 
 const CHECKOUT_CHAINS: readonly CheckoutChainOption[] = [
+  { key: "stellar-testnet", label: "Stellar Testnet (native USDC)", gasAsset: "test XLM", isStellar: true },
   { key: "base-sepolia", label: "Base Sepolia (Chain ID 84532)", gasAsset: "test ETH", isStellar: false },
   { key: "avalanche-fuji", label: "Avalanche Fuji (Chain ID 43113)", gasAsset: "test AVAX", isStellar: false },
   { key: "ethereum-sepolia", label: "Ethereum Sepolia (Chain ID 11155111)", gasAsset: "test ETH", isStellar: false },
-  { key: "stellar-testnet", label: "Stellar Testnet (native USDC)", gasAsset: "test XLM", isStellar: true },
 ];
 
 const EVM_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
-const STELLAR_ADDRESS_RE = /^G[A-Z2-7]{55}$/;
 
 interface CreateOrderResponse {
   order?: { id: string };
@@ -53,6 +59,7 @@ interface PublicCheckoutPageProps {
   onNavigate: (to: string) => void;
   connectedWallet: string | null;
   freighterAddress: string | null;
+  freighterSession: FreighterSession | null;
   onConnectEvm: () => void;
   onConnectFreighter: () => void;
 }
@@ -62,44 +69,56 @@ export function PublicCheckoutPage({
   onNavigate,
   connectedWallet,
   freighterAddress,
+  freighterSession,
   onConnectEvm,
   onConnectFreighter,
 }: PublicCheckoutPageProps) {
   const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "").trim().replace(/\/+$/, "");
-  const [chainKey, setChainKey] = useState<CheckoutChainKey>("base-sepolia");
+  const [chainKey, setChainKey] = useState<CheckoutChainKey>("stellar-testnet");
   const [recipient, setRecipient] = useState(connectedWallet ?? "");
-  const [stellarPayer, setStellarPayer] = useState(freighterAddress ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [stepMessage, setStepMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const privy = getPrivyOnboardingConfig();
+  const studioConfig = getConfiguredStudioStellarAddress();
 
   useEffect(() => {
     if (connectedWallet) setRecipient(connectedWallet);
   }, [connectedWallet]);
 
-  useEffect(() => {
-    if (freighterAddress) setStellarPayer(freighterAddress);
-  }, [freighterAddress]);
-
   const chain = CHECKOUT_CHAINS.find((c) => c.key === chainKey) ?? CHECKOUT_CHAINS[0];
   const isKnownStudio = handle === "studio" || handle === "pilot";
 
   const trimmedRecipient = recipient.trim();
-  const trimmedStellar = stellarPayer.trim();
   const isValidRecipient = EVM_ADDRESS_RE.test(trimmedRecipient);
-  const isValidStellar = STELLAR_ADDRESS_RE.test(trimmedStellar);
+  const isSameAccountAsStudio = Boolean(
+    chain.isStellar &&
+      freighterAddress &&
+      studioConfig.address &&
+      freighterAddress === studioConfig.address,
+  );
+  const isWrongStellarNetwork = Boolean(
+    chain.isStellar && freighterSession && !freighterSession.isTestnet,
+  );
 
   const canPay = chain.isStellar
-    ? Boolean(freighterAddress && isValidStellar && isValidRecipient)
+    ? Boolean(
+        studioConfig.address &&
+          freighterSession &&
+          freighterAddress &&
+          freighterSession.isTestnet &&
+          !isSameAccountAsStudio,
+      )
     : Boolean(connectedWallet && isValidRecipient && apiBase);
 
   const validationError = chain.isStellar
-    ? trimmedStellar && !isValidStellar
-      ? "Enter a valid Stellar G-account address (56 characters starting with G)."
-      : trimmedRecipient && !isValidRecipient
-        ? "Enter a valid EVM address (0x followed by 40 hex characters) for the pass recipient."
-        : null
+    ? !studioConfig.address
+      ? studioConfig.reason
+      : isWrongStellarNetwork
+        ? "Switch your Stellar wallet to Testnet, then reconnect before paying."
+        : isSameAccountAsStudio
+          ? "Buyer and studio must be different Stellar accounts."
+          : null
     : trimmedRecipient && !isValidRecipient
       ? "Enter a valid EVM address (0x followed by 40 hex characters)."
       : null;
@@ -189,23 +208,47 @@ export function PublicCheckoutPage({
     }
   }
 
-  function handleStellarPayNotice() {
+  async function handleStellarPay() {
     setError(null);
-    if (!freighterAddress) {
+    setStepMessage(null);
+    if (!studioConfig.address) {
+      setError(studioConfig.reason);
+      return;
+    }
+    if (!freighterSession || !freighterAddress) {
       onConnectFreighter();
       return;
     }
-    if (!isValidStellar) {
-      setError("Connect a valid Stellar Testnet G-account wallet before continuing.");
+    if (!freighterSession.isTestnet) {
+      setError("Switch your Stellar wallet to Testnet, then reconnect before paying.");
       return;
     }
-    if (!isValidRecipient) {
-      setError("Enter a valid EVM address (0x…) to receive your pass after studio approval.");
+    if (freighterSession.address === studioConfig.address) {
+      setError("Buyer and studio must be different Stellar accounts.");
       return;
     }
-    setStepMessage(
-      "Direct Stellar Testnet checkout creates a real Soroban escrow transfer. Use the live Stellar contract in Docs → Contracts or pay from Base Sepolia, Avalanche Fuji, or Ethereum Sepolia via CCTP V2 above.",
-    );
+
+    setSubmitting(true);
+    setStepMessage("Waiting for wallet…");
+    try {
+      const { orderKeyHex, txHash } = await openEscrowOrder({
+        buyer: freighterSession.address,
+        studio: studioConfig.address,
+      });
+      saveLocalEscrowRecord({
+        orderKeyHex,
+        buyer: freighterSession.address,
+        studio: studioConfig.address,
+        openTxHash: txHash,
+        createdAt: new Date().toISOString(),
+      });
+      onNavigate(`/r/esc_${orderKeyHex}`);
+    } catch (e) {
+      setStepMessage(null);
+      setError(formatStellarEscrowError(e, "payment"));
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -305,31 +348,31 @@ export function PublicCheckoutPage({
               </select>
             </div>
 
-            {chain.isStellar && (
+            {chain.isStellar ? (
               <div className="gr-field">
                 <label htmlFor="gr-stellar-payer">Stellar Testnet wallet (G-account)</label>
                 <input
                   id="gr-stellar-payer"
                   className="gr-input gr-mono"
-                  value={stellarPayer}
-                  onChange={(e) => setStellarPayer(e.target.value)}
-                  placeholder="G..."
+                  value={freighterAddress ?? ""}
+                  readOnly
+                  placeholder="Connect your Stellar Testnet wallet below"
+                  autoComplete="off"
+                />
+              </div>
+            ) : (
+              <div className="gr-field">
+                <label htmlFor="gr-recipient">Pass recipient on Avalanche Fuji</label>
+                <input
+                  id="gr-recipient"
+                  className="gr-input gr-mono"
+                  value={recipient}
+                  onChange={(e) => setRecipient(e.target.value)}
+                  placeholder="0x..."
                   autoComplete="off"
                 />
               </div>
             )}
-
-            <div className="gr-field">
-              <label htmlFor="gr-recipient">Pass recipient on Avalanche Fuji</label>
-              <input
-                id="gr-recipient"
-                className="gr-input gr-mono"
-                value={recipient}
-                onChange={(e) => setRecipient(e.target.value)}
-                placeholder="0x..."
-                autoComplete="off"
-              />
-            </div>
 
             {validationError && (
               <p
@@ -365,12 +408,14 @@ export function PublicCheckoutPage({
               </div>
               <div className="gr-receipt-dl-row">
                 <dt>Pass delivered on</dt>
-                <dd>Avalanche Fuji after approval</dd>
+                <dd>{chain.isStellar ? "Stellar Testnet after approval" : "Avalanche Fuji after approval"}</dd>
               </div>
             </dl>
 
             <div className="gr-transfer-notice">
-              You pay now, and the studio approves before your pass starts. Refunds are not automatic yet.
+              {chain.isStellar
+                ? "Your 10 USDC is held in escrow. If the studio declines, you get it all back. If they don't answer within 24 hours, you can claim it back."
+                : "You pay now, and the studio approves before your pass starts. Refunds are not automatic yet."}
             </div>
 
             {stepMessage && (
@@ -407,23 +452,23 @@ export function PublicCheckoutPage({
 
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {chain.isStellar ? (
-                <>
-                  <button
-                    type="button"
-                    className="gr-btn-copper gr-btn-copper-lg"
-                    onClick={handleStellarPayNotice}
-                    disabled={submitting || (Boolean(trimmedStellar) && !isValidStellar) || (Boolean(trimmedRecipient) && !isValidRecipient)}
-                  >
-                    {freighterAddress ? "Continue with Stellar Testnet" : "Connect Stellar wallet"}
-                    <ArrowRightIcon size={16} weight="regular" aria-hidden="true" />
-                  </button>
-                  <button type="button" className="gr-btn-ghost" onClick={onConnectFreighter}>
-                    <WalletIcon size={16} weight="regular" aria-hidden="true" />
-                    {freighterAddress
-                      ? `Stellar connected: ${freighterAddress.slice(0, 6)}…${freighterAddress.slice(-4)}`
+                <button
+                  type="button"
+                  className="gr-btn-copper gr-btn-copper-lg"
+                  onClick={() => void handleStellarPay()}
+                  disabled={
+                    submitting ||
+                    !studioConfig.address ||
+                    (Boolean(freighterAddress) && !canPay)
+                  }
+                >
+                  {submitting
+                    ? "Waiting for wallet…"
+                    : freighterAddress
+                      ? "Pay 10 USDC"
                       : "Connect Stellar wallet"}
-                  </button>
-                </>
+                  <ArrowRightIcon size={16} weight="regular" aria-hidden="true" />
+                </button>
               ) : (
                 <>
                   <button
