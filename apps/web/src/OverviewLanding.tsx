@@ -112,7 +112,7 @@ const PROOF_ROWS = [
 const FAQ_ITEMS = [
   {
     q: "Why does paying not give instant access?",
-    a: "Wallet payments settle immediately and cannot place a card hold. Grantis holds access approval until the studio confirms, so no one gets in by mistake and no buyer pays twice while waiting.",
+    a: "Your payment is held in escrow until the studio says yes. If they approve, your pass starts. If they decline, you get your money back. For now, this applies to Stellar payments only.",
   },
   {
     q: "What if the studio declines an order?",
@@ -141,77 +141,8 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
         <MarketingHeader onNavigate={onNavigate} onJump={jumpTo} />
 
         {/* 1 · HERO — clear in 5 seconds */}
-        <div className="gr-hero-split">
-          <div className="gr-hero-copy-col">
-            <span className="gr-eyebrow">Stellar Testnet prototype</span>
-
-            <h1 className="gr-display gr-display-xl">
-              Paid is not
-              <br />
-              granted.
-            </h1>
-
-            <p className="gr-lead">
-              A buyer pays 10 USDC. The money is held in escrow and the pass stays locked until the
-              studio approves. If they decline, the buyer gets it all back.
-            </p>
-
-            <div className="gr-hero-actions">
-              <Link
-                to={APPROVED_RECEIPT_PATH}
-                onNavigate={onNavigate}
-                className="gr-btn-light gr-btn-light-lg"
-              >
-                See a live receipt
-              </Link>
-              <Link to="/@studio" onNavigate={onNavigate} className="gr-text-link">
-                Try the checkout
-              </Link>
-            </div>
-
-            <div className="gr-receipt-sample" aria-label="Example receipt preview">
-              <div className="gr-receipt-sample-head">
-                <span className="gr-mono">@studio · 10 USDC</span>
-                <button
-                  type="button"
-                  className="gr-text-link"
-                  style={{ fontSize: 12 }}
-                  onClick={() => setPreviewApproved((v) => !v)}
-                >
-                  {previewApproved ? "Back to waiting" : "See it approved"}
-                </button>
-              </div>
-
-              <div className="gr-receipt-sample-row">
-                <div>
-                  <span className="gr-state" data-state="settled">
-                    Payment received
-                  </span>
-                </div>
-                <span className="gr-receipt-sample-note">10 USDC landed on Stellar</span>
-              </div>
-
-              <div className="gr-receipt-sample-row">
-                <div>
-                  <span
-                    className="gr-state"
-                    data-state={previewApproved ? "active" : "waiting"}
-                  >
-                    {previewApproved
-                      ? "Approved · 30-day pass active"
-                      : "Waiting for studio approval"}
-                  </span>
-                </div>
-                <span className="gr-receipt-sample-note">
-                  {previewApproved
-                    ? "Buyer can now enter"
-                    : "No need to pay again"}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <figure className="gr-hero-media-col">
+        <section className="gr-hero-split">
+          <figure className="gr-hero-media-col" aria-hidden="true">
             <img
               src="/scene-hero.webp"
               alt=""
@@ -220,7 +151,80 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               decoding="async"
             />
           </figure>
-        </div>
+
+          <div className="gr-hero-inner">
+            <div className="gr-hero-copy-col">
+              <span className="gr-eyebrow">Stellar Testnet prototype</span>
+
+              <h1 className="gr-display gr-display-xl">
+                Paid is not
+                <br />
+                granted.
+              </h1>
+
+              <p className="gr-lead">
+                A buyer pays 10 USDC. The money is held in escrow and the pass stays locked until
+                the studio approves. If they decline, the buyer gets it all back.
+              </p>
+
+              <div className="gr-hero-actions">
+                <Link
+                  to={APPROVED_RECEIPT_PATH}
+                  onNavigate={onNavigate}
+                  className="gr-btn-light gr-btn-light-lg"
+                >
+                  See a live receipt
+                </Link>
+                <Link to="/@studio" onNavigate={onNavigate} className="gr-text-link">
+                  Try the checkout
+                </Link>
+              </div>
+            </div>
+
+            <div className="gr-hero-card-col">
+              <div className="gr-receipt-sample" aria-label="Example receipt preview">
+                <div className="gr-receipt-sample-head">
+                  <span className="gr-mono">@studio · 10 USDC</span>
+                  <button
+                    type="button"
+                    className="gr-text-link"
+                    style={{ fontSize: 12 }}
+                    onClick={() => setPreviewApproved((v) => !v)}
+                  >
+                    {previewApproved ? "Back to waiting" : "See it approved"}
+                  </button>
+                </div>
+
+                <div className="gr-receipt-sample-row">
+                  <div>
+                    <span className="gr-state" data-state="settled">
+                      Payment received
+                    </span>
+                  </div>
+                  <span className="gr-receipt-sample-note">
+                    {previewApproved ? "10 USDC paid to the studio" : "10 USDC held in escrow"}
+                  </span>
+                </div>
+
+                <div className="gr-receipt-sample-row">
+                  <div>
+                    <span
+                      className="gr-state"
+                      data-state={previewApproved ? "active" : "waiting"}
+                    >
+                      {previewApproved
+                        ? "Approved · 30-day pass active"
+                        : "Waiting for studio approval"}
+                    </span>
+                  </div>
+                  <span className="gr-receipt-sample-note">
+                    {previewApproved ? "Buyer can now enter" : "No need to pay again"}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
 
         {/* 2 · HOW IT WORKS — 3 plain steps */}
         <section id="solution" className="gr-band gr-band-a">
