@@ -1,9 +1,21 @@
-import { ESCROW_CONTRACT_ID } from "../wallets/escrowClient";
+import { ESCROW_CONTRACT_ID, type EscrowOrderTxHashes } from "../wallets/escrowClient";
+import { STELLAR_ADDRESS_RE, resolveStudioStellarAddress } from "./escrowRules";
 
-export const STELLAR_ADDRESS_RE = /^G[A-Z2-7]{55}$/;
+export { STELLAR_ADDRESS_RE };
 export const ESCROW_KEY_HEX_RE = /^[0-9a-f]{64}$/;
 
 export const STELLAR_EXPERT_CONTRACT_URL = `https://stellar.expert/explorer/testnet/contract/${ESCROW_CONTRACT_ID}`;
+
+export const KNOWN_ESCROW_TX_HASHES: Readonly<Record<string, EscrowOrderTxHashes>> = {
+  "0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e": {
+    openTxHash: "fa7a9fbe9b676d1bf9d349056997df344df2b7888981d01b4a53bffd7821b073",
+    approvalTxHash: "8f37015e9ad8c8f2c6f0fe43a772b6900e3c6b22a9078e67e6f79aa53c97ff4a",
+  },
+  de556577c355182427eb2cbd71456e4f8af8d4abbd345405e6f769fc578387f6: {
+    openTxHash: "9edb5a554589ebd2ebb47d4b14d0f180ea393a3e7354152a0b777a617e74881c",
+    refundTxHash: "2a6dcbee7b5314a14f3f2ef27ecfb68f16becdc4619176a77a49b1d140ed28cc",
+  },
+};
 
 export function stellarExpertTxUrl(txHash: string): string {
   return `https://stellar.expert/explorer/testnet/tx/${encodeURIComponent(txHash)}`;
@@ -12,30 +24,19 @@ export function stellarExpertTxUrl(txHash: string): string {
 export function getConfiguredStudioStellarAddress(): {
   address: string | null;
   reason: string | null;
+  isDefault: boolean;
 } {
-  const raw = (import.meta.env.VITE_STUDIO_STELLAR_ADDRESS ?? "").trim();
-  if (!raw) {
-    return {
-      address: null,
-      reason: "Stellar checkout is disabled: VITE_STUDIO_STELLAR_ADDRESS is not set.",
-    };
-  }
-  if (!STELLAR_ADDRESS_RE.test(raw)) {
-    return {
-      address: null,
-      reason:
-        "Stellar checkout is disabled: VITE_STUDIO_STELLAR_ADDRESS is not a valid Stellar G-account address.",
-    };
-  }
-  return { address: raw, reason: null };
+  return resolveStudioStellarAddress(import.meta.env.VITE_STUDIO_STELLAR_ADDRESS);
 }
 
 export {
+  DEFAULT_STUDIO_STELLAR_ADDRESS,
   STELLAR_USDC_SAC,
   TEN_USDC,
   formatStellarEscrowError,
   isValidStudioEscrowOrder,
   isWalletCancellationError,
+  resolveStudioStellarAddress,
   validateStudioEscrowOrder,
   type EscrowOrderValidation,
   type ValidatableEscrowOrder,

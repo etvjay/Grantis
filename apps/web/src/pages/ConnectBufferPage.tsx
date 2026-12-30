@@ -146,13 +146,7 @@ export function ConnectBufferPage({
                 </>
               )}
             </div>
-          ) : (
-            <div className="gr-tech-note" style={{ marginBottom: 16 }}>
-              <strong>Privy embedded sign-in (Google / email / passkey):</strong> Set{" "}
-              <span className="gr-mono">VITE_PRIVY_APP_ID</span> to enable live embedded EVM wallets.
-              Studio Stellar signing uses Varial (formerly Freighter).
-            </div>
-          )}
+          ) : null}
 
           <button
             type="button"

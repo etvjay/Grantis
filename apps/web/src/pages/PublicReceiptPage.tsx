@@ -21,13 +21,16 @@ import { Link } from "../routing/router";
 import {
   ESCROW_CONTRACT_ID,
   getEscrowOrder,
+  getEscrowOrderTxHashes,
   getEscrowPass,
   refundExpiredEscrowOrder,
+  type EscrowOrderTxHashes,
   type EscrowOrderView,
 } from "../wallets/escrowClient";
 import type { FreighterSession } from "../wallets/freighterWallet";
 import {
   ESCROW_KEY_HEX_RE,
+  KNOWN_ESCROW_TX_HASHES,
   STELLAR_EXPERT_CONTRACT_URL,
   formatStellarEscrowError,
   formatUtcDateTime,
@@ -255,6 +258,7 @@ function EscrowReceiptPage({
   const [copied, setCopied] = useState(false);
   const [nowUnix, setNowUnix] = useState(() => Math.floor(Date.now() / 1000));
   const [localVersion, setLocalVersion] = useState(0);
+  const [eventTxHashes, setEventTxHashes] = useState<EscrowOrderTxHashes>({});
   const requestSeqRef = useRef(0);
 
   const loadEscrowOrder = useCallback(
@@ -522,8 +526,31 @@ function EscrowReceiptPage({
     }
   }, [escrowKeyHex, studioConfig.address]);
 
+  useEffect(() => {
+    setEventTxHashes({});
+    if (!isValidKey || !escrowOrder) return;
+    let cancelled = false;
+    void getEscrowOrderTxHashes(escrowKeyHex)
+      .then((hashes) => {
+        if (!cancelled) setEventTxHashes(hashes);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [escrowKeyHex, escrowOrder?.status, isValidKey]);
+
   void localVersion;
   const localRec = isValidKey ? getLocalEscrowRecord(escrowKeyHex) : null;
+  const knownTx = isValidKey ? KNOWN_ESCROW_TX_HASHES[escrowKeyHex] : undefined;
+  const resolvedOpenTxHash =
+    eventTxHashes.openTxHash ?? localRec?.openTxHash ?? knownTx?.openTxHash;
+  const resolvedOutcomeTxHash =
+    escrowOrder?.status === "approved"
+      ? (eventTxHashes.approvalTxHash ?? localRec?.resolveTxHash ?? knownTx?.approvalTxHash)
+      : escrowOrder?.status === "refunded"
+        ? (eventTxHashes.refundTxHash ?? localRec?.resolveTxHash ?? knownTx?.refundTxHash)
+        : undefined;
 
   const isExpiredRefund = Boolean(
     escrowOrder &&
@@ -735,9 +762,9 @@ function EscrowReceiptPage({
                 Escrow contract (stellar.expert){" "}
                 <ArrowSquareOutIcon size={13} aria-hidden="true" />
               </a>
-              {localRec?.openTxHash && (
+              {resolvedOpenTxHash && (
                 <a
-                  href={stellarExpertTxUrl(localRec.openTxHash)}
+                  href={stellarExpertTxUrl(resolvedOpenTxHash)}
                   target="_blank"
                   rel="noreferrer"
                   className="gr-inline-link"
@@ -916,9 +943,9 @@ function EscrowReceiptPage({
                   Escrow contract (stellar.expert){" "}
                   <ArrowSquareOutIcon size={13} aria-hidden="true" />
                 </a>
-                {localRec?.openTxHash && (
+                {resolvedOpenTxHash && (
                   <a
-                    href={stellarExpertTxUrl(localRec.openTxHash)}
+                    href={stellarExpertTxUrl(resolvedOpenTxHash)}
                     target="_blank"
                     rel="noreferrer"
                     className="gr-inline-link"
@@ -926,9 +953,9 @@ function EscrowReceiptPage({
                     Payment tx <ArrowSquareOutIcon size={13} aria-hidden="true" />
                   </a>
                 )}
-                {localRec?.resolveTxHash && (
+                {resolvedOutcomeTxHash && (
                   <a
-                    href={stellarExpertTxUrl(localRec.resolveTxHash)}
+                    href={stellarExpertTxUrl(resolvedOutcomeTxHash)}
                     target="_blank"
                     rel="noreferrer"
                     className="gr-inline-link"

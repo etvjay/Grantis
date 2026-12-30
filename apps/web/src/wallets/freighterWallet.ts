@@ -1,4 +1,6 @@
 import {
+  WatchWalletChanges,
+  getAddress,
   getNetwork,
   isConnected,
   requestAccess,
@@ -39,6 +41,56 @@ export async function connectFreighterWallet(): Promise<FreighterSession> {
     network: net.network,
     networkPassphrase: net.networkPassphrase,
     isTestnet,
+  };
+}
+
+export async function readCurrentFreighterSession(): Promise<FreighterSession | null> {
+  try {
+    const [addrRes, netRes] = await Promise.all([getAddress(), getNetwork()]);
+    if (addrRes.error || !addrRes.address || netRes.error) return null;
+    return {
+      address: addrRes.address,
+      network: netRes.network,
+      networkPassphrase: netRes.networkPassphrase,
+      isTestnet: netRes.networkPassphrase === STELLAR_TESTNET_PASSPHRASE,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function watchFreighterAccountChanges(
+  onUpdate: (session: FreighterSession | null) => void,
+  intervalMs = 2500,
+): () => void {
+  const watcher = new WatchWalletChanges(intervalMs);
+  watcher.watch(({ address, network, networkPassphrase, error }) => {
+    if (error || !address) {
+      onUpdate(null);
+      return;
+    }
+    onUpdate({
+      address,
+      network,
+      networkPassphrase,
+      isTestnet: networkPassphrase === STELLAR_TESTNET_PASSPHRASE,
+    });
+  });
+
+  const handleFocus = () => {
+    void readCurrentFreighterSession().then((session) => {
+      onUpdate(session);
+    });
+  };
+  if (typeof window !== "undefined") {
+    window.addEventListener("focus", handleFocus);
+  }
+
+  return () => {
+    watcher.stop();
+    if (typeof window !== "undefined") {
+      window.removeEventListener("focus", handleFocus);
+    }
   };
 }
 

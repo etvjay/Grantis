@@ -12,7 +12,6 @@ import {
   EVM_TESTNET_CHAINS,
   type EvmChainKey,
 } from "../wallets/evmWallet";
-import { getPrivyOnboardingConfig } from "../wallets/privyOnboarding";
 import {
   newOrderKeyHex,
   openEscrowOrder,
@@ -85,7 +84,6 @@ export function PublicCheckoutPage({
   const [submitting, setSubmitting] = useState(false);
   const [stepMessage, setStepMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const privy = getPrivyOnboardingConfig();
   const studioConfig = getConfiguredStudioStellarAddress();
 
   useEffect(() => {
@@ -573,12 +571,6 @@ export function PublicCheckoutPage({
                     </button>
                   </div>
                 </>
-              )}
-
-              {!privy.configured && (
-                <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--ink-muted)", textAlign: "center" }}>
-                  Email/Google sign-in requires <span className="gr-mono">VITE_PRIVY_APP_ID</span>. Use an EVM or Stellar browser wallet directly.
-                </p>
               )}
             </div>
           </div>

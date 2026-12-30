@@ -36,9 +36,9 @@ export function getPrivyOnboardingConfig(): PrivyOnboardingConfig {
     loginMethods: ["email", "google", "passkey", "wallet"],
     defaultChainId: 84532,
     supportedChainIds: [84532, 43113, 11155111],
-    statusLabel: configured ? "Privy Active" : "Requires VITE_PRIVY_APP_ID",
+    statusLabel: configured ? "Privy Active" : "Not available",
     setupHint: configured
       ? "Email, Google, passkey, or external wallet connects via Privy across Base Sepolia, Avalanche Fuji, and Ethereum Sepolia."
-      : "Set VITE_PRIVY_APP_ID (and optional VITE_PRIVY_CLIENT_ID) to activate real Privy embedded wallets.",
+      : "Use an EVM or Stellar browser wallet directly.",
   };
 }

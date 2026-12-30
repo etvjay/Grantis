@@ -233,7 +233,12 @@ export function QrPassCard({
             <BadgeIcon size={14} weight="regular" aria-hidden="true" />
             {label}
           </span>
-          <span className="gr-mono gr-qr-order">@{handle} · {orderId}</span>
+          <span className="gr-mono gr-qr-order" title={orderId}>
+            @{handle} ·{" "}
+            {orderId.length > 20
+              ? `${orderId.slice(0, 12)}…${orderId.slice(-6)}`
+              : orderId}
+          </span>
         </div>
 
         <h2 className="gr-display gr-qr-title">{headline}</h2>
