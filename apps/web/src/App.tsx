@@ -221,7 +221,7 @@ function AppContent({ privy }: { privy: PrivyBridgeProps | null }) {
                 backLabel="Back to Queue"
                 onNavigate={navigate}
               />
-              <RegistryTab ungrantedPaidCount={1} />
+              <RegistryTab />
             </main>
           </div>
         );

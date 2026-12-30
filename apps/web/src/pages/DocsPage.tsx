@@ -62,7 +62,7 @@ const DOC_SECTIONS: DocSection[] = [
     group: "Concepts",
     title: "How orders and routes work",
     shortDesc:
-      "Trace how one payment lands on Stellar Testnet and how approval grants a 30-day pass on the buyer's chain.",
+      "Trace how one payment lands on Stellar Testnet and how approval grants a 30-day pass (Stellar payments get a pass on Stellar; payments from other chains get a pass on Avalanche Fuji).",
     toc: [
       { id: "pass-destinations", label: "Four live pass destinations" },
       { id: "route-map", label: "Route map and flows" },
@@ -377,9 +377,9 @@ export function DocsPage({
               <div className="gd-callout" id="core-rule">
                 <strong>Paid is not granted.</strong> A buyer pays 10 test USDC from a Stellar
                 wallet or an EVM wallet on Avalanche Fuji, Base Sepolia, or Ethereum Sepolia. The
-                studio receives exact 10.0000000 test USDC on Stellar Testnet. Access stays{" "}
-                <em>Paid · awaiting approval</em> until the studio explicitly approves and issues a
-                30-day pass on the buyer&rsquo;s chain.
+                money is held on Stellar Testnet. Access stays <em>Paid · awaiting approval</em>{" "}
+                until the studio explicitly approves. Stellar payments get a pass on Stellar.
+                Payments from other chains get a pass on Avalanche Fuji.
               </div>
               <p className="gd-p">
                 Every order has one order ID and one public receipt URL (
@@ -413,11 +413,11 @@ export function DocsPage({
                       <td>Studio operator</td>
                       <td>
                         Reviews settled orders in <code>/app/studio</code> and explicitly signs
-                        approval (freighter/passkey on Stellar Testnet).
+                        approval (Varial / Freighter on Stellar Testnet).
                       </td>
                       <td>
-                        Triggers <code>GrantisMultiChainRouter</code> to grant a 30-day pass locally
-                        on Stellar or dispatch via Axelar GMP to the buyer&rsquo;s EVM chain.
+                        Releases escrow and grants a 30-day pass on Stellar for Stellar payments, or
+                        dispatches via Axelar GMP to Avalanche Fuji for other chains.
                       </td>
                     </tr>
                     <tr>
@@ -477,7 +477,7 @@ export function DocsPage({
                     label: "TypeScript SDK",
                     content: (
                       <CodeBlock
-                        label="npm + node (verified against @grantis-stellar/sdk@0.1.0)"
+                        label="npm + node (verified against @grantis-stellar/sdk@0.1.1)"
                         code={`npm install @grantis-stellar/sdk
 
 node --input-type=module -e '
@@ -520,7 +520,7 @@ curl -sS "$API/v1/access/0x000000000000000000000000000000000000dead"`}
                         label="shell"
                         code={`pnpm install
 node scripts/verify-live.mjs   # 29 passed, 0 failed against public testnets
-pnpm test:all                  # protocol (14) + sdk (1) + api (8) + workers (6) + web build`}
+pnpm test:all                  # protocol (15) + sdk (1) + api (11) + workers (6) + web (7) + web build`}
                       />
                     ),
                   },
@@ -548,11 +548,23 @@ pnpm test:all                  # protocol (14) + sdk (1) + api (8) + workers (6)
 
               <h2 className="gd-h2" id="next-step">Next step</h2>
               <p className="gd-p">
-                Open the{" "}
-                <Link to="/r/ord_c15d545bb494" onNavigate={onNavigate} className="gr-inline-link">
-                  live receipt UI
+                Open the live{" "}
+                <Link
+                  to="/r/esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e"
+                  onNavigate={onNavigate}
+                  className="gr-inline-link"
+                >
+                  approved escrow receipt
                 </Link>{" "}
-                to see how buyers view those fields, or read{" "}
+                or{" "}
+                <Link
+                  to="/r/esc_de556577c355182427eb2cbd71456e4f8af8d4abbd345405e6f769fc578387f6"
+                  onNavigate={onNavigate}
+                  className="gr-inline-link"
+                >
+                  declined (refunded) receipt
+                </Link>
+                , or read{" "}
                 <Link to="/docs/paths" onNavigate={onNavigate} className="gr-inline-link">
                   Verify happy and failure paths
                 </Link>{" "}
@@ -565,11 +577,11 @@ pnpm test:all                  # protocol (14) + sdk (1) + api (8) + workers (6)
             <>
               <p className="gd-p">
                 Payment settlement and pass issuance follow two independent tracks linked by one
-                order ID. Buyers settle 10 test USDC into Stellar Testnet via Circle CCTP V2 (or
-                directly from a Stellar wallet). Once the studio approves,{" "}
-                <code>GrantisMultiChainRouter</code> grants the 30-day pass locally on Stellar
-                Testnet or dispatches an approval message via Axelar GMP to the buyer&rsquo;s EVM
-                chain.
+                order ID. Buyers on Stellar Testnet pay into <code>GrantisEscrowRouter</code>, which
+                holds 10 USDC until the studio approves or declines (with a full refund on decline
+                or after 24 hours). Buyers on other chains settle via Circle CCTP V2 into Stellar
+                Testnet in beta. Stellar payments get a pass on Stellar. Payments from other chains
+                get a pass on Avalanche Fuji.
               </p>
 
               <h2 className="gd-h2" id="pass-destinations">Four live pass destinations</h2>
@@ -637,7 +649,7 @@ pnpm test:all                  # protocol (14) + sdk (1) + api (8) + workers (6)
                 <code>GrantisPqAttestor</code>.
               </p>
               <p className="gd-p">
-                Live verified proof for <code>ord_c15d545bb494</code>:{" "}
+                Test attestation showing the contract can verify this signature type:{" "}
                 <ExternalLink
                   href={EXPLORER.stellarTx(
                     "9ea2ffe93c15844f28e635ea2a5ad95015b724b84d0e15571607e3caf3aec1eb",
@@ -693,7 +705,46 @@ pnpm test:all                  # protocol (14) + sdk (1) + api (8) + workers (6)
                   <tbody>
                     <tr>
                       <td><span className="gd-badge-inline">Happy</span></td>
-                      <td>Cross-chain settlement (Fuji, Sepolia, Base Sepolia → Stellar)</td>
+                      <td>Stellar Testnet escrow (pay, approve, decline &amp; refund)</td>
+                      <td>
+                        Approved:{" "}
+                        <ExternalLink
+                          href={EXPLORER.stellarTx(
+                            "fa7a9fbe9b676d1bf9d349056997df344df2b7888981d01b4a53bffd7821b073",
+                          )}
+                        >
+                          pay fa7a9fbe…b073
+                        </ExternalLink>
+                        {" · "}
+                        <ExternalLink
+                          href={EXPLORER.stellarTx(
+                            "8f37015e9ad8c8f2c6f0fe43a772b6900e3c6b22a9078e67e6f79aa53c97ff4a",
+                          )}
+                        >
+                          approve 8f37015e…ff4a
+                        </ExternalLink>
+                        . Declined:{" "}
+                        <ExternalLink
+                          href={EXPLORER.stellarTx(
+                            "9edb5a554589ebd2ebb47d4b14d0f180ea393a3e7354152a0b777a617e74881c",
+                          )}
+                        >
+                          pay 9edb5a55…881c
+                        </ExternalLink>
+                        {" · "}
+                        <ExternalLink
+                          href={EXPLORER.stellarTx(
+                            "2a6dcbee7b5314a14f3f2ef27ecfb68f16becdc4619176a77a49b1d140ed28cc",
+                          )}
+                        >
+                          refund 2a6dcbee…28cc
+                        </ExternalLink>
+                        .
+                      </td>
+                    </tr>
+                    <tr>
+                      <td><span className="gd-badge-inline">Happy</span></td>
+                      <td>Cross-chain settlement (beta: Fuji, Sepolia, Base Sepolia → Stellar)</td>
                       <td>
                         Exact 10.0000000 USDC settled via <code>CctpForwarder</code> using a unique
                         invoice <code>M</code>-address.
@@ -732,7 +783,7 @@ pnpm test:all                  # protocol (14) + sdk (1) + api (8) + workers (6)
                       <td><span className="gd-badge-inline">Happy</span></td>
                       <td>Hybrid ML-DSA-65 + Ed25519 attestation</td>
                       <td>
-                        Verified locally via SDK and on Soroban Protocol 30.{" "}
+                        Test attestation showing the contract can verify this signature type.{" "}
                         <ExternalLink
                           href={EXPLORER.stellarTx(
                             "9ea2ffe93c15844f28e635ea2a5ad95015b724b84d0e15571607e3caf3aec1eb",
@@ -829,8 +880,8 @@ pnpm test:all                  # protocol (14) + sdk (1) + api (8) + workers (6)
             <>
               <div className="gd-callout" id="sdk-install">
                 <strong>Published on npm:</strong> Install{" "}
-                <code>@grantis-stellar/sdk@0.1.0</code> (depends on{" "}
-                <code>@grantis-stellar/protocol@0.1.0</code>). Subpath exports: <code>.</code>,{" "}
+                <code>@grantis-stellar/sdk@0.1.1</code> (depends on{" "}
+                <code>@grantis-stellar/protocol@0.1.1</code>). Subpath exports: <code>.</code>,{" "}
                 <code>./merchant</code>, <code>./settlement</code>, and <code>./user</code>.
               </div>
               <CodeBlock
@@ -987,7 +1038,32 @@ curl -i -sS "$API/v1/orders/does-not-exist"`}
                           CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6
                         </ExternalLink>
                       </td>
-                      <td style={{ fontSize: 12 }}>Deployed · not yet wired to checkout</td>
+                      <td style={{ fontSize: 12 }}>
+                        Live in checkout ·{" "}
+                        <ExternalLink
+                          href={EXPLORER.stellarTx(
+                            "fa7a9fbe9b676d1bf9d349056997df344df2b7888981d01b4a53bffd7821b073",
+                          )}
+                        >
+                          Pay
+                        </ExternalLink>
+                        {" · "}
+                        <ExternalLink
+                          href={EXPLORER.stellarTx(
+                            "8f37015e9ad8c8f2c6f0fe43a772b6900e3c6b22a9078e67e6f79aa53c97ff4a",
+                          )}
+                        >
+                          Approve
+                        </ExternalLink>
+                        {" · "}
+                        <ExternalLink
+                          href={EXPLORER.stellarTx(
+                            "2a6dcbee7b5314a14f3f2ef27ecfb68f16becdc4619176a77a49b1d140ed28cc",
+                          )}
+                        >
+                          Refund
+                        </ExternalLink>
+                      </td>
                     </tr>
                     <tr>
                       <td>GrantisMultiChainRouter</td>

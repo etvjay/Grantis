@@ -133,7 +133,9 @@ interface PublicReceiptLookupProps {
 }
 
 export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps) {
-  const [input, setInput] = useState("ord_c15d545bb494");
+  const [input, setInput] = useState(
+    "esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e",
+  );
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -185,7 +187,7 @@ export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps
                 className="gr-input gr-mono"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="gr_pending_01"
+                placeholder="esc_..."
               />
             </div>
             <button type="submit" className="gr-btn-copper" style={{ width: "100%" }}>
@@ -196,8 +198,19 @@ export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps
           <div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--rule)" }}>
             <div className="gr-eyebrow" style={{ marginBottom: 10 }}>Examples</div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Link to="/r/ord_c15d545bb494" onNavigate={onNavigate} className="gr-btn-ghost">
-                Live active receipt (ord_c15d545bb494)
+              <Link
+                to="/r/esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e"
+                onNavigate={onNavigate}
+                className="gr-btn-ghost"
+              >
+                Approved escrow receipt
+              </Link>
+              <Link
+                to="/r/esc_de556577c355182427eb2cbd71456e4f8af8d4abbd345405e6f769fc578387f6"
+                onNavigate={onNavigate}
+                className="gr-btn-ghost"
+              >
+                Declined escrow receipt (refunded)
               </Link>
               <Link to="/r/gr_pending_01" onNavigate={onNavigate} className="gr-btn-ghost">
                 Sample pending receipt
@@ -1187,7 +1200,7 @@ function ApiOrDemoReceiptPage({ orderId, onNavigate }: { orderId: string; onNavi
                     : order.status === "confirming"
                       ? "We are waiting for your 10 USDC payment to finish arriving before the studio can review your order."
                       : order.status === "declined"
-                        ? "The studio declined this order. Your pass was not turned on. Automatic refunds are not live in checkout yet."
+                        ? "The studio declined this order. Your pass was not turned on. Refunds for non-Stellar chains are not automatic yet."
                         : order.note ?? "Check the status details below."}
               </p>
 
