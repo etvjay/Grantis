@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { OverviewLanding } from "./OverviewLanding";
 import { DocsPage } from "./pages/DocsPage";
@@ -17,10 +17,12 @@ import { Link, useAppRoute } from "./routing/router";
 import {
   connectEvmWallet,
   findChainByChainId,
+  getEthereumProvider,
   type EvmChainKey,
 } from "./wallets/evmWallet";
 import {
   connectFreighterWallet,
+  watchFreighterAccountChanges,
   type FreighterSession,
 } from "./wallets/freighterWallet";
 import { getPrivyOnboardingConfig } from "./wallets/privyOnboarding";
@@ -31,11 +33,12 @@ interface PrivyBridgeProps {
   walletAddress: `0x${string}` | null;
   chainIdHex: string | null;
   onLogin: () => void;
+  onConnectWallet: () => void;
   onLogout: () => void;
 }
 
 function PrivyAppBridge() {
-  const { ready, authenticated, login, logout } = usePrivy();
+  const { ready, authenticated, login, connectWallet, logout } = usePrivy();
   const { wallets } = useWallets();
   const activeWallet = wallets[0] ?? null;
   const walletAddress =
@@ -58,6 +61,9 @@ function PrivyAppBridge() {
         chainIdHex,
         onLogin: () => {
           void login();
+        },
+        onConnectWallet: () => {
+          connectWallet();
         },
         onLogout: () => {
           void logout();
@@ -88,10 +94,62 @@ function AppContent({ privy }: { privy: PrivyBridgeProps | null }) {
   const connectedChain = findChainByChainId(connectedChainId);
   const connectedChainLabel = connectedChain?.label ?? null;
 
+  useEffect(() => {
+    if (!freighter) return;
+    return watchFreighterAccountChanges((next) => {
+      if (!next) {
+        setFreighter(null);
+        setWalletError("You switched accounts. Reconnect.");
+        return;
+      }
+      setFreighter((prev) => {
+        if (
+          prev &&
+          prev.address === next.address &&
+          prev.networkPassphrase === next.networkPassphrase
+        ) {
+          return prev;
+        }
+        return next;
+      });
+    });
+  }, [Boolean(freighter)]);
+
+  useEffect(() => {
+    if (!injectedWallet) return;
+    const eth = getEthereumProvider();
+    if (!eth?.on) return;
+
+    const handleAccountsChanged = (accounts: unknown) => {
+      const list = Array.isArray(accounts) ? accounts : [];
+      const first = typeof list[0] === "string" && list[0].startsWith("0x") ? (list[0] as `0x${string}`) : null;
+      if (!first) {
+        setInjectedWallet(null);
+        setInjectedChainId(null);
+        setWalletError("You switched accounts. Reconnect.");
+        return;
+      }
+      setInjectedWallet(first);
+    };
+
+    const handleChainChanged = (chainId: unknown) => {
+      if (typeof chainId === "string" && chainId) {
+        setInjectedChainId(chainId);
+      }
+    };
+
+    eth.on("accountsChanged", handleAccountsChanged);
+    eth.on("chainChanged", handleChainChanged);
+    return () => {
+      eth.removeListener?.("accountsChanged", handleAccountsChanged);
+      eth.removeListener?.("chainChanged", handleChainChanged);
+    };
+  }, [Boolean(injectedWallet)]);
+
   async function handleConnectEvm() {
     setWalletError(null);
     if (privy && privy.ready) {
-      privy.onLogin();
+      privy.onConnectWallet();
       return;
     }
     try {
@@ -217,7 +275,7 @@ function AppContent({ privy }: { privy: PrivyBridgeProps | null }) {
                 backLabel="Back to Queue"
                 onNavigate={navigate}
               />
-              <RegistryTab ungrantedPaidCount={1} />
+              <RegistryTab />
             </main>
           </div>
         );

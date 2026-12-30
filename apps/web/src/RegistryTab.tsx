@@ -46,11 +46,7 @@ async function readJsonSafe<T>(res: Response, fallbackLabel: string): Promise<T>
   return (await res.json()) as T;
 }
 
-export function RegistryTab({
-  ungrantedPaidCount,
-}: {
-  ungrantedPaidCount: number;
-}) {
+export function RegistryTab() {
   const [merchants, setMerchants] = useState<MerchantRow[]>([]);
   const [policies, setPolicies] = useState<PolicyRow[]>([]);
   const [routes, setRoutes] = useState<RouteRow[]>([]);
@@ -168,18 +164,6 @@ export function RegistryTab({
 
   return (
     <div>
-      {ungrantedPaidCount > 0 && (
-        <div className="card" style={{ borderColor: "#f59e0b" }}>
-          <strong style={{ color: "#f59e0b" }}>
-            Alert: {ungrantedPaidCount} paid order{ungrantedPaidCount === 1 ? "" : "s"} awaiting
-            grant or delivery
-          </strong>
-          <p className="muted" style={{ marginBottom: 0 }}>
-            Review Studio Queue before authorizing. Paid is not granted.
-          </p>
-        </div>
-      )}
-
       {err && (
         <div className="card">
           <div className="error">Error: {err}</div>

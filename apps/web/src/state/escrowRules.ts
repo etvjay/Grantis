@@ -1,6 +1,33 @@
 /** Stellar Testnet USDC token contract (SAC), from config/networks/testnet.json. */
 export const STELLAR_USDC_SAC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 export const TEN_USDC = 100_000_000n; // 7 decimals on Stellar
+export const DEFAULT_STUDIO_STELLAR_ADDRESS =
+  "GDSDPL5YMTERBMFQIPU5RO77N3A4TYAKUSW75WX4GVUXHQ4TZEKHRHMW";
+export const STELLAR_ADDRESS_RE = /^G[A-Z2-7]{55}$/;
+
+export function resolveStudioStellarAddress(rawEnvValue: string | undefined): {
+  address: string | null;
+  reason: string | null;
+  isDefault: boolean;
+} {
+  const raw = (rawEnvValue ?? "").trim();
+  if (!raw) {
+    return {
+      address: DEFAULT_STUDIO_STELLAR_ADDRESS,
+      reason: null,
+      isDefault: true,
+    };
+  }
+  if (!STELLAR_ADDRESS_RE.test(raw)) {
+    return {
+      address: null,
+      reason:
+        "Stellar checkout is disabled: VITE_STUDIO_STELLAR_ADDRESS is not a valid Stellar G-account address.",
+      isDefault: false,
+    };
+  }
+  return { address: raw, reason: null, isDefault: false };
+}
 
 export interface ValidatableEscrowOrder {
   studio: string;

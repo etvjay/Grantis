@@ -7,6 +7,7 @@ import {
   computeRouteHash,
   deriveMuxedAddress,
   isSupportedOrderRoute,
+  parseRawCctpV2Message,
   prepareDepositForBurnWithHookParams,
   createZkVerifierAdapter,
   generateHybridSigningKeyPair,
@@ -1160,6 +1161,20 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
         return;
       }
 
+function resolveAttestationSourceChain(cctpMessageHex: string | null): string {
+  if (cctpMessageHex && cctpMessageHex.startsWith("0x")) {
+    try {
+      const parsed = parseRawCctpV2Message(cctpMessageHex as `0x${string}`);
+      if (parsed.sourceDomain === 0) return "ethereum-sepolia";
+      if (parsed.sourceDomain === 1) return "avalanche-fuji";
+      if (parsed.sourceDomain === 6) return "base-sepolia";
+    } catch {
+      // Fall back when message cannot be parsed.
+    }
+  }
+  return "avalanche-fuji";
+}
+
       const attestationMatch = path.match(/^\/v1\/orders\/([^/]+)\/attestation$/);
       if (req.method === "GET" && attestationMatch) {
         const order = await store.getOrderById(decodeURIComponent(attestationMatch[1]));
@@ -1171,7 +1186,7 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
           {
             orderId: order.id,
             merchantHandle: order.merchantHandle,
-            sourceChain: "avalanche-fuji",
+            sourceChain: resolveAttestationSourceChain(order.cctpMessageHex),
             settlementChain: "stellar-testnet",
             amountUsdcUnits: order.netDueEvmUnits,
             paymentStatus: order.paymentStatus,

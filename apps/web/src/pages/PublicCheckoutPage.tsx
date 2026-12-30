@@ -4,6 +4,7 @@ import { BrandMark, RouteBreadcrumbs } from "../components/AppHeader";
 import { Link } from "../routing/router";
 import {
   clearPendingBurnTx,
+  loadPendingBurnTx,
   persistPendingBurnTx,
   sendCctpBurnWithHookTx,
   sendUsdcApproveTx,
@@ -11,7 +12,6 @@ import {
   EVM_TESTNET_CHAINS,
   type EvmChainKey,
 } from "../wallets/evmWallet";
-import { getPrivyOnboardingConfig } from "../wallets/privyOnboarding";
 import {
   newOrderKeyHex,
   openEscrowOrder,
@@ -84,12 +84,30 @@ export function PublicCheckoutPage({
   const [submitting, setSubmitting] = useState(false);
   const [stepMessage, setStepMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const privy = getPrivyOnboardingConfig();
   const studioConfig = getConfiguredStudioStellarAddress();
 
   useEffect(() => {
     if (connectedWallet) setRecipient(connectedWallet);
   }, [connectedWallet]);
+
+  useEffect(() => {
+    if (!apiBase) return;
+    const pending = loadPendingBurnTx();
+    if (!pending) return;
+    let cancelled = false;
+    void fetch(`${apiBase}/v1/orders/${encodeURIComponent(pending.orderId)}/payment-tx`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ txHash: pending.txHash }),
+    })
+      .then((res) => {
+        if (!cancelled && res.ok) clearPendingBurnTx();
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [apiBase]);
 
   const chain = CHECKOUT_CHAINS.find((c) => c.key === chainKey) ?? CHECKOUT_CHAINS[0];
   const isKnownStudio = handle === "studio" || handle === "pilot";
@@ -197,13 +215,18 @@ export function PublicCheckoutPage({
       });
 
       setStepMessage("Recording payment transaction on Grantis API…");
-      await fetch(`${apiBase}/v1/orders/${encodeURIComponent(created.order.id)}/payment-tx`, {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ txHash }),
-      }).catch(() => undefined);
+      const recRes = await fetch(
+        `${apiBase}/v1/orders/${encodeURIComponent(created.order.id)}/payment-tx`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ txHash }),
+        },
+      ).catch(() => null);
 
-      clearPendingBurnTx();
+      if (recRes && recRes.ok) {
+        clearPendingBurnTx();
+      }
       onNavigate(`/r/${created.order.id}`);
     } catch (e) {
       setStepMessage(null);
@@ -376,11 +399,20 @@ export function PublicCheckoutPage({
                   setStepMessage(null);
                 }}
               >
-                {CHECKOUT_CHAINS.map((opt) => (
-                  <option key={opt.key} value={opt.key}>
-                    {opt.label}
-                  </option>
-                ))}
+                <optgroup label="Stellar Testnet">
+                  {CHECKOUT_CHAINS.filter((opt) => opt.isStellar).map((opt) => (
+                    <option key={opt.key} value={opt.key}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Other chains (beta)">
+                  {CHECKOUT_CHAINS.filter((opt) => !opt.isStellar).map((opt) => (
+                    <option key={opt.key} value={opt.key}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </div>
 
@@ -451,7 +483,7 @@ export function PublicCheckoutPage({
             <div className="gr-transfer-notice">
               {chain.isStellar
                 ? "Your 10 USDC is held in escrow. If the studio declines, you get it all back. If they don't answer within 24 hours, you can claim it back."
-                : "You pay now, and the studio approves before your pass starts. Refunds are not automatic yet."}
+                : "Beta: payments from this chain are completed by hand and can take a while. Refunds are not automatic."}
             </div>
 
             {stepMessage && (
@@ -539,12 +571,6 @@ export function PublicCheckoutPage({
                     </button>
                   </div>
                 </>
-              )}
-
-              {!privy.configured && (
-                <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--ink-muted)", textAlign: "center" }}>
-                  Email/Google sign-in requires <span className="gr-mono">VITE_PRIVY_APP_ID</span>. Use an EVM or Stellar browser wallet directly.
-                </p>
               )}
             </div>
           </div>

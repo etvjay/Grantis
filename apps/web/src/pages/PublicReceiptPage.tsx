@@ -21,13 +21,16 @@ import { Link } from "../routing/router";
 import {
   ESCROW_CONTRACT_ID,
   getEscrowOrder,
+  getEscrowOrderTxHashes,
   getEscrowPass,
   refundExpiredEscrowOrder,
+  type EscrowOrderTxHashes,
   type EscrowOrderView,
 } from "../wallets/escrowClient";
 import type { FreighterSession } from "../wallets/freighterWallet";
 import {
   ESCROW_KEY_HEX_RE,
+  KNOWN_ESCROW_TX_HASHES,
   STELLAR_EXPERT_CONTRACT_URL,
   formatStellarEscrowError,
   formatUtcDateTime,
@@ -58,6 +61,7 @@ interface ApiReceiptPayload {
       fujiGrantExplorerUrl?: string | null;
       stellarApprovalExplorerUrl?: string | null;
     };
+    sourceChain?: string | null;
     createdAt?: string;
     updatedAt?: string;
   };
@@ -70,6 +74,14 @@ function formatUnits(raw: string | undefined, decimals: number): string {
   const whole = val / divisor;
   const frac = (val % divisor).toString().padStart(decimals, "0");
   return `${whole.toString()}.${frac}`;
+}
+
+function resolveChainMeta(raw?: string | null): { label?: string; id?: number } {
+  if (raw === "ethereum-sepolia") return { label: "Ethereum Sepolia", id: 11155111 };
+  if (raw === "avalanche-fuji") return { label: "Avalanche Fuji", id: 43113 };
+  if (raw === "base-sepolia") return { label: "Base Sepolia", id: 84532 };
+  if (raw === "stellar-testnet") return { label: "Stellar Testnet" };
+  return {};
 }
 
 function mapApiOrderToView(api: NonNullable<ApiReceiptPayload["order"]>): DemoOrder {
@@ -87,13 +99,20 @@ function mapApiOrderToView(api: NonNullable<ApiReceiptPayload["order"]>): DemoOr
     status = "confirming";
   }
 
+  const chainMeta = resolveChainMeta(api.sourceChain);
+
   return {
     orderId: api.id,
     handle: api.merchantHandle.replace(/^@/, ""),
     buyerWallet: api.buyerFujiWallet,
-    sourceChainKey: "fuji",
-    sourceChainLabel: "Avalanche Fuji",
-    sourceChainId: 43113,
+    sourceChainKey:
+      api.sourceChain === "ethereum-sepolia"
+        ? "ethereum-sepolia"
+        : api.sourceChain === "base-sepolia"
+          ? "base-sepolia"
+          : "fuji",
+    sourceChainLabel: chainMeta.label,
+    sourceChainId: chainMeta.id,
     amountUsdc: formatUnits(api.invoice?.netDueEvmUnits, 6),
     stellarAmountUsdc: api.payment?.stellarSettledAmount
       ? formatUnits(api.payment.stellarSettledAmount, 7)
@@ -117,7 +136,9 @@ interface PublicReceiptLookupProps {
 }
 
 export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps) {
-  const [input, setInput] = useState("ord_c15d545bb494");
+  const [input, setInput] = useState(
+    "esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e",
+  );
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -169,7 +190,7 @@ export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps
                 className="gr-input gr-mono"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="gr_pending_01"
+                placeholder="esc_..."
               />
             </div>
             <button type="submit" className="gr-btn-copper" style={{ width: "100%" }}>
@@ -180,8 +201,19 @@ export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps
           <div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--rule)" }}>
             <div className="gr-eyebrow" style={{ marginBottom: 10 }}>Examples</div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Link to="/r/ord_c15d545bb494" onNavigate={onNavigate} className="gr-btn-ghost">
-                Live active receipt (ord_c15d545bb494)
+              <Link
+                to="/r/esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e"
+                onNavigate={onNavigate}
+                className="gr-btn-ghost"
+              >
+                Approved escrow receipt
+              </Link>
+              <Link
+                to="/r/esc_de556577c355182427eb2cbd71456e4f8af8d4abbd345405e6f769fc578387f6"
+                onNavigate={onNavigate}
+                className="gr-btn-ghost"
+              >
+                Declined escrow receipt (refunded)
               </Link>
               <Link to="/r/gr_pending_01" onNavigate={onNavigate} className="gr-btn-ghost">
                 Sample pending receipt
@@ -226,6 +258,7 @@ function EscrowReceiptPage({
   const [copied, setCopied] = useState(false);
   const [nowUnix, setNowUnix] = useState(() => Math.floor(Date.now() / 1000));
   const [localVersion, setLocalVersion] = useState(0);
+  const [eventTxHashes, setEventTxHashes] = useState<EscrowOrderTxHashes>({});
   const requestSeqRef = useRef(0);
 
   const loadEscrowOrder = useCallback(
@@ -493,8 +526,31 @@ function EscrowReceiptPage({
     }
   }, [escrowKeyHex, studioConfig.address]);
 
+  useEffect(() => {
+    setEventTxHashes({});
+    if (!isValidKey || !escrowOrder) return;
+    let cancelled = false;
+    void getEscrowOrderTxHashes(escrowKeyHex)
+      .then((hashes) => {
+        if (!cancelled) setEventTxHashes(hashes);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [escrowKeyHex, escrowOrder?.status, isValidKey]);
+
   void localVersion;
   const localRec = isValidKey ? getLocalEscrowRecord(escrowKeyHex) : null;
+  const knownTx = isValidKey ? KNOWN_ESCROW_TX_HASHES[escrowKeyHex] : undefined;
+  const resolvedOpenTxHash =
+    eventTxHashes.openTxHash ?? localRec?.openTxHash ?? knownTx?.openTxHash;
+  const resolvedOutcomeTxHash =
+    escrowOrder?.status === "approved"
+      ? (eventTxHashes.approvalTxHash ?? localRec?.resolveTxHash ?? knownTx?.approvalTxHash)
+      : escrowOrder?.status === "refunded"
+        ? (eventTxHashes.refundTxHash ?? localRec?.resolveTxHash ?? knownTx?.refundTxHash)
+        : undefined;
 
   const isExpiredRefund = Boolean(
     escrowOrder &&
@@ -706,9 +762,9 @@ function EscrowReceiptPage({
                 Escrow contract (stellar.expert){" "}
                 <ArrowSquareOutIcon size={13} aria-hidden="true" />
               </a>
-              {localRec?.openTxHash && (
+              {resolvedOpenTxHash && (
                 <a
-                  href={stellarExpertTxUrl(localRec.openTxHash)}
+                  href={stellarExpertTxUrl(resolvedOpenTxHash)}
                   target="_blank"
                   rel="noreferrer"
                   className="gr-inline-link"
@@ -887,9 +943,9 @@ function EscrowReceiptPage({
                   Escrow contract (stellar.expert){" "}
                   <ArrowSquareOutIcon size={13} aria-hidden="true" />
                 </a>
-                {localRec?.openTxHash && (
+                {resolvedOpenTxHash && (
                   <a
-                    href={stellarExpertTxUrl(localRec.openTxHash)}
+                    href={stellarExpertTxUrl(resolvedOpenTxHash)}
                     target="_blank"
                     rel="noreferrer"
                     className="gr-inline-link"
@@ -897,9 +953,9 @@ function EscrowReceiptPage({
                     Payment tx <ArrowSquareOutIcon size={13} aria-hidden="true" />
                   </a>
                 )}
-                {localRec?.resolveTxHash && (
+                {resolvedOutcomeTxHash && (
                   <a
-                    href={stellarExpertTxUrl(localRec.resolveTxHash)}
+                    href={stellarExpertTxUrl(resolvedOutcomeTxHash)}
                     target="_blank"
                     rel="noreferrer"
                     className="gr-inline-link"
@@ -1171,7 +1227,7 @@ function ApiOrDemoReceiptPage({ orderId, onNavigate }: { orderId: string; onNavi
                     : order.status === "confirming"
                       ? "We are waiting for your 10 USDC payment to finish arriving before the studio can review your order."
                       : order.status === "declined"
-                        ? "The studio declined this order. Your pass was not turned on. Automatic refunds are not live in checkout yet."
+                        ? "The studio declined this order. Your pass was not turned on. Refunds for non-Stellar chains are not automatic yet."
                         : order.note ?? "Check the status details below."}
               </p>
 
@@ -1181,7 +1237,9 @@ function ApiOrDemoReceiptPage({ orderId, onNavigate }: { orderId: string; onNavi
                   <dd>
                     {order.status === "confirming"
                       ? "Waiting for 10 USDC"
-                      : `10 USDC received (paid via ${order.sourceChainLabel})`}
+                      : order.sourceChainLabel
+                        ? `10 USDC received (paid via ${order.sourceChainLabel})`
+                        : "10 USDC received on Stellar"}
                   </dd>
                 </div>
                 <div className="gr-receipt-dl-row">
@@ -1248,10 +1306,15 @@ function ApiOrDemoReceiptPage({ orderId, onNavigate }: { orderId: string; onNavi
                       <dt>Recipient wallet</dt>
                       <dd className="gr-mono" style={{ wordBreak: "break-all" }}>{order.buyerWallet}</dd>
                     </div>
-                    <div className="gr-receipt-dl-row">
-                      <dt>Source chain</dt>
-                      <dd className="gr-mono">{order.sourceChainLabel} ({order.sourceChainId})</dd>
-                    </div>
+                    {order.sourceChainLabel && (
+                      <div className="gr-receipt-dl-row">
+                        <dt>Source chain</dt>
+                        <dd className="gr-mono">
+                          {order.sourceChainLabel}
+                          {order.sourceChainId ? ` (${order.sourceChainId})` : ""}
+                        </dd>
+                      </div>
+                    )}
                     <div className="gr-receipt-dl-row">
                       <dt>Exact units</dt>
                       <dd className="gr-mono">{order.amountUsdc} USDC → {order.stellarAmountUsdc} USDC (Stellar)</dd>

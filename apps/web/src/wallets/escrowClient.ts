@@ -194,6 +194,45 @@ export async function getEscrowPass(wallet: string): Promise<{ active: boolean; 
   return { active: p.active, expiresAt: Number(p.expires_at) };
 }
 
+export interface EscrowOrderTxHashes {
+  openTxHash?: string;
+  approvalTxHash?: string;
+  refundTxHash?: string;
+}
+
+/** Look up tx hashes for one order from recent Soroban contract events. */
+export async function getEscrowOrderTxHashes(orderKeyHex: string): Promise<EscrowOrderTxHashes> {
+  if (!/^[0-9a-f]{64}$/.test(orderKeyHex)) return {};
+  const s = server();
+  const { sequence } = await s.getLatestLedger();
+  const keyTopic = bytes32(orderKeyHex).toXDR("base64");
+  const filters: rpc.Api.EventFilter[] = [
+    {
+      type: "contract",
+      contractIds: [ESCROW_CONTRACT_ID],
+      topics: [
+        [xdr.ScVal.scvSymbol("order_escrowed").toXDR("base64"), keyTopic, "*"],
+        [xdr.ScVal.scvSymbol("order_approved").toXDR("base64"), keyTopic, "*"],
+        [xdr.ScVal.scvSymbol("order_refunded").toXDR("base64"), keyTopic, "*"],
+      ],
+    },
+  ];
+  const out: EscrowOrderTxHashes = {};
+  let page = await s.getEvents({ startLedger: Math.max(1, sequence - 9_000), filters, limit: 100 });
+  for (;;) {
+    for (const e of page.events) {
+      if (!e.txHash || !e.topic[0]) continue;
+      const name = String(scValToNative(e.topic[0]));
+      if (name === "order_escrowed" && !out.openTxHash) out.openTxHash = e.txHash;
+      if (name === "order_approved" && !out.approvalTxHash) out.approvalTxHash = e.txHash;
+      if (name === "order_refunded" && !out.refundTxHash) out.refundTxHash = e.txHash;
+    }
+    if (!page.cursor || page.events.length < 100) break;
+    page = await s.getEvents({ cursor: page.cursor, filters, limit: 100 });
+  }
+  return out;
+}
+
 /** Recent orders for one studio, newest first. RPC keeps only recent events, so also cache keys locally. */
 export async function listRecentEscrowOrderKeys(studio: string): Promise<string[]> {
   const s = server();

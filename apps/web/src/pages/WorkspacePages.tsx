@@ -49,12 +49,20 @@ interface WorkspaceProps {
   onConnectFreighter: () => void;
 }
 
-function escrowLabel(order: EscrowOrderView): string {
+function buyerEscrowLabel(order: EscrowOrderView): string {
   if (order.status === "escrowed") return "Paid, waiting for approval";
   if (order.status === "approved") return "Approved, you can enter";
   return order.resolvedAt > order.approvalDeadline
     ? "Expired, money returned"
     : "Declined, money returned";
+}
+
+function studioEscrowLabel(order: EscrowOrderView): string {
+  if (order.status === "escrowed") return "Waiting for you";
+  if (order.status === "approved") return "Approved";
+  return order.resolvedAt > order.approvalDeadline
+    ? "Expired, refunded"
+    : "Declined, refunded";
 }
 
 function escrowBadge(order: EscrowOrderView): "waiting" | "active" | "closed" {
@@ -306,7 +314,7 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
                     <div>
                       <span className="gr-state" data-state={escrowBadge(o)}>
                         <Icon size={15} aria-hidden="true" />
-                        {escrowLabel(o)}
+                        {buyerEscrowLabel(o)}
                       </span>
                     </div>
                     <Link to={`/r/esc_${o.orderKeyHex}`} onNavigate={props.onNavigate} className="gr-inline-link">
@@ -667,7 +675,7 @@ export function StudioQueuePage(props: WorkspaceProps) {
                         <div className="gr-queue-status">
                           <span className="gr-state" data-state={escrowBadge(o)}>
                             <Icon size={15} aria-hidden="true" />
-                            {escrowLabel(o)}
+                            {studioEscrowLabel(o)}
                           </span>
                         </div>
                         <div className="gr-queue-actions">
@@ -816,12 +824,14 @@ export function StudioSettingsPage(props: WorkspaceProps) {
                 {apiBase || "Not set (local demo fallback only)"}
               </dd>
             </div>
-            <div className="gr-receipt-dl-row">
-              <dt>Privy sign-in</dt>
-              <dd className="gr-mono" style={{ fontSize: 12.5 }}>
-                {privy.configured ? "Configured" : "Not configured (VITE_PRIVY_APP_ID missing)"}
-              </dd>
-            </div>
+            {privy.configured && (
+              <div className="gr-receipt-dl-row">
+                <dt>Privy sign-in</dt>
+                <dd className="gr-mono" style={{ fontSize: 12.5 }}>
+                  Configured
+                </dd>
+              </div>
+            )}
             <div className="gr-receipt-dl-row">
               <dt>EVM wallet</dt>
               <dd className="gr-mono" style={{ fontSize: 12.5 }}>

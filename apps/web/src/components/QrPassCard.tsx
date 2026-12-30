@@ -21,7 +21,7 @@ interface QrPassCardProps {
   handle: string;
   buyerWallet: string;
   status: DemoOrderStatus;
-  sourceChainLabel: string;
+  sourceChainLabel?: string;
   amountUsdc: string;
   isDemo: boolean;
   passExpiresAt?: string | null;
@@ -233,7 +233,12 @@ export function QrPassCard({
             <BadgeIcon size={14} weight="regular" aria-hidden="true" />
             {label}
           </span>
-          <span className="gr-mono gr-qr-order">@{handle} · {orderId}</span>
+          <span className="gr-mono gr-qr-order" title={orderId}>
+            @{handle} ·{" "}
+            {orderId.length > 20
+              ? `${orderId.slice(0, 12)}…${orderId.slice(-6)}`
+              : orderId}
+          </span>
         </div>
 
         <h2 className="gr-display gr-qr-title">{headline}</h2>
@@ -245,8 +250,8 @@ export function QrPassCard({
             <strong className="gr-mono gr-tabular">{amountUsdc} USDC</strong>
           </div>
           <div>
-            <span>Origin chain</span>
-            <strong>{sourceChainLabel}</strong>
+            <span>{sourceChainLabel ? "Origin chain" : "Settled on"}</span>
+            <strong>{sourceChainLabel || "Stellar Testnet"}</strong>
           </div>
           <div>
             <span>{effectiveActive ? "Pass expires" : "Recipient"}</span>

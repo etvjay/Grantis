@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  DEFAULT_STUDIO_STELLAR_ADDRESS,
   STELLAR_USDC_SAC,
   TEN_USDC,
   formatStellarEscrowError,
   isValidStudioEscrowOrder,
   isWalletCancellationError,
+  resolveStudioStellarAddress,
   validateStudioEscrowOrder,
 } from "../src/state/escrowRules.ts";
 
@@ -124,4 +126,26 @@ test("formatStellarEscrowError maps missing XLM and missing/low USDC errors", ()
     formatStellarEscrowError(new Error("balance is not sufficient to spend")),
     "Add USDC to this wallet and get 10 test USDC first.",
   );
+});
+
+test("resolveStudioStellarAddress defaults to the public testnet studio when empty", () => {
+  for (const empty of [undefined, "", "   "]) {
+    assert.deepEqual(resolveStudioStellarAddress(empty), {
+      address: DEFAULT_STUDIO_STELLAR_ADDRESS,
+      reason: null,
+      isDefault: true,
+    });
+  }
+});
+
+test("resolveStudioStellarAddress allows valid override and rejects invalid non-empty value", () => {
+  assert.deepEqual(resolveStudioStellarAddress(OTHER_STUDIO), {
+    address: OTHER_STUDIO,
+    reason: null,
+    isDefault: false,
+  });
+  const invalid = resolveStudioStellarAddress("not-a-stellar-address");
+  assert.equal(invalid.address, null);
+  assert.equal(invalid.isDefault, false);
+  assert.match(invalid.reason ?? "", /not a valid Stellar G-account/);
 });
