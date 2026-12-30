@@ -94,7 +94,7 @@
 .gr-shell,
 .gr-container {
   width: 100%;
-  max-width: var(--gr-shell-max);
+  max-width: calc(var(--gr-shell-max) + 2 * var(--gr-shell-pad));
   margin: 0 auto;
   padding-inline: var(--gr-shell-pad);
 }

@@ -38,10 +38,15 @@ function apiUrl(path: string): string {
   return API_BASE ? `${API_BASE}${path}` : path;
 }
 
+const REGISTRY_UNAVAILABLE_MESSAGE = "The registry can't be loaded right now.";
+
 async function readJsonSafe<T>(res: Response, fallbackLabel: string): Promise<T> {
   const ct = res.headers.get("content-type") ?? "";
   if (!ct.includes("application/json")) {
-    throw new Error(`${fallbackLabel} returned non-JSON response (HTTP ${res.status}). Check VITE_API_BASE_URL.`);
+    console.error(
+      `[Registry] ${fallbackLabel} returned non-JSON response (HTTP ${res.status}). Check VITE_API_BASE_URL.`
+    );
+    throw new Error(REGISTRY_UNAVAILABLE_MESSAGE);
   }
   return (await res.json()) as T;
 }
@@ -87,7 +92,8 @@ export function RegistryTab() {
       setPolicies(pData.policies ?? []);
       setRoutes(rData.routes ?? []);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Failed to load registry");
+      console.error("[Registry] failed to load:", e);
+      setErr(REGISTRY_UNAVAILABLE_MESSAGE);
     }
   }, []);
 
@@ -118,7 +124,8 @@ export function RegistryTab() {
       setMsg(`Saved ${data.handle} v${data.version}`);
       await loadAll();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Save failed");
+      console.error("[Registry] save merchant failed:", e);
+      setErr(e instanceof Error && e.message && !e.message.includes("Failed to fetch") ? e.message : REGISTRY_UNAVAILABLE_MESSAGE);
     }
   }
 
@@ -138,7 +145,8 @@ export function RegistryTab() {
       setMsg(`Disabled ${data.handle}`);
       await loadAll();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Disable failed");
+      console.error("[Registry] disable merchant failed:", e);
+      setErr(e instanceof Error && e.message && !e.message.includes("Failed to fetch") ? e.message : REGISTRY_UNAVAILABLE_MESSAGE);
     }
   }
 
@@ -158,7 +166,8 @@ export function RegistryTab() {
       setMsg(`Revoked policy ${data.policyId}`);
       await loadAll();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Revoke failed");
+      console.error("[Registry] revoke policy failed:", e);
+      setErr(e instanceof Error && e.message && !e.message.includes("Failed to fetch") ? e.message : REGISTRY_UNAVAILABLE_MESSAGE);
     }
   }
 
@@ -178,7 +187,7 @@ export function RegistryTab() {
             fontSize: 13.5,
           }}
         >
-          Error: {err}
+          {err}
         </div>
       )}
       {msg && (
