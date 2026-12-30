@@ -801,11 +801,18 @@ function EscrowReceiptPage({
         ) : (
           <>
             <QrPassCard
-              key={`${orderId}-${cardStatus}`}
+              key={`${orderId}-${cardStatus}-${escrowOrder.status === "refunded" ? (isExpiredRefund ? "expired" : "declined") : "none"}`}
               orderId={orderId}
               handle="studio"
               buyerWallet={escrowOrder.beneficiary}
               status={cardStatus}
+              refundKind={
+                escrowOrder.status === "refunded"
+                  ? isExpiredRefund
+                    ? "expired"
+                    : "declined"
+                  : undefined
+              }
               sourceChainLabel="Stellar Testnet"
               amountUsdc="10"
               isDemo={false}

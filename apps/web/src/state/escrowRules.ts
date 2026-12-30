@@ -137,3 +137,10 @@ export function formatStellarEscrowError(
 
   return raw.trim() || "Transaction failed.";
 }
+
+export function formatCardAmountUsdc(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "0";
+  if (!/^\d+\.\d+$/.test(trimmed)) return trimmed;
+  return trimmed.replace(/\.?0+$/, "") || "0";
+}
