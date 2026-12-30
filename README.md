@@ -2,7 +2,7 @@
 
 **Paid is not granted.**
 
-Grantis is checkout and receipt infrastructure for **passes, cohorts, and gated memberships** paid in USDC across chains. A studio shares one link. A buyer pays in test USDC from a Stellar wallet or an EVM wallet. The money settles on **Stellar Testnet**, and the studio decides *when* to activate the 30-day pass. One reopenable receipt shows both facts separately so nobody pays twice, nobody overbooks a seat, and nobody can fake access on an outage.
+Grantis is checkout and receipt infrastructure for **passes, cohorts, and gated memberships** paid in test USDC on **Stellar Testnet**. A studio shares one link. A buyer pays 10 USDC into the Stellar escrow contract, where the money is held while the pass stays locked. The studio then approves (releasing the payment and starting a 30-day pass) or declines (refunding the full 10 USDC immediately, with a 24-hour timeout refund if unanswered). Paying from other chains (Base Sepolia, Avalanche Fuji, and Ethereum Sepolia) is available in beta. One reopenable receipt shows payment and access separately so nobody pays twice, nobody overbooks a seat, and nobody can fake access on an outage.
 
 > **Status:** Testnet-only prototype built for **Stellar Hacks: Full Orbit**. No mainnet service or security audit is claimed; Sourcify verification is source match only.
 
@@ -78,8 +78,6 @@ For scholarships and grant-funded cohorts, Grantis also includes a **separate St
 
 ## Architecture
 
-![Grantis Cross-Chain Architecture](docs/assets/architecture.svg)
-
 ```mermaid
 flowchart LR
   BuyerS[Buyer Wallet<br/>Stellar Testnet] -->|10 USDC| Escrow[GrantisEscrowRouter<br/>holds 10 USDC]
@@ -91,25 +89,15 @@ flowchart LR
 
 ---
 
-## Check It Yourself
+## How to run
 
-1. **Re-verify live testnet state (no keys required):**
-   ```bash
-   node scripts/verify-live.mjs
-   ```
-   Queries public Avalanche Fuji RPC, Stellar Horizon Testnet, and Circle Iris V2 directly.
+Requires **Node.js 22+** and **pnpm 12.30.1** (pinned in `package.json`).
 
-2. **Use the published npm SDK:**
-   ```bash
-   npm install @grantis-stellar/sdk
-   ```
-   Quickstart examples for `merchant`, `settlement`, and `user` clients are in [the SDK docs](https://usegrantis.vercel.app/docs/sdk).
-
-3. **Run the full app locally (fresh clone works with no setup):**
+1. **Run the full app locally (fresh clone works with no setup):**
    ```bash
    pnpm install && pnpm dev:demo
    ```
-   Starts the web app at `http://localhost:5173` and the API at `http://localhost:8787` (with local SQLite). When `VITE_STUDIO_STELLAR_ADDRESS` is empty, the checkout defaults to the public testnet studio address `GDSDPL5YMTERBMFQIPU5RO77N3A4TYAKUSW75WX4GVUXHQ4TZEKHRHMW`.
+   Starts the web app at `http://localhost:5173` and the API at `http://localhost:4000` (with local SQLite). When `VITE_STUDIO_STELLAR_ADDRESS` is empty, the checkout defaults to the public testnet studio address `GDSDPL5YMTERBMFQIPU5RO77N3A4TYAKUSW75WX4GVUXHQ4TZEKHRHMW`.
 
    **To approve or decline escrow orders yourself**, set `VITE_STUDIO_STELLAR_ADDRESS` in `apps/web/.env.local` to your own Stellar Testnet `G...` studio account:
    ```env
@@ -121,9 +109,21 @@ flowchart LR
    3. Get at least **10 test USDC** in the buyer account.
    4. Pay 10 USDC at `/@studio`, open the `/r/esc_<orderKey>` receipt, then switch to the studio account in `/app/studio` to click **Approve** or **Decline**.
 
+2. **Re-verify live testnet state (no keys required):**
+   ```bash
+   node scripts/verify-live.mjs
+   ```
+   Queries public Avalanche Fuji RPC, Stellar Horizon Testnet, and Circle Iris V2 directly.
+
+3. **Use the published npm SDK:**
+   ```bash
+   npm install @grantis-stellar/sdk
+   ```
+   Quickstart examples for `merchant`, `settlement`, and `user` clients are in [the SDK docs](https://usegrantis.vercel.app/docs/sdk).
+
 4. **Run automated test suites:**
    ```bash
-   pnpm test:all   # protocol (15) + sdk (1) + api (11) + workers (6) + web (7) + web build
+   pnpm test:all   # protocol (15) + sdk (1) + api (11) + workers (6) + web (8) + web build
    cd contracts/avalanche-pass && forge test -vv
    for dir in stellar-escrow-router stellar-multichain-router stellar-router \
               stellar-payout-policy stellar-workshop-escrow stellar-sponsored-seat \
@@ -147,7 +147,7 @@ flowchart LR
 | Real Circom 2.2.2 BN254 Groth16 ZK proof | Soroban Testnet | Verified ([tx `f76bb22a…91f4`](https://stellar.expert/explorer/testnet/tx/f76bb22a5bd70d8bfaf3ad73baaac6f9ddf275dc8ff88470e6031e5581bd91f4)); replay `#4` & bad root `#3` revert |
 | Sponsored-seat & cohort cancellation (`2 + 2 = 4`) | Stellar Testnet only | `2` student + `2` sponsor restored, contract balance `0` ([tx `6711ecaf…d91a`](https://stellar.expert/explorer/testnet/tx/6711ecafd705184af1313ddbb321d0cc058047bae08de554e0d87c7070c9d91a)) |
 | Fail-closed access reads & operator auth | API | `HTTP 503 access_unavailable` on RPC failure; operator routes reject by default without `OPERATOR_API_TOKEN` |
-| Automated tests (`pnpm test:all`) | Local CI | **protocol 15/15 · sdk 1/1 · api 11/11 · workers 6/6 · web 7/7 · web build passed** |
+| Automated tests (`pnpm test:all`) | Local CI | **protocol 15/15 · sdk 1/1 · api 11/11 · workers 6/6 · web 8/8 · web build passed** |
 
 ---
 
