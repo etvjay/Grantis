@@ -8,38 +8,43 @@ import {
   WarningOctagonIcon,
 } from "@phosphor-icons/react";
 import type { DemoOrderStatus } from "../state/demoOrders";
+import { formatCardAmountUsdc } from "../state/escrowRules";
 
-interface QrPassCardProps {
-  orderId: string;
-  handle: string;
-  buyerWallet: string;
-  status: DemoOrderStatus;
-  sourceChainLabel: string;
-  amountUsdc: string;
-  isDemo: boolean;
-  passExpiresAt?: string | null;
-  apiBase?: string;
-  onRefreshOrder: () => Promise<void> | void;
-}
-
-type LiveAccessState =
+export type LiveAccessState =
   | { kind: "idle" }
   | { kind: "checking" }
   | { kind: "active"; expiresAt?: string | null }
   | { kind: "inactive" }
   | { kind: "unavailable"; reason: string };
 
+interface QrPassCardProps {
+  orderId: string;
+  handle: string;
+  buyerWallet: string;
+  status: DemoOrderStatus;
+  refundKind?: "declined" | "expired";
+  sourceChainLabel?: string;
+  amountUsdc: string;
+  isDemo: boolean;
+  passExpiresAt?: string | null;
+  apiBase?: string;
+  onRefreshOrder: () => Promise<void> | void;
+  onCustomLiveCheck?: () => Promise<LiveAccessState>;
+}
+
 export function QrPassCard({
   orderId,
   handle,
   buyerWallet,
   status,
+  refundKind,
   sourceChainLabel,
   amountUsdc,
   isDemo,
   passExpiresAt,
   apiBase,
   onRefreshOrder,
+  onCustomLiveCheck,
 }: QrPassCardProps) {
   const shareUrl =
     typeof window !== "undefined"
@@ -86,6 +91,20 @@ export function QrPassCard({
   }, [shareUrl]);
 
   async function handleLiveCheck() {
+    if (onCustomLiveCheck) {
+      setLiveCheck({ kind: "checking" });
+      try {
+        const result = await onCustomLiveCheck();
+        setLiveCheck(result);
+      } catch {
+        setLiveCheck({
+          kind: "unavailable",
+          reason: "Can't check right now",
+        });
+      }
+      return;
+    }
+
     await onRefreshOrder();
 
     if (!apiBase || isDemo) {
@@ -143,33 +162,49 @@ export function QrPassCard({
     ? "Cannot verify · HTTP 503"
     : effectiveActive
       ? "Active 30-day pass"
-      : status === "paid_awaiting_approval"
-        ? "Receipt only · not a pass"
-        : status === "confirming"
-          ? "Unpaid receipt · not a pass"
-          : status === "approved_delivering"
-            ? "Delivering · not yet active"
-            : "No pass issued";
+      : refundKind
+        ? "Refunded · no pass issued"
+        : status === "paid_awaiting_approval"
+          ? "Receipt only · not a pass"
+          : status === "confirming"
+            ? "Unpaid receipt · not a pass"
+            : status === "approved_delivering"
+              ? "Delivering · not yet active"
+              : "No pass issued";
 
   const headline = effectiveUnavailable
     ? "Access check unavailable"
     : effectiveActive
       ? "Verified active pass"
-      : status === "paid_awaiting_approval"
-        ? "Paid · awaiting approval"
-        : status === "confirming"
-          ? "Awaiting payment"
-          : status === "approved_delivering"
-            ? "Approval dispatched"
-            : "Order closed";
+      : refundKind === "expired"
+        ? "Expired, money returned"
+        : refundKind === "declined"
+          ? "Declined, money returned"
+          : status === "paid_awaiting_approval"
+            ? "Paid · awaiting approval"
+            : status === "confirming"
+              ? "Awaiting payment"
+              : status === "approved_delivering"
+                ? "Approval dispatched"
+                : status === "declined"
+                  ? "Order declined"
+                  : "Order closed";
 
   const subtext = effectiveUnavailable
     ? "Grantis fails closed. An unavailable check is never treated as false or active."
     : effectiveActive
       ? "Scan on any phone to reopen this live receipt and verify the 30-day pass status."
-      : status === "paid_awaiting_approval"
-        ? "Payment arrived on Stellar Testnet, but this QR code will not grant entry until the studio approves."
-        : "This QR code opens the live order receipt. It cannot grant access by itself.";
+      : refundKind === "expired"
+        ? "The 24-hour approval deadline passed. The full 10 USDC was returned to the buyer and no pass was granted."
+        : refundKind === "declined"
+          ? "The studio declined this order. The full 10 USDC was returned to the buyer and no pass was granted."
+          : status === "paid_awaiting_approval"
+            ? "Payment arrived on Stellar Testnet, but this QR code will not grant entry until the studio approves."
+            : status === "declined"
+              ? "This order was declined and no pass was granted. This QR code opens the receipt only."
+              : "This QR code opens the live order receipt. It cannot grant access by itself.";
+
+  const displayedAmount = formatCardAmountUsdc(amountUsdc);
 
   const displayedExpiry =
     (liveCheck.kind === "active" && liveCheck.expiresAt) || passExpiresAt || null;
@@ -217,7 +252,12 @@ export function QrPassCard({
             <BadgeIcon size={14} weight="regular" aria-hidden="true" />
             {label}
           </span>
-          <span className="gr-mono gr-qr-order">@{handle} · {orderId}</span>
+          <span className="gr-mono gr-qr-order" title={orderId}>
+            @{handle} ·{" "}
+            {orderId.length > 20
+              ? `${orderId.slice(0, 12)}…${orderId.slice(-6)}`
+              : orderId}
+          </span>
         </div>
 
         <h2 className="gr-display gr-qr-title">{headline}</h2>
@@ -226,11 +266,11 @@ export function QrPassCard({
         <div className="gr-qr-meta">
           <div>
             <span>Amount</span>
-            <strong className="gr-mono gr-tabular">{amountUsdc} USDC</strong>
+            <strong className="gr-mono gr-tabular">{displayedAmount} USDC</strong>
           </div>
           <div>
-            <span>Origin chain</span>
-            <strong>{sourceChainLabel}</strong>
+            <span>{sourceChainLabel ? "Origin chain" : "Settled on"}</span>
+            <strong>{sourceChainLabel || "Stellar Testnet"}</strong>
           </div>
           <div>
             <span>{effectiveActive ? "Pass expires" : "Recipient"}</span>
@@ -258,18 +298,26 @@ export function QrPassCard({
           <span className="gr-qr-live-note">
             <ShieldCheckIcon size={13} weight="regular" aria-hidden="true" />
             {liveCheck.kind === "checking"
-              ? "Querying /v1/access…"
+              ? onCustomLiveCheck
+                ? "Checking Stellar Testnet…"
+                : "Querying /v1/access…"
               : liveCheck.kind === "active"
-                ? "Verified live via GET /v1/access"
+                ? onCustomLiveCheck
+                  ? "Verified live on Stellar Testnet"
+                  : "Verified live via GET /v1/access"
                 : liveCheck.kind === "inactive"
-                  ? isDemo
-                    ? "Demo preview · awaiting approval"
-                    : "Live check: no active pass yet"
+                  ? refundKind
+                    ? "Live check: refunded · no pass granted"
+                    : isDemo
+                      ? "Demo preview · awaiting approval"
+                      : "Live check: no active pass yet"
                   : liveCheck.kind === "unavailable"
                     ? liveCheck.reason
                     : isDemo
                       ? "Demo data · scan opens receipt link"
-                      : "Live receipt · scan opens real-time check"}
+                      : onCustomLiveCheck
+                        ? "Live escrow receipt · no wallet needed to view"
+                        : "Live receipt · scan opens real-time check"}
           </span>
         </div>
       </div>

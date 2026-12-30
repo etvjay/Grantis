@@ -38,19 +38,20 @@ function apiUrl(path: string): string {
   return API_BASE ? `${API_BASE}${path}` : path;
 }
 
+const REGISTRY_UNAVAILABLE_MESSAGE = "The registry can't be loaded right now.";
+
 async function readJsonSafe<T>(res: Response, fallbackLabel: string): Promise<T> {
   const ct = res.headers.get("content-type") ?? "";
   if (!ct.includes("application/json")) {
-    throw new Error(`${fallbackLabel} returned non-JSON response (HTTP ${res.status}). Check VITE_API_BASE_URL.`);
+    console.error(
+      `[Registry] ${fallbackLabel} returned non-JSON response (HTTP ${res.status}). Check VITE_API_BASE_URL.`
+    );
+    throw new Error(REGISTRY_UNAVAILABLE_MESSAGE);
   }
   return (await res.json()) as T;
 }
 
-export function RegistryTab({
-  ungrantedPaidCount,
-}: {
-  ungrantedPaidCount: number;
-}) {
+export function RegistryTab() {
   const [merchants, setMerchants] = useState<MerchantRow[]>([]);
   const [policies, setPolicies] = useState<PolicyRow[]>([]);
   const [routes, setRoutes] = useState<RouteRow[]>([]);
@@ -91,7 +92,8 @@ export function RegistryTab({
       setPolicies(pData.policies ?? []);
       setRoutes(rData.routes ?? []);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Failed to load registry");
+      console.error("[Registry] failed to load:", e);
+      setErr(REGISTRY_UNAVAILABLE_MESSAGE);
     }
   }, []);
 
@@ -122,7 +124,8 @@ export function RegistryTab({
       setMsg(`Saved ${data.handle} v${data.version}`);
       await loadAll();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Save failed");
+      console.error("[Registry] save merchant failed:", e);
+      setErr(e instanceof Error && e.message && !e.message.includes("Failed to fetch") ? e.message : REGISTRY_UNAVAILABLE_MESSAGE);
     }
   }
 
@@ -142,7 +145,8 @@ export function RegistryTab({
       setMsg(`Disabled ${data.handle}`);
       await loadAll();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Disable failed");
+      console.error("[Registry] disable merchant failed:", e);
+      setErr(e instanceof Error && e.message && !e.message.includes("Failed to fetch") ? e.message : REGISTRY_UNAVAILABLE_MESSAGE);
     }
   }
 
@@ -162,127 +166,283 @@ export function RegistryTab({
       setMsg(`Revoked policy ${data.policyId}`);
       await loadAll();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Revoke failed");
+      console.error("[Registry] revoke policy failed:", e);
+      setErr(e instanceof Error && e.message && !e.message.includes("Failed to fetch") ? e.message : REGISTRY_UNAVAILABLE_MESSAGE);
     }
   }
 
-  return (
-    <div>
-      {ungrantedPaidCount > 0 && (
-        <div className="card" style={{ borderColor: "#f59e0b" }}>
-          <strong style={{ color: "#f59e0b" }}>
-            Alert: {ungrantedPaidCount} paid order{ungrantedPaidCount === 1 ? "" : "s"} awaiting
-            grant or delivery
-          </strong>
-          <p className="muted" style={{ marginBottom: 0 }}>
-            Review Studio Queue before authorizing. Paid is not granted.
-          </p>
-        </div>
-      )}
+  const hasOperatorToken = operatorToken.trim().length > 0;
 
+  return (
+    <div style={{ display: "grid", gap: 18 }}>
       {err && (
-        <div className="card">
-          <div className="error">Error: {err}</div>
+        <div
+          className="gr-plate"
+          role="alert"
+          style={{
+            padding: "14px 18px",
+            borderColor: "#8a4b3f",
+            background: "#1c1311",
+            color: "#f4cfc5",
+            fontSize: 13.5,
+          }}
+        >
+          {err}
         </div>
       )}
       {msg && (
-        <div className="card">
-          <div className="muted">{msg}</div>
+        <div
+          className="gr-plate"
+          role="status"
+          style={{
+            padding: "14px 18px",
+            borderColor: "rgba(148, 210, 168, 0.32)",
+            background: "#132319",
+            color: "#94d2a8",
+            fontSize: 13.5,
+          }}
+        >
+          {msg}
         </div>
       )}
 
-      <div className="card">
-        <h2>Merchant-Managed IDs (Versioned)</h2>
-        <label htmlFor="op-token" className="muted" style={{ fontSize: 12 }}>
-          Operator API Token (in-memory only, sent on mutations when server sets OPERATOR_API_TOKEN)
-        </label>
-        <input
-          id="op-token"
-          type="password"
-          value={operatorToken}
-          onChange={(e) => setOperatorToken(e.target.value)}
-          placeholder="Optional Bearer token"
-        />
-        {merchants.length === 0 ? (
-          <p className="muted">No active merchants found.</p>
-        ) : (
-          merchants.map((m) => (
-            <div key={m.handle} className="row" style={{ alignItems: "center", gap: 12 }}>
-              <div>
-                <strong>{m.handle}</strong> <span className="badge paid">v{m.activeVersion}</span>
-                <div className="mono muted" style={{ fontSize: 12 }}>
-                  Payout: {m.payoutAccountG}
-                </div>
-              </div>
-              <button
-                className="secondary"
-                type="button"
-                onClick={() => handleDisableMerchant(m.handle)}
+      <section className="gr-plate" data-level="1" style={{ padding: 24 }}>
+        <div style={{ marginBottom: 16 }}>
+          <span className="gr-eyebrow">Registry</span>
+          <h2 className="gr-display" style={{ fontSize: 24, marginTop: 6, color: "#f4efe6" }}>
+            Merchant-Managed IDs (Versioned)
+          </h2>
+        </div>
+
+        <div className="gr-field">
+          <label htmlFor="op-token">
+            Operator API Token (in-memory only, sent on mutations when server sets OPERATOR_API_TOKEN)
+          </label>
+          <input
+            id="op-token"
+            type="password"
+            className="gr-input gr-mono"
+            value={operatorToken}
+            onChange={(e) => setOperatorToken(e.target.value)}
+            placeholder="Enter operator Bearer token to unlock edits"
+          />
+          {!hasOperatorToken && (
+            <span style={{ fontSize: 12, color: "var(--gr-ink-dim)" }}>
+              Read-only mode. Enter an operator token to show Save, Disable, and Revoke actions.
+            </span>
+          )}
+        </div>
+
+        <div style={{ display: "grid", gap: 10, marginTop: 18 }}>
+          {merchants.length === 0 ? (
+            <p className="gr-body" style={{ fontSize: 14 }}>
+              No active merchants found.
+            </p>
+          ) : (
+            merchants.map((m) => (
+              <div
+                key={m.handle}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 12,
+                  flexWrap: "wrap",
+                  padding: "12px 14px",
+                  border: "1px solid var(--gr-rule)",
+                  background: "var(--gr-surface-inset)",
+                  borderRadius: "2px",
+                }}
               >
-                Disable
-              </button>
-            </div>
-          ))
-        )}
-        <h3 style={{ marginTop: 16 }}>Create or Rotate Handle</h3>
-        <input value={newHandle} onChange={(e) => setNewHandle(e.target.value)} placeholder="@handle" />
-        <input value={newPayoutG} onChange={(e) => setNewPayoutG(e.target.value)} placeholder="G..." />
-        <input value={newRouterId} onChange={(e) => setNewRouterId(e.target.value)} placeholder="C..." />
-        <input value={newPassAddr} onChange={(e) => setNewPassAddr(e.target.value)} placeholder="0x..." />
-        <button className="primary" type="button" onClick={handleSaveMerchant}>
-          Save Merchant Version
-        </button>
-      </div>
-
-      <div className="card">
-        <h2>Scoped Delegation Policies</h2>
-        {policies.length === 0 ? (
-          <p className="muted">No delegation policies configured.</p>
-        ) : (
-          policies.map((p) => (
-            <div key={p.policyId} className="row" style={{ alignItems: "center" }}>
-              <div>
-                <strong>{p.merchantHandle}</strong>{" "}
-                <span className={`badge ${p.revoked ? "in_review" : "paid"}`}>
-                  {p.revoked ? "revoked" : `cap ${p.dailyGrantCap}/day`}
-                </span>
-                <div className="mono muted" style={{ fontSize: 12 }}>
-                  {p.policyId} · exp {p.expiresAt.slice(0, 10)}
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <strong style={{ color: "var(--gr-ink)" }}>{m.handle}</strong>
+                    <span className="gr-state" data-state="settled">
+                      v{m.activeVersion}
+                    </span>
+                  </div>
+                  <div
+                    className="gr-mono"
+                    style={{
+                      fontSize: 12,
+                      color: "var(--gr-ink-muted)",
+                      marginTop: 4,
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    Payout: {m.payoutAccountG}
+                  </div>
                 </div>
+                {hasOperatorToken && (
+                  <button
+                    className="gr-btn-ghost"
+                    type="button"
+                    onClick={() => handleDisableMerchant(m.handle)}
+                  >
+                    Disable
+                  </button>
+                )}
               </div>
-              {!p.revoked && (
-                <button
-                  className="secondary"
-                  type="button"
-                  onClick={() => handleRevokePolicy(p.policyId)}
-                >
-                  Revoke
-                </button>
-              )}
-            </div>
-          ))
-        )}
-      </div>
+            ))
+          )}
+        </div>
 
-      <div className="card">
-        <h2>Route Support Matrix</h2>
-        {routes.map((r) => (
-          <div key={r.id} className="row" style={{ flexDirection: "column", alignItems: "flex-start" }}>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <strong>
-                {r.sourceChain} → {r.destinationChain} ({r.asset})
-              </strong>
-              <span className="badge paid">{r.status}</span>
+        <div style={{ marginTop: 22, paddingTop: 18, borderTop: "1px solid var(--gr-rule)" }}>
+          <h3 className="gr-display" style={{ fontSize: 19, marginBottom: 14, color: "#f4efe6" }}>
+            Create or Rotate Handle
+          </h3>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+            <div className="gr-field" style={{ marginBottom: 0 }}>
+              <label htmlFor="reg-handle">Handle</label>
+              <input
+                id="reg-handle"
+                className="gr-input gr-mono"
+                value={newHandle}
+                onChange={(e) => setNewHandle(e.target.value)}
+                placeholder="@handle"
+              />
             </div>
-            <div className="muted" style={{ fontSize: 12 }}>
-              Action: {r.action} · Bridge: {r.bridge} · Recovery: {r.recoveryOwner}
+            <div className="gr-field" style={{ marginBottom: 0 }}>
+              <label htmlFor="reg-payout">Payout account (Stellar)</label>
+              <input
+                id="reg-payout"
+                className="gr-input gr-mono"
+                value={newPayoutG}
+                onChange={(e) => setNewPayoutG(e.target.value)}
+                placeholder="G..."
+              />
             </div>
-            <div className="muted" style={{ fontSize: 12 }}>
-              {r.expectedFeeNote}
+            <div className="gr-field" style={{ marginBottom: 0 }}>
+              <label htmlFor="reg-router">Router contract (Stellar)</label>
+              <input
+                id="reg-router"
+                className="gr-input gr-mono"
+                value={newRouterId}
+                onChange={(e) => setNewRouterId(e.target.value)}
+                placeholder="C..."
+              />
+            </div>
+            <div className="gr-field" style={{ marginBottom: 0 }}>
+              <label htmlFor="reg-pass">Pass contract (EVM)</label>
+              <input
+                id="reg-pass"
+                className="gr-input gr-mono"
+                value={newPassAddr}
+                onChange={(e) => setNewPassAddr(e.target.value)}
+                placeholder="0x..."
+              />
             </div>
           </div>
-        ))}
-      </div>
+          {hasOperatorToken && (
+            <div style={{ marginTop: 14 }}>
+              <button className="gr-btn-copper" type="button" onClick={handleSaveMerchant}>
+                Save Merchant Version
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="gr-plate" data-level="1" style={{ padding: 24 }}>
+        <h2 className="gr-display" style={{ fontSize: 22, marginBottom: 14, color: "#f4efe6" }}>
+          Scoped Delegation Policies
+        </h2>
+        {policies.length === 0 ? (
+          <p className="gr-body" style={{ fontSize: 14 }}>
+            No delegation policies configured.
+          </p>
+        ) : (
+          <div style={{ display: "grid", gap: 10 }}>
+            {policies.map((p) => (
+              <div
+                key={p.policyId}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 12,
+                  flexWrap: "wrap",
+                  padding: "12px 14px",
+                  border: "1px solid var(--gr-rule)",
+                  background: "var(--gr-surface-inset)",
+                  borderRadius: "2px",
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <strong style={{ color: "var(--gr-ink)" }}>{p.merchantHandle}</strong>
+                    <span className="gr-state" data-state={p.revoked ? "closed" : "active"}>
+                      {p.revoked ? "revoked" : `cap ${p.dailyGrantCap}/day`}
+                    </span>
+                  </div>
+                  <div
+                    className="gr-mono"
+                    style={{
+                      fontSize: 12,
+                      color: "var(--gr-ink-muted)",
+                      marginTop: 4,
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {p.policyId} · exp {p.expiresAt.slice(0, 10)}
+                  </div>
+                </div>
+                {!p.revoked && hasOperatorToken && (
+                  <button
+                    className="gr-btn-ghost"
+                    type="button"
+                    onClick={() => handleRevokePolicy(p.policyId)}
+                  >
+                    Revoke
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="gr-plate" data-level="1" style={{ padding: 24 }}>
+        <h2 className="gr-display" style={{ fontSize: 22, marginBottom: 14, color: "#f4efe6" }}>
+          Route Support Matrix
+        </h2>
+        {routes.length === 0 ? (
+          <p className="gr-body" style={{ fontSize: 14 }}>
+            No routes loaded.
+          </p>
+        ) : (
+          <div style={{ display: "grid", gap: 10 }}>
+            {routes.map((r) => (
+              <div
+                key={r.id}
+                style={{
+                  display: "grid",
+                  gap: 6,
+                  padding: "12px 14px",
+                  border: "1px solid var(--gr-rule)",
+                  background: "var(--gr-surface-inset)",
+                  borderRadius: "2px",
+                }}
+              >
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <strong style={{ color: "var(--gr-ink)" }}>
+                    {r.sourceChain} → {r.destinationChain} ({r.asset})
+                  </strong>
+                  <span className="gr-state" data-state="settled">
+                    {r.status}
+                  </span>
+                </div>
+                <div style={{ fontSize: 12.5, color: "var(--gr-ink-muted)" }}>
+                  Action: {r.action} · Bridge: {r.bridge} · Recovery: {r.recoveryOwner}
+                </div>
+                <div style={{ fontSize: 12.5, color: "var(--gr-ink-dim)" }}>
+                  {r.expectedFeeNote}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

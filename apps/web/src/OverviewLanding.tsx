@@ -7,10 +7,18 @@ interface OverviewLandingProps {
   onNavigate: (to: string) => void;
 }
 
-const BASE_SETTLEMENT_URL =
-  "https://stellar.expert/explorer/testnet/tx/7333aebb78aed6d7b7412e0f0997bf3734833dfece8d9bff72e4244729ea04b2";
-const AXELAR_GRANT_URL =
-  "https://stellar.expert/explorer/testnet/tx/207cac90505c69e2ae6788f86294504d1d8f34caa616dfa3ce53846988b27b00";
+const APPROVED_RECEIPT_PATH =
+  "/r/esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e";
+const DECLINED_RECEIPT_PATH =
+  "/r/esc_de556577c355182427eb2cbd71456e4f8af8d4abbd345405e6f769fc578387f6";
+const ESCROW_APPROVED_PAY_URL =
+  "https://stellar.expert/explorer/testnet/tx/fa7a9fbe9b676d1bf9d349056997df344df2b7888981d01b4a53bffd7821b073";
+const ESCROW_APPROVED_TX_URL =
+  "https://stellar.expert/explorer/testnet/tx/8f37015e9ad8c8f2c6f0fe43a772b6900e3c6b22a9078e67e6f79aa53c97ff4a";
+const ESCROW_DECLINED_PAY_URL =
+  "https://stellar.expert/explorer/testnet/tx/9edb5a554589ebd2ebb47d4b14d0f180ea393a3e7354152a0b777a617e74881c";
+const ESCROW_DECLINED_REFUND_URL =
+  "https://stellar.expert/explorer/testnet/tx/2a6dcbee7b5314a14f3f2ef27ecfb68f16becdc4619176a77a49b1d140ed28cc";
 const STELLAR_ROUTER_URL =
   "https://stellar.expert/explorer/testnet/contract/CCRFM5ENUV5EB4G6JYHRUTZHCGF4T5T5QOJIPCA3KM3L3HBFNROYKNIO";
 const STELLAR_ESCROW_ROUTER_URL =
@@ -27,7 +35,7 @@ const STEPS = [
   {
     number: "1",
     title: "Buyer pays 10 USDC",
-    body: "Pay with a wallet on Base Sepolia, Avalanche Fuji, Ethereum Sepolia, or Stellar Testnet. Funds arrive on Stellar right away.",
+    body: "Pay from a Stellar wallet. Base, Avalanche and Ethereum are in beta.",
   },
   {
     number: "2",
@@ -44,9 +52,15 @@ const STEPS = [
 const ACTIONS = [
   {
     role: "See a live receipt",
-    desc: "Inspect order ord_c15d545bb494: paid on testnet, approved by the studio, and showing its active 30-day pass.",
-    verb: "Open receipt",
-    to: "/r/ord_c15d545bb494",
+    desc: "Inspect an approved Stellar escrow order: paid, approved by the studio, and showing its active 30-day pass.",
+    verb: "Open approved receipt",
+    to: APPROVED_RECEIPT_PATH,
+  },
+  {
+    role: "See a declined receipt",
+    desc: "Inspect a declined Stellar escrow order: full 10 USDC refunded to the buyer and no pass granted.",
+    verb: "Open declined receipt",
+    to: DECLINED_RECEIPT_PATH,
   },
   {
     role: "Try the checkout",
@@ -56,7 +70,7 @@ const ACTIONS = [
   },
   {
     role: "Manage studio orders",
-    desc: "Open the studio queue to review paid orders, approve access, or decline.",
+    desc: "Open the studio queue to review escrowed orders, approve access, or decline and refund.",
     verb: "Open queue",
     to: "/app/studio",
   },
@@ -70,39 +84,39 @@ const ACTIONS = [
 
 const PROOF_ROWS = [
   {
-    label: "Payment landed on Stellar Testnet",
-    detail: "10 USDC settled from Base Sepolia to a unique invoice address.",
-    linkLabel: "View settlement tx",
-    href: BASE_SETTLEMENT_URL,
+    label: "Approved order — payment",
+    detail: "10 USDC locked in Stellar escrow while waiting for studio approval.",
+    linkLabel: "View payment tx",
+    href: ESCROW_APPROVED_PAY_URL,
   },
   {
-    label: "Studio approved 30-day pass",
-    detail: "Access turned on only after explicit studio approval.",
+    label: "Approved order — approval",
+    detail: "Studio approved: 10 USDC paid to studio and 30-day Stellar pass started.",
     linkLabel: "View approval tx",
-    href: AXELAR_GRANT_URL,
+    href: ESCROW_APPROVED_TX_URL,
   },
   {
-    label: "Multi-chain router contract",
-    detail: "Issues passes on Stellar and connected EVM testnets.",
-    linkLabel: "View contract",
-    href: STELLAR_ROUTER_URL,
+    label: "Declined order — payment",
+    detail: "10 USDC locked in Stellar escrow for a second test order.",
+    linkLabel: "View payment tx",
+    href: ESCROW_DECLINED_PAY_URL,
   },
   {
-    label: "Escrow router v2 (deployed)",
-    detail: "Time-locked escrow on Stellar Testnet. Not yet wired into checkout.",
-    linkLabel: "View contract",
-    href: STELLAR_ESCROW_ROUTER_URL,
+    label: "Declined order — refund",
+    detail: "Studio declined: full 10 USDC refunded to buyer and no pass granted.",
+    linkLabel: "View refund tx",
+    href: ESCROW_DECLINED_REFUND_URL,
   },
 ] as const;
 
 const FAQ_ITEMS = [
   {
     q: "Why does paying not give instant access?",
-    a: "Wallet payments settle immediately and cannot place a card hold. Grantis holds access approval until the studio confirms, so no one gets in by mistake and no buyer pays twice while waiting.",
+    a: "Your payment is held in escrow until the studio says yes. If they approve, your pass starts. If they decline, you get your money back. For now, this applies to Stellar payments only.",
   },
   {
     q: "What if the studio declines an order?",
-    a: "The studio approves each order before a pass starts, so nobody gets in by mistake. We are building an escrow that will hold your payment and refund it if the studio declines. It is not live in checkout yet.",
+    a: "For Stellar payments, the escrow contract returns the full 10 USDC to the buyer. Refunds for other chains are not automatic yet.",
   },
   {
     q: "Can a buyer check status without connecting a wallet?",
@@ -127,78 +141,8 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
         <MarketingHeader onNavigate={onNavigate} onJump={jumpTo} />
 
         {/* 1 · HERO — clear in 5 seconds */}
-        <div className="gr-hero-split">
-          <div className="gr-hero-copy-col">
-            <span className="gr-eyebrow">Stellar Testnet prototype</span>
-
-            <h1 className="gr-display gr-display-xl">
-              Paid is not
-              <br />
-              granted.
-            </h1>
-
-            <p className="gr-lead">
-              A buyer pays 10 USDC. Their pass stays locked until the studio approves. Wallet
-              payments settle immediately and cannot place a card hold, so Grantis holds access
-              instead.
-            </p>
-
-            <div className="gr-hero-actions">
-              <Link
-                to="/r/ord_c15d545bb494"
-                onNavigate={onNavigate}
-                className="gr-btn-light gr-btn-light-lg"
-              >
-                See a live receipt
-              </Link>
-              <Link to="/@studio" onNavigate={onNavigate} className="gr-text-link">
-                Try the checkout
-              </Link>
-            </div>
-
-            <div className="gr-receipt-sample" aria-label="Example receipt preview">
-              <div className="gr-receipt-sample-head">
-                <span className="gr-mono">@studio · 10 USDC</span>
-                <button
-                  type="button"
-                  className="gr-text-link"
-                  style={{ fontSize: 12 }}
-                  onClick={() => setPreviewApproved((v) => !v)}
-                >
-                  {previewApproved ? "Back to waiting" : "See it approved"}
-                </button>
-              </div>
-
-              <div className="gr-receipt-sample-row">
-                <div>
-                  <span className="gr-state" data-state="settled">
-                    Payment received
-                  </span>
-                </div>
-                <span className="gr-receipt-sample-note">10 USDC landed on Stellar</span>
-              </div>
-
-              <div className="gr-receipt-sample-row">
-                <div>
-                  <span
-                    className="gr-state"
-                    data-state={previewApproved ? "active" : "waiting"}
-                  >
-                    {previewApproved
-                      ? "Approved · 30-day pass active"
-                      : "Waiting for studio approval"}
-                  </span>
-                </div>
-                <span className="gr-receipt-sample-note">
-                  {previewApproved
-                    ? "Buyer can now enter"
-                    : "No need to pay again"}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <figure className="gr-hero-media-col">
+        <section className="gr-hero-split">
+          <figure className="gr-hero-media-col" aria-hidden="true">
             <img
               src="/scene-hero.webp"
               alt=""
@@ -207,7 +151,80 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               decoding="async"
             />
           </figure>
-        </div>
+
+          <div className="gr-hero-inner">
+            <div className="gr-hero-copy-col">
+              <span className="gr-eyebrow">Stellar Testnet prototype</span>
+
+              <h1 className="gr-display gr-display-xl">
+                Paid is not
+                <br />
+                granted.
+              </h1>
+
+              <p className="gr-lead">
+                A buyer pays 10 USDC. The money is held in escrow and the pass stays locked until
+                the studio approves. If they decline, the buyer gets it all back.
+              </p>
+
+              <div className="gr-hero-actions">
+                <Link
+                  to={APPROVED_RECEIPT_PATH}
+                  onNavigate={onNavigate}
+                  className="gr-btn-light gr-btn-light-lg"
+                >
+                  See a live receipt
+                </Link>
+                <Link to="/@studio" onNavigate={onNavigate} className="gr-text-link">
+                  Try the checkout
+                </Link>
+              </div>
+            </div>
+
+            <div className="gr-hero-card-col">
+              <div className="gr-receipt-sample" aria-label="Example receipt preview">
+                <div className="gr-receipt-sample-head">
+                  <span className="gr-mono">@studio · 10 USDC</span>
+                  <button
+                    type="button"
+                    className="gr-text-link"
+                    style={{ fontSize: 12 }}
+                    onClick={() => setPreviewApproved((v) => !v)}
+                  >
+                    {previewApproved ? "Back to waiting" : "See it approved"}
+                  </button>
+                </div>
+
+                <div className="gr-receipt-sample-row">
+                  <div>
+                    <span className="gr-state" data-state="settled">
+                      Payment received
+                    </span>
+                  </div>
+                  <span className="gr-receipt-sample-note">
+                    {previewApproved ? "10 USDC paid to the studio" : "10 USDC held in escrow"}
+                  </span>
+                </div>
+
+                <div className="gr-receipt-sample-row">
+                  <div>
+                    <span
+                      className="gr-state"
+                      data-state={previewApproved ? "active" : "waiting"}
+                    >
+                      {previewApproved
+                        ? "Approved · 30-day pass active"
+                        : "Waiting for studio approval"}
+                    </span>
+                  </div>
+                  <span className="gr-receipt-sample-note">
+                    {previewApproved ? "Buyer can now enter" : "No need to pay again"}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
 
         {/* 2 · HOW IT WORKS — 3 plain steps */}
         <section id="solution" className="gr-band gr-band-a">
@@ -325,10 +342,18 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               </table>
             </div>
 
-            <div style={{ marginTop: 22 }}>
+            <div style={{ marginTop: 22, display: "flex", gap: 20, flexWrap: "wrap" }}>
               <Link to="/docs/contracts" onNavigate={onNavigate} className="gr-text-link">
                 See all deployed contracts in Docs
               </Link>
+              <a
+                href={STELLAR_ESCROW_ROUTER_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="gr-text-link"
+              >
+                View escrow contract on stellar.expert
+              </a>
             </div>
           </div>
         </section>
@@ -376,11 +401,14 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               </h2>
               <div className="gr-colophon-links-row">
                 <Link
-                  to="/r/ord_c15d545bb494"
+                  to={APPROVED_RECEIPT_PATH}
                   onNavigate={onNavigate}
                   className="gr-btn-light gr-btn-light-lg"
                 >
                   See a live receipt
+                </Link>
+                <Link to={DECLINED_RECEIPT_PATH} onNavigate={onNavigate} className="gr-text-link">
+                  See a declined receipt
                 </Link>
                 <Link to="/@studio" onNavigate={onNavigate} className="gr-text-link">
                   Try the checkout
@@ -408,8 +436,11 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                 <Link to="/@studio" onNavigate={onNavigate}>
                   Checkout
                 </Link>
-                <Link to="/r/ord_c15d545bb494" onNavigate={onNavigate}>
+                <Link to={APPROVED_RECEIPT_PATH} onNavigate={onNavigate}>
                   Live receipt
+                </Link>
+                <Link to={DECLINED_RECEIPT_PATH} onNavigate={onNavigate}>
+                  Declined receipt (refunded)
                 </Link>
                 <Link to="/app/studio" onNavigate={onNavigate}>
                   Studio queue
@@ -436,6 +467,9 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                 <h5>Explorers</h5>
                 <a href={GITHUB_REPO_URL} target="_blank" rel="noreferrer">
                   GitHub repo
+                </a>
+                <a href={STELLAR_ESCROW_ROUTER_URL} target="_blank" rel="noreferrer">
+                  Escrow router
                 </a>
                 <a href={STELLAR_ROUTER_URL} target="_blank" rel="noreferrer">
                   Multi-chain router

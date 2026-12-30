@@ -16,8 +16,8 @@ export interface DemoOrder {
   handle: string;
   buyerWallet: string;
   sourceChainKey: "fuji" | "ethereum-sepolia" | "base-sepolia";
-  sourceChainLabel: string;
-  sourceChainId: number;
+  sourceChainLabel?: string;
+  sourceChainId?: number;
   amountUsdc: string;
   stellarAmountUsdc: string;
   status: DemoOrderStatus;

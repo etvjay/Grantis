@@ -213,6 +213,25 @@ export async function sendCctpBurnWithHookTx(params: {
   })) as `0x${string}`;
 }
 
+/** Wait until a tx is mined. The CCTP burn reverts if the approve is not mined yet. */
+export async function waitForEvmReceipt(txHash: `0x${string}`, timeoutMs = 180_000): Promise<void> {
+  const eth = getEthereumProvider();
+  if (!eth) throw new Error("No EVM browser wallet detected.");
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const receipt = (await eth.request({
+      method: "eth_getTransactionReceipt",
+      params: [txHash],
+    })) as { status?: string } | null;
+    if (receipt) {
+      if (receipt.status === "0x1") return;
+      throw new Error("The transaction failed on-chain. Nothing was paid.");
+    }
+    await new Promise((r) => setTimeout(r, 2_000));
+  }
+  throw new Error("The approval is still confirming. Wait a minute, then try again.");
+}
+
 const PENDING_BURN_KEY = "grantis_pending_evm_burn_tx";
 
 export interface PersistedBurnTx {

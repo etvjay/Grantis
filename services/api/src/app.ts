@@ -7,6 +7,7 @@ import {
   computeRouteHash,
   deriveMuxedAddress,
   isSupportedOrderRoute,
+  parseRawCctpV2Message,
   prepareDepositForBurnWithHookParams,
   createZkVerifierAdapter,
   generateHybridSigningKeyPair,
@@ -107,8 +108,8 @@ const MAX_BODY_BYTES = 1_048_576; // 1 MiB
 function isAuthorizedOperator(req: IncomingMessage): boolean {
   const expected = process.env.OPERATOR_API_TOKEN?.trim();
   if (!expected) {
-    // Allow unauthenticated local dev/tests; fail closed when NODE_ENV=production.
-    return process.env.NODE_ENV !== "production";
+    // Fail closed unless local dev/tests opt in explicitly.
+    return process.env.ALLOW_UNAUTHENTICATED_OPERATOR === "1";
   }
   const authHeader = req.headers["authorization"] ?? "";
   if (!authHeader.startsWith("Bearer ")) return false;
@@ -190,7 +191,14 @@ function isTxHash(value: unknown): value is string {
 export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
   const siwe = new SiweAuthService();
   const buyerSessions = new Map<string, `0x${string}`>();
-  const pqcKeys = generateHybridSigningKeyPair();
+  // Stable issuer keys: without a seed, every restart would sign with a different identity.
+  const seedHex = process.env.ATTESTATION_SEED_HEX?.trim();
+  if (seedHex && !/^[0-9a-fA-F]{64}$/.test(seedHex)) {
+    throw new Error("ATTESTATION_SEED_HEX must be 64 hex characters");
+  }
+  const pqcKeys = generateHybridSigningKeyPair(
+    seedHex ? new Uint8Array(Buffer.from(seedHex, "hex")) : undefined,
+  );
   const zkVerifier = createZkVerifierAdapter("local-merkle-commitment");
   const zkCohorts = new Map<string, { merkleRootHex: string; usedNullifiers: Set<string> }>();
   return createServer(async (req, res) => {
@@ -908,7 +916,7 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
         const burnParams = prepareDepositForBurnWithHookParams({
           stellarNetDueUnits: netDueStellarUnits,
           cctpForwarderContractId: config.stellarCctpForwarderId,
-          sourceUsdcAddress: config.fujiUsdcAddress,
+          sourceUsdcAddress: (supported.usdcAddress ?? config.fujiUsdcAddress) as `0x${string}`,
           invoiceMuxedAddress: invoiceMuxedM,
         });
 
@@ -1153,6 +1161,20 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
         return;
       }
 
+function resolveAttestationSourceChain(cctpMessageHex: string | null): string {
+  if (cctpMessageHex && cctpMessageHex.startsWith("0x")) {
+    try {
+      const parsed = parseRawCctpV2Message(cctpMessageHex as `0x${string}`);
+      if (parsed.sourceDomain === 0) return "ethereum-sepolia";
+      if (parsed.sourceDomain === 1) return "avalanche-fuji";
+      if (parsed.sourceDomain === 6) return "base-sepolia";
+    } catch {
+      // Fall back when message cannot be parsed.
+    }
+  }
+  return "avalanche-fuji";
+}
+
       const attestationMatch = path.match(/^\/v1\/orders\/([^/]+)\/attestation$/);
       if (req.method === "GET" && attestationMatch) {
         const order = await store.getOrderById(decodeURIComponent(attestationMatch[1]));
@@ -1164,7 +1186,7 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
           {
             orderId: order.id,
             merchantHandle: order.merchantHandle,
-            sourceChain: "avalanche-fuji",
+            sourceChain: resolveAttestationSourceChain(order.cctpMessageHex),
             settlementChain: "stellar-testnet",
             amountUsdcUnits: order.netDueEvmUnits,
             paymentStatus: order.paymentStatus,
