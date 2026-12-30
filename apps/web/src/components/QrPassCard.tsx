@@ -21,7 +21,7 @@ interface QrPassCardProps {
   handle: string;
   buyerWallet: string;
   status: DemoOrderStatus;
-  sourceChainLabel: string;
+  sourceChainLabel?: string;
   amountUsdc: string;
   isDemo: boolean;
   passExpiresAt?: string | null;
@@ -245,8 +245,8 @@ export function QrPassCard({
             <strong className="gr-mono gr-tabular">{amountUsdc} USDC</strong>
           </div>
           <div>
-            <span>Origin chain</span>
-            <strong>{sourceChainLabel}</strong>
+            <span>{sourceChainLabel ? "Origin chain" : "Settled on"}</span>
+            <strong>{sourceChainLabel || "Stellar Testnet"}</strong>
           </div>
           <div>
             <span>{effectiveActive ? "Pass expires" : "Recipient"}</span>

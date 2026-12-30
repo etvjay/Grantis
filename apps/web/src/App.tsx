@@ -31,11 +31,12 @@ interface PrivyBridgeProps {
   walletAddress: `0x${string}` | null;
   chainIdHex: string | null;
   onLogin: () => void;
+  onConnectWallet: () => void;
   onLogout: () => void;
 }
 
 function PrivyAppBridge() {
-  const { ready, authenticated, login, logout } = usePrivy();
+  const { ready, authenticated, login, connectWallet, logout } = usePrivy();
   const { wallets } = useWallets();
   const activeWallet = wallets[0] ?? null;
   const walletAddress =
@@ -58,6 +59,9 @@ function PrivyAppBridge() {
         chainIdHex,
         onLogin: () => {
           void login();
+        },
+        onConnectWallet: () => {
+          connectWallet();
         },
         onLogout: () => {
           void logout();
@@ -91,7 +95,7 @@ function AppContent({ privy }: { privy: PrivyBridgeProps | null }) {
   async function handleConnectEvm() {
     setWalletError(null);
     if (privy && privy.ready) {
-      privy.onLogin();
+      privy.onConnectWallet();
       return;
     }
     try {

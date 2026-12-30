@@ -58,6 +58,7 @@ interface ApiReceiptPayload {
       fujiGrantExplorerUrl?: string | null;
       stellarApprovalExplorerUrl?: string | null;
     };
+    sourceChain?: string | null;
     createdAt?: string;
     updatedAt?: string;
   };
@@ -70,6 +71,14 @@ function formatUnits(raw: string | undefined, decimals: number): string {
   const whole = val / divisor;
   const frac = (val % divisor).toString().padStart(decimals, "0");
   return `${whole.toString()}.${frac}`;
+}
+
+function resolveChainMeta(raw?: string | null): { label?: string; id?: number } {
+  if (raw === "ethereum-sepolia") return { label: "Ethereum Sepolia", id: 11155111 };
+  if (raw === "avalanche-fuji") return { label: "Avalanche Fuji", id: 43113 };
+  if (raw === "base-sepolia") return { label: "Base Sepolia", id: 84532 };
+  if (raw === "stellar-testnet") return { label: "Stellar Testnet" };
+  return {};
 }
 
 function mapApiOrderToView(api: NonNullable<ApiReceiptPayload["order"]>): DemoOrder {
@@ -87,13 +96,20 @@ function mapApiOrderToView(api: NonNullable<ApiReceiptPayload["order"]>): DemoOr
     status = "confirming";
   }
 
+  const chainMeta = resolveChainMeta(api.sourceChain);
+
   return {
     orderId: api.id,
     handle: api.merchantHandle.replace(/^@/, ""),
     buyerWallet: api.buyerFujiWallet,
-    sourceChainKey: "fuji",
-    sourceChainLabel: "Avalanche Fuji",
-    sourceChainId: 43113,
+    sourceChainKey:
+      api.sourceChain === "ethereum-sepolia"
+        ? "ethereum-sepolia"
+        : api.sourceChain === "base-sepolia"
+          ? "base-sepolia"
+          : "fuji",
+    sourceChainLabel: chainMeta.label,
+    sourceChainId: chainMeta.id,
     amountUsdc: formatUnits(api.invoice?.netDueEvmUnits, 6),
     stellarAmountUsdc: api.payment?.stellarSettledAmount
       ? formatUnits(api.payment.stellarSettledAmount, 7)
@@ -1181,7 +1197,9 @@ function ApiOrDemoReceiptPage({ orderId, onNavigate }: { orderId: string; onNavi
                   <dd>
                     {order.status === "confirming"
                       ? "Waiting for 10 USDC"
-                      : `10 USDC received (paid via ${order.sourceChainLabel})`}
+                      : order.sourceChainLabel
+                        ? `10 USDC received (paid via ${order.sourceChainLabel})`
+                        : "10 USDC received on Stellar"}
                   </dd>
                 </div>
                 <div className="gr-receipt-dl-row">
@@ -1248,10 +1266,15 @@ function ApiOrDemoReceiptPage({ orderId, onNavigate }: { orderId: string; onNavi
                       <dt>Recipient wallet</dt>
                       <dd className="gr-mono" style={{ wordBreak: "break-all" }}>{order.buyerWallet}</dd>
                     </div>
-                    <div className="gr-receipt-dl-row">
-                      <dt>Source chain</dt>
-                      <dd className="gr-mono">{order.sourceChainLabel} ({order.sourceChainId})</dd>
-                    </div>
+                    {order.sourceChainLabel && (
+                      <div className="gr-receipt-dl-row">
+                        <dt>Source chain</dt>
+                        <dd className="gr-mono">
+                          {order.sourceChainLabel}
+                          {order.sourceChainId ? ` (${order.sourceChainId})` : ""}
+                        </dd>
+                      </div>
+                    )}
                     <div className="gr-receipt-dl-row">
                       <dt>Exact units</dt>
                       <dd className="gr-mono">{order.amountUsdc} USDC → {order.stellarAmountUsdc} USDC (Stellar)</dd>
