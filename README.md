@@ -97,7 +97,7 @@ Requires **Node.js 22+** and **pnpm 12.30.1** (pinned in `package.json`).
    ```bash
    pnpm install && pnpm dev:demo
    ```
-   Starts the web app at `http://localhost:5173` and the API at `http://localhost:8787` (with local SQLite). When `VITE_STUDIO_STELLAR_ADDRESS` is empty, the checkout defaults to the public testnet studio address `GDSDPL5YMTERBMFQIPU5RO77N3A4TYAKUSW75WX4GVUXHQ4TZEKHRHMW`.
+   Starts the web app at `http://localhost:5173` and the API at `http://localhost:4000` (with local SQLite). When `VITE_STUDIO_STELLAR_ADDRESS` is empty, the checkout defaults to the public testnet studio address `GDSDPL5YMTERBMFQIPU5RO77N3A4TYAKUSW75WX4GVUXHQ4TZEKHRHMW`.
 
    **To approve or decline escrow orders yourself**, set `VITE_STUDIO_STELLAR_ADDRESS` in `apps/web/.env.local` to your own Stellar Testnet `G...` studio account:
    ```env
