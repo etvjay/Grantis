@@ -4,6 +4,7 @@ import {
   DEFAULT_STUDIO_STELLAR_ADDRESS,
   STELLAR_USDC_SAC,
   TEN_USDC,
+  formatCardAmountUsdc,
   formatStellarEscrowError,
   isValidStudioEscrowOrder,
   isWalletCancellationError,
@@ -148,4 +149,13 @@ test("resolveStudioStellarAddress allows valid override and rejects invalid non-
   assert.equal(invalid.address, null);
   assert.equal(invalid.isDefault, false);
   assert.match(invalid.reason ?? "", /not a valid Stellar G-account/);
+});
+
+test("formatCardAmountUsdc trims trailing decimal zeros for receipt cards", () => {
+  assert.equal(formatCardAmountUsdc("10.000000"), "10");
+  assert.equal(formatCardAmountUsdc("10.0000000"), "10");
+  assert.equal(formatCardAmountUsdc("10.500000"), "10.5");
+  assert.equal(formatCardAmountUsdc("10"), "10");
+  assert.equal(formatCardAmountUsdc("0.000000"), "0");
+  assert.equal(formatCardAmountUsdc("  "), "0");
 });

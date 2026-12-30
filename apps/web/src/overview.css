@@ -1806,7 +1806,15 @@ a.gr-workspace-switch {
   border-top: 1px solid #39362e;
 }
 
-@media (max-width: 960px) {
+.gr-nav-wrap-app .gr-nav {
+  gap: 16px;
+}
+
+.gr-nav-wrap-app .gr-nav-pills {
+  gap: 18px;
+}
+
+@media (max-width: 1200px) {
   .gr-ws-mobile-toggle {
     display: inline-flex;
   }
