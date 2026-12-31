@@ -151,8 +151,13 @@ function Board({
   const [picked, setPicked] = useState<string | null>(null);
   const open = orders.filter((o) => o.status === "held").sort((a, b) => a.deadline - b.deadline);
   const closed = orders.filter((o) => o.status !== "held");
+  // Open on whatever the headline is about: a pass that works, or the order with the least time left.
   const selected =
-    orders.find((o) => o.id === picked) ?? open.find((o) => isWaiting(o, now)) ?? open[0] ?? closed[0];
+    orders.find((o) => o.id === picked) ??
+    (side === "buyer" ? closed.find((o) => o.pass?.active) : undefined) ??
+    open.find((o) => isWaiting(o, now)) ??
+    open[0] ??
+    closed[0];
   const head = headline(side, orders, now);
 
   const select = (id: string) => {

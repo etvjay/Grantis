@@ -5,7 +5,7 @@ import { Swap } from "../landing/Swap";
 import { Link } from "../routing/router";
 import type { OrderRow } from "../state/orderList";
 import { shortAddress } from "./WalletMenu";
-import { canApprove, facts, isOverdue, isWaiting, type Side } from "./orderText";
+import { canApprove, facts, isOverdue, isWaiting, mayNeedCollecting, type Side } from "./orderText";
 
 export type Decision = "approve" | "decline" | "send-back";
 
@@ -87,7 +87,9 @@ export function OrderCard({
               ? "Your wallet will ask you to confirm."
               : overdue
                 ? "Anyone can do this, and it needs no wallet."
-                : "Read live from Stellar.")}
+                : mayNeedCollecting(order, side)
+                  ? "Not in your wallet yet? Collect it from the receipt."
+                  : "Read live from Stellar.")}
       </p>
       <Link to={`/r/${order.id}`} onNavigate={onNavigate} className="lg-link ap-open">
         Open the receipt

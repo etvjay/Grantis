@@ -22,7 +22,8 @@ createRoot(document.getElementById("root")!).render(
         config={{
           loginMethods: ["email", "google", "passkey", "wallet"],
           appearance: {
-            theme: "dark",
+            theme: "#12110e",
+            accentColor: "#e8d2ad",
             walletList: ["detected_ethereum_wallets", "metamask", "coinbase_wallet", "rabby_wallet"],
           },
           defaultChain: baseSepolia,

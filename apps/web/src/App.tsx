@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { usePrivy, useWallets as usePrivyWallets } from "@privy-io/react-auth";
 import { AnimatePresence, motion } from "motion/react";
 import { XIcon } from "@phosphor-icons/react";
@@ -93,6 +93,17 @@ function AppContent({ privy }: { privy: PrivyBridge | null }) {
   const wallets = useWallets(privy);
   const stellar = wallets.stellar?.address ?? null;
   const connected = Boolean(stellar || wallets.evm);
+  const atGate =
+    route.kind === "connect" || (route.kind === "app" && !route.sample && !connected);
+
+  // Only Stellar wallets can sell. Anyone who arrives with another kind came to see what they bought.
+  const cameFromGate = useRef(false);
+  useEffect(() => {
+    if (cameFromGate.current && route.kind === "app" && !atGate && !route.sample && !stellar && route.tab === "orders") {
+      navigate("/app/passes", true);
+    }
+    cameFromGate.current = atGate;
+  });
 
   if (route.kind === "home") return <OverviewLanding onNavigate={navigate} />;
   if (route.kind === "docs") {
@@ -104,7 +115,6 @@ function AppContent({ privy }: { privy: PrivyBridge | null }) {
   }
 
   const inApp = route.kind === "app" || route.kind === "connect" || route.kind === "tool";
-  const atGate = route.kind === "connect" || (route.kind === "app" && !route.sample && !connected);
   const tab = route.kind === "app" && !atGate ? route.tab : null;
 
   let page: ReactNode;
@@ -115,12 +125,7 @@ function AppContent({ privy }: { privy: PrivyBridge | null }) {
       ) : atGate ? (
         // A wallet from last time is about to open the door, so don't show the gate for a blink.
         wallets.restoring ? null : (
-          <ConnectGate
-            wallets={wallets}
-            onNavigate={navigate}
-            // Only Stellar wallets can sell, so anyone else came to see what they bought.
-            onConnected={(kind) => kind === "evm" && navigate("/app/passes")}
-          />
+          <ConnectGate wallets={wallets} onNavigate={navigate} />
         )
       ) : route.tab === "orders" ? (
         <StudioOrders wallets={wallets} onNavigate={navigate} />
@@ -133,7 +138,7 @@ function AppContent({ privy }: { privy: PrivyBridge | null }) {
         <ConnectGate
           wallets={wallets}
           onNavigate={navigate}
-          onConnected={(kind) => navigate(route.returnTo ?? (kind === "evm" ? "/app/passes" : "/app"))}
+          onConnected={() => navigate(route.returnTo ?? "/app")}
         />
       );
       break;

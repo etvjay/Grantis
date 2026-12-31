@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canApprove, clockTime, facts, headline, rowStatus, timeLeft } from "../src/app/orderText.ts";
+import { canApprove, clockTime, facts, headline, mayNeedCollecting, rowStatus, timeLeft } from "../src/app/orderText.ts";
 
 const NOW = Date.UTC(2026, 11, 31, 20, 0) / 1000; // Thu Dec 31, 9 PM in Lagos
 const LAGOS = "Africa/Lagos";
@@ -54,8 +54,12 @@ test("refunds name the chain the money goes back to", () => {
   assert.deepEqual(facts(base, "studio", NOW)[2], ["If you decline", "All of it goes back to Base Sepolia"]);
   assert.deepEqual(facts({ ...base, status: "refunded", resolvedAt: NOW }, "studio", NOW)[0], [
     "Payment",
-    "Sent back to Base Sepolia",
+    "Refund sent to Base Sepolia",
   ]);
+  const refunded = { ...base, status: "refunded" as const, resolvedAt: NOW };
+  assert.equal(mayNeedCollecting(refunded, "buyer"), true);
+  assert.equal(mayNeedCollecting(refunded, "studio"), false);
+  assert.equal(mayNeedCollecting({ ...refunded, kind: "stellar" }, "buyer"), false);
 });
 
 test("times are plain, in the visitor's own day", () => {

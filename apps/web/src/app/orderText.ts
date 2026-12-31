@@ -84,6 +84,10 @@ export function rowStatus(o: Order, side: Side, now: number): { text: string; to
   return o.pass.active ? { text: "You’re in", tone: "good" } : { text: "Pass ended", tone: "done" };
 }
 
+/** A refund to another chain lands once the buyer collects it. The dashboard can't see whether they have. */
+export const mayNeedCollecting = (o: Order, side: Side) =>
+  side === "buyer" && o.kind === "crosschain" && o.status === "refunded";
+
 /** What the card says about an order: label, then answer. */
 export function facts(o: Order, side: Side, now: number, timeZone?: string): [string, string][] {
   const mine = side === "studio";
@@ -103,7 +107,7 @@ export function facts(o: Order, side: Side, now: number, timeZone?: string): [st
   }
   if (o.status === "refunded") {
     return [
-      ["Payment", home ? `Sent back${home}` : mine ? "Back with the buyer" : "Back in your wallet"],
+      ["Payment", home ? `Refund sent${home}` : mine ? "Back with the buyer" : "Back in your wallet"],
       ["Access", "No pass"],
       ["Why", o.resolvedAt > o.deadline ? "Nobody answered in time" : mine ? "You declined" : "The studio declined"],
     ];

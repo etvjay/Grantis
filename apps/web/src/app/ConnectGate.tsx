@@ -43,7 +43,8 @@ export function ConnectGate({
 }: {
   wallets: Wallets;
   onNavigate: (to: string) => void;
-  onConnected: (kind: "stellar" | "evm") => void;
+  /** Where to go once a new wallet connects. In the dashboard's place, the dashboard just appears. */
+  onConnected?: () => void;
 }) {
   const [busy, setBusy] = useState<"stellar" | "evm" | null>(null);
   const stellar = wallets.stellar?.address ?? null;
@@ -55,8 +56,8 @@ export function ConnectGate({
   // Coming here with a wallet connected means wanting to add or change one, so only a new one
   // opens the door.
   useEffect(() => {
-    if (stellar && stellar !== already.current.stellar) done.current("stellar");
-    else if (evm && evm !== already.current.evm) done.current("evm");
+    const before = already.current;
+    if ((stellar && stellar !== before.stellar) || (evm && evm !== before.evm)) done.current?.();
   }, [stellar, evm]);
 
   // A failed try belongs to this screen. Don't let it follow anyone who moves on.
