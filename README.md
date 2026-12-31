@@ -117,7 +117,7 @@ Requires **Node.js 22+** and **pnpm 12.30.1** (pinned in `package.json`).
    ```bash
    npm install @grantis-stellar/sdk
    ```
-   Escrow is in `@grantis-stellar/sdk/escrow`, from version 0.1.2. Start with [the quickstart](https://usegrantis.vercel.app/docs/quickstart).
+   Escrow is in `@grantis-stellar/sdk/escrow`, from version 0.1.3. Start with [the quickstart](https://usegrantis.vercel.app/docs/quickstart).
 
 4. **Run automated test suites:**
    ```bash
@@ -191,7 +191,7 @@ Original initial prototype contracts remain frozen on-chain for audit history on
 
 - **Web app:** `https://usegrantis.vercel.app` (short routes: `/`, `/@studio`, `/r`, `/r/esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e`, `/r/esc_de556577c355182427eb2cbd71456e4f8af8d4abbd345405e6f769fc578387f6`, `/app`, `/app/passes`, `/app/sample`, `/docs`)
 - **Backend API (Neon Functions, Node 24):** `https://br-raspy-firefly-bo6ef3rf-api.compute.c-11.us-east-2.aws.neon.tech`
-- **npm packages:** [`@grantis-stellar/protocol@0.1.1`](https://www.npmjs.com/package/@grantis-stellar/protocol) · [`@grantis-stellar/sdk@0.1.1`](https://www.npmjs.com/package/@grantis-stellar/sdk)
+- **npm packages:** [`@grantis-stellar/protocol`](https://www.npmjs.com/package/@grantis-stellar/protocol) · [`@grantis-stellar/sdk`](https://www.npmjs.com/package/@grantis-stellar/sdk)
 
 ## Repository Layout
 

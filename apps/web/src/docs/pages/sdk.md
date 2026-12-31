@@ -6,7 +6,7 @@ summary: Every function in the escrow part of the package, what it takes, what i
 npm install @grantis-stellar/sdk
 ```
 
-Works in Node.js 22 or newer and in browsers. Escrow needs version 0.1.2 or newer.
+Works in Node.js 22 or newer and in browsers. Escrow needs version 0.1.3 or newer.
 
 ## Create a client
 

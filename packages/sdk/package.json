@@ -1,6 +1,6 @@
 {
   "name": "@grantis-stellar/sdk",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Hold a USDC payment on Stellar until the seller says yes. Escrow for payments from Stellar, Avalanche, Base and Ethereum testnets, access passes, and the Grantis HTTP API.",
   "license": "MIT",
   "repository": {

@@ -19,7 +19,7 @@ corepack enable && pnpm install
 pnpm example   # runs the script below, so you can skip to step 3
 ```
 
-Escrow arrived in version 0.1.2 of the package. If `npm ls @grantis-stellar/sdk` shows something older, use the second tab.
+Escrow arrived in version 0.1.3 of the package. If `npm ls @grantis-stellar/sdk` shows something older, use the second tab.
 
 ## 2. Write the script
 
