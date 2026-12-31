@@ -50,11 +50,13 @@ Full deployment & live on-chain V4 proof details: [`docs/v2-contract-deployments
 
 ---
 
-## 3. Repository Code Checkpoint (`main` at `f4f2175`+)
+## 3. Repository Code Checkpoint (`main` at `97ee075`+)
 
-- `packages/protocol`: **10/10** tests passed (unit math, `M`-address, CCTP V2 codec, ABI grant payload, outbound helper, `SUPPORT_MATRIX` with Fuji, Sepolia, and Base Sepolia all `live_testnet`).
-- `services/api`: **8/8** tests passed (orders, unpaid guard, live Fuji access `503` guard, SIWE auth, `OPERATOR_API_TOKEN` guard, members-only SIWE gate, delegation policy evaluator, SEP-2 federation, Ed25519 private membership credentials).
+- `packages/protocol`: **15/15** tests passed (unit math, `M`-address, CCTP V2 codec, ABI grant payload, outbound helper, `SUPPORT_MATRIX` with Fuji, Sepolia, and Base Sepolia all `live_testnet`).
+- `packages/sdk`: **1/1** test passed.
+- `services/api`: **11/11** tests passed (orders, unpaid guard, live Fuji access `503` guard, SIWE auth, `OPERATOR_API_TOKEN` guard, members-only SIWE gate, delegation policy evaluator, SEP-2 federation, Ed25519 private membership credentials).
 - `services/workers`: **6/6** tests passed (two-track E2E, strict SAC/deadline verifier, real ledger `6425048` XDR map decoder, Iris poller).
+- `apps/web`: **8/8** tests passed, and the production build passed.
 - `contracts/avalanche-pass`: **11/11** Forge tests passed (`PaidGrantedPass` v2 verified `exact_match` on Sourcify — source match, not a security audit).
 - `contracts` (Soroban Cargo suites): **13/13** tests passed across router, payout policy, workshop escrow, sponsored seat, sponsored cohort, and handle registry.
 - `apps/web`: TypeScript + Vite build passed (centered slate-mist overview landing page, Phosphor icons, Dual-Rail backdrop, and multi-surface `/@studio`, `/r/:orderId`, `/connect`, `/app/*` routes).

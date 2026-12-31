@@ -35,3 +35,7 @@ jobs:
           targets: wasm32v1-none
       - run: cargo test
         working-directory: contracts/stellar-router
+      - run: cargo test
+        working-directory: contracts/stellar-escrow-router
+      - run: cargo test
+        working-directory: contracts/stellar-workshop-escrow

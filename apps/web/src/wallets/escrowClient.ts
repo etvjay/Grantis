@@ -200,6 +200,12 @@ export interface EscrowOrderTxHashes {
   refundTxHash?: string;
 }
 
+/**
+ * Orders stay open for 24 hours, so the event scan must reach back that far.
+ * Stellar closes a ledger about every 5 seconds: 24h is 17,280 ledgers. The margin covers slow closes.
+ */
+const ORDER_LOOKBACK_LEDGERS = 18_000;
+
 /** Look up tx hashes for one order from recent Soroban contract events. */
 export async function getEscrowOrderTxHashes(orderKeyHex: string): Promise<EscrowOrderTxHashes> {
   if (!/^[0-9a-f]{64}$/.test(orderKeyHex)) return {};
@@ -218,7 +224,7 @@ export async function getEscrowOrderTxHashes(orderKeyHex: string): Promise<Escro
     },
   ];
   const out: EscrowOrderTxHashes = {};
-  let page = await s.getEvents({ startLedger: Math.max(1, sequence - 9_000), filters, limit: 100 });
+  let page = await s.getEvents({ startLedger: Math.max(1, sequence - ORDER_LOOKBACK_LEDGERS), filters, limit: 100 });
   for (;;) {
     for (const e of page.events) {
       if (!e.txHash || !e.topic[0]) continue;
@@ -245,7 +251,7 @@ export async function listRecentEscrowOrderKeys(studio: string): Promise<string[
     },
   ];
   const keys: string[] = [];
-  let page = await s.getEvents({ startLedger: Math.max(1, sequence - 9_000), filters, limit: 100 });
+  let page = await s.getEvents({ startLedger: Math.max(1, sequence - ORDER_LOOKBACK_LEDGERS), filters, limit: 100 });
   for (;;) {
     for (const e of page.events) {
       const rawTopic = scValToNative(e.topic[1]);
