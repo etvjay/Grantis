@@ -16,7 +16,7 @@
     "start:worker": "pnpm --filter @grantis/workers start",
     "recover:order": "node services/workers/dist/recoverOrder.js",
     "dev:web": "pnpm --filter @grantis/web dev",
-    "dev:demo": "pnpm build:protocol && pnpm --filter @grantis/api build && (ALLOW_UNAUTHENTICATED_OPERATOR=1 pnpm start:api & pnpm dev:web)",
+    "dev:demo": "pnpm build:protocol && pnpm build:sdk && pnpm --filter @grantis/api build && (ALLOW_UNAUTHENTICATED_OPERATOR=1 pnpm start:api & pnpm dev:web)",
     "verify:live": "node scripts/verify-live.mjs",
     "test:all": "pnpm test:protocol && pnpm test:sdk && pnpm test:api && pnpm test:workers && pnpm test:web && pnpm build:web"
   },

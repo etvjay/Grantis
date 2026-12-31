@@ -232,6 +232,9 @@ fn a_payment_is_held_and_opens_nothing() {
         .escrow
         .get_order_key(&BASE_SEPOLIA, &w.buyer, &BytesN::from_array(&w.env, &[7; 32]));
     assert_eq!(key, expected, "the receipt link is known before paying");
+    // The SDK's tests assert this same value, so the two can't drift apart.
+    let hex: std::string::String = key.iter().map(|b| std::format!("{b:02x}")).collect();
+    assert_eq!(hex, "8981d5eff3c7fa5d29e5b106c5039f194d3ca866562eca72b1243fea3a183438");
     let order = w.escrow.get_order(&key).unwrap();
     assert_eq!(order.status, Status::Held);
     assert_eq!(order.amount, TEN_USDC);

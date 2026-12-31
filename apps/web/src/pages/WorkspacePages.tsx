@@ -55,7 +55,8 @@ function buyerLabel(order: OrderRow): string {
 
 function studioLabel(order: OrderRow): string {
   if (order.status === "held") {
-    return Date.now() / 1000 > order.deadline ? "Ran out of time" : "Waiting for you";
+    if (Date.now() / 1000 > order.deadline) return "Ran out of time";
+    return order.short ? "Underpaid. Send it back" : "Waiting for you";
   }
   if (order.status === "approved") return "Approved";
   return order.resolvedAt > order.deadline ? "Expired, refunded" : "Declined, refunded";
@@ -260,7 +261,7 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
                     <div>
                       <div className="gr-mono" style={{ fontSize: 13 }}>{shortOrder(o)}</div>
                       <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
-                        10 USDC from {o.paidFrom} · Studio {shortAddr(o.studio)}
+                        {o.amount} USDC from {o.paidFrom} · Studio {shortAddr(o.studio)}
                       </div>
                     </div>
                     <div>
@@ -573,7 +574,7 @@ export function StudioQueuePage(props: WorkspaceProps) {
                         <div className="gr-queue-details">
                           <div className="gr-mono" style={{ fontSize: 13.5 }}>{shortOrder(o)}</div>
                           <div style={{ fontSize: 12.5, color: "var(--ink-muted)", wordBreak: "break-word" }}>
-                            10 USDC from {o.paidFrom} · Buyer {shortAddr(o.buyer)}
+                            {o.amount} USDC from {o.paidFrom} · Buyer {shortAddr(o.buyer)}
                           </div>
                         </div>
                         <div className="gr-queue-status">
@@ -585,15 +586,17 @@ export function StudioQueuePage(props: WorkspaceProps) {
                         <div className="gr-queue-actions">
                           {canDecide && (
                             <>
-                              <button
-                                type="button"
-                                className="gr-btn-copper"
-                                style={{ padding: "6px 12px", fontSize: 12.5 }}
-                                disabled={Boolean(busyKey)}
-                                onClick={() => void handleStudioAction(o, "approve")}
-                              >
-                                {isBusy ? "Waiting for wallet…" : "Approve"}
-                              </button>
+                              {!o.short && (
+                                <button
+                                  type="button"
+                                  className="gr-btn-copper"
+                                  style={{ padding: "6px 12px", fontSize: 12.5 }}
+                                  disabled={Boolean(busyKey)}
+                                  onClick={() => void handleStudioAction(o, "approve")}
+                                >
+                                  {isBusy ? "Waiting for wallet…" : "Approve"}
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 className="gr-btn-ghost"

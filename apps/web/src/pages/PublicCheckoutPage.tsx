@@ -41,8 +41,6 @@ const CHECKOUT_CHAINS: readonly CheckoutChainOption[] = [
   { key: "ethereum-sepolia", label: "Ethereum Sepolia (Chain ID 11155111)", gasAsset: "test ETH", isStellar: false },
 ];
 
-const TEN_USDC_ON_EVM = 10_000_000n;
-
 /**
  * `/@studio?studio=G…` pays any Stellar wallet instead of the official studio, so one person with
  * two wallets can try both sides of an order.
@@ -125,14 +123,14 @@ export function PublicCheckoutPage({
 
     setSubmitting(true);
     try {
+      const payment = crossChainEscrow.preparePayment({ chain: chainKey_, buyer, studio, amount: "10" });
       setStepMessage(`Checking your USDC on ${name}…`);
       const balance = await readUsdcBalance(buyer, chainKey_);
-      if (balance < TEN_USDC_ON_EVM) {
+      if (balance < payment.total) {
         throw new Error(
-          `This wallet has ${Number(balance) / 1e6} test USDC on ${name}, and a pass costs 10. You can get some free at faucet.circle.com.`,
+          `This wallet has ${Number(balance) / 1e6} test USDC on ${name}, and this needs ${Number(payment.total) / 1e6}. You can get some free at faucet.circle.com.`,
         );
       }
-      const payment = crossChainEscrow.preparePayment({ chain: chainKey_, buyer, studio, amount: "10" });
 
       setStepMessage("Step 1 of 2: allow 10 USDC in your wallet…");
       const allowed = await sendEvmCall(buyer, chainKey_, payment.approve);
@@ -407,7 +405,7 @@ export function PublicCheckoutPage({
             <div className="gr-transfer-notice">
               {chain.isStellar
                 ? "Your 10 USDC is held in escrow. If the studio declines, you get it all back. If they don't answer within 24 hours, anyone can send it back to you."
-                : `Your 10 USDC is held in escrow on Stellar. If the studio declines or doesn't answer within 24 hours, all of it comes back to this wallet on ${SOURCE_CHAINS[chainKey as EvmChainKey].name}. Confirming a payment from there takes ${SOURCE_CHAINS[chainKey as EvmChainKey].usualWait}.`}
+                : `Your 10 USDC is held in escrow on Stellar. If the studio declines or doesn't answer within 24 hours, all of it comes back to this wallet on ${SOURCE_CHAINS[chainKey as EvmChainKey].name}. Moving the payment takes ${SOURCE_CHAINS[chainKey as EvmChainKey].usualWait.fast} and costs up to half a cent more, which goes to Circle.`}
             </div>
 
             {stepMessage && (

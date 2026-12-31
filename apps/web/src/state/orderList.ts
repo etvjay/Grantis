@@ -1,6 +1,6 @@
 import { crossChainEscrow, escrow, getEscrowOrder } from "../wallets/escrowClient";
 import { loadCrossChainRecords } from "./crossChainStore";
-import { isPaidInFull, loadLocalEscrowKeys } from "./escrowStore";
+import { TEN_USDC, isPaidInFull, loadLocalEscrowKeys } from "./escrowStore";
 
 /** One order in a list, whichever escrow holds it. */
 export interface OrderRow {
@@ -11,6 +11,10 @@ export interface OrderRow {
   status: "held" | "approved" | "refunded";
   buyer: string;
   studio: string;
+  /** USDC in escrow, for showing. */
+  amount: string;
+  /** Less than a pass costs, so it should only ever be sent back. */
+  short: boolean;
   paidFrom: string;
   openedAt: number;
   deadline: number;
@@ -33,6 +37,8 @@ async function stellarRow(orderKey: string): Promise<OrderRow | null> {
     status: o.status === "escrowed" ? "held" : o.status,
     buyer: o.beneficiary,
     studio: o.studio,
+    amount: "10",
+    short: false,
     paidFrom: "Stellar",
     openedAt: o.openedAt,
     deadline: o.approvalDeadline,
@@ -50,6 +56,8 @@ async function crossChainRow(orderKey: string): Promise<OrderRow | null> {
     status: o.status,
     buyer: o.buyer,
     studio: o.studio,
+    amount: String(Math.floor(Number(o.amount) / 1e5) / 100 || Number(o.amount) / 1e7),
+    short: o.amount < TEN_USDC,
     paidFrom: o.chain?.name ?? "another chain",
     openedAt: o.openedAt,
     deadline: o.deadline,

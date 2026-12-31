@@ -21,7 +21,10 @@ export const CROSS_CHAIN_ESCROW_CONTRACT_ID =
 export const CCTP_TOKEN_MESSENGER = "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA";
 export const CCTP_MESSAGE_TRANSMITTER = "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275";
 const STELLAR_DOMAIN = 27;
-const FINALIZED = 2000;
+/** Circle's finality thresholds: soon after the payment, or once its chain can't undo it. */
+const THRESHOLD = { fast: 1000, standard: 2000 } as const;
+/** Most we let the fast lane cost, in parts per 10,000. It has been about 1 so far. */
+const FAST_FEE_CAP = 5n;
 const CIRCLE_API = "https://iris-api-sandbox.circle.com";
 
 export const CROSS_CHAIN_ESCROW_ERRORS: ContractErrors = {
@@ -45,8 +48,8 @@ export interface SourceChainInfo {
   usdc: Hex;
   rpcUrl: string;
   explorer: string;
-  /** How long Circle usually waits before it attests a payment from here. */
-  usualWait: string;
+  /** How long Circle usually takes to attest a payment from here. */
+  usualWait: { fast: string; standard: string };
 }
 
 export const SOURCE_CHAINS: Readonly<Record<SourceChain, SourceChainInfo>> = {
@@ -58,7 +61,7 @@ export const SOURCE_CHAINS: Readonly<Record<SourceChain, SourceChainInfo>> = {
     usdc: "0x5425890298aed601595a70AB815c96711a31Bc65",
     rpcUrl: "https://api.avax-test.network/ext/bc/C/rpc",
     explorer: "https://testnet.snowtrace.io",
-    usualWait: "under a minute",
+    usualWait: { fast: "a few seconds", standard: "a few seconds" },
   },
   "base-sepolia": {
     key: "base-sepolia",
@@ -68,7 +71,7 @@ export const SOURCE_CHAINS: Readonly<Record<SourceChain, SourceChainInfo>> = {
     usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
     rpcUrl: "https://sepolia.base.org",
     explorer: "https://sepolia.basescan.org",
-    usualWait: "about 15 to 20 minutes",
+    usualWait: { fast: "under a minute", standard: "15 to 20 minutes" },
   },
   "ethereum-sepolia": {
     key: "ethereum-sepolia",
@@ -78,7 +81,7 @@ export const SOURCE_CHAINS: Readonly<Record<SourceChain, SourceChainInfo>> = {
     usdc: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
     rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com",
     explorer: "https://sepolia.etherscan.io",
-    usualWait: "about 15 to 20 minutes",
+    usualWait: { fast: "under a minute", standard: "15 to 20 minutes" },
   },
 };
 
@@ -159,9 +162,22 @@ export interface CrossChainEscrowClient {
     /** The wallet that will send both transactions. */
     buyer: string;
     studio: string;
+    /** What the escrow should receive, in USDC, such as "10". */
     amount: string;
+    /**
+     * `fast` (the default) takes seconds and adds a small Circle fee on top of the amount. What
+     * Circle doesn't use goes into the order. `standard` is free and can take 20 minutes.
+     */
+    speed?: "fast" | "standard";
     salt?: string;
-  }): { orderKey: string; receiptId: string; approve: EvmCall; pay: EvmCall };
+  }): {
+    orderKey: string;
+    receiptId: string;
+    /** Most that will leave the buyer's wallet, in six-decimal units. */
+    total: bigint;
+    approve: EvmCall;
+    pay: EvmCall;
+  };
   /** Has Circle attested this payment yet? Ask again every few seconds while it is `waiting`. */
   getTransfer(chain: SourceChain, payTxHash: string): Promise<CircleTransfer>;
   /** Bring an attested payment into escrow. Anyone can sign this. */
@@ -206,20 +222,24 @@ export function createCrossChainEscrowClient(
   return {
     contractId: contract.id,
 
-    preparePayment({ chain, buyer, studio, amount, salt = randomKey() }) {
+    preparePayment({ chain, buyer, studio, amount, speed = "fast", salt = randomKey() }) {
       const { chainId, domain, usdc } = SOURCE_CHAINS[chain];
       const units = usdcUnits(amount);
       if (units <= 0n || units % 10n) throw new Error("USDC has six decimals on this chain.");
       const value = units / 10n;
+      // Rounded up, so a small payment can still afford the fast lane.
+      const fee = speed === "fast" ? (value * FAST_FEE_CAP + 9_999n) / 10_000n : 0n;
+      const total = value + fee;
       const escrow: Hex = `0x${toHex(StrKey.decodeContract(contract.id))}`;
       const orderKey = crossChainOrderKey(domain, buyer, salt);
       return {
         orderKey,
         receiptId: `xesc_${orderKey}`,
+        total,
         approve: {
           chainId,
           to: usdc,
-          data: encodeFunctionData({ abi: ERC20, args: [CCTP_TOKEN_MESSENGER, value] }),
+          data: encodeFunctionData({ abi: ERC20, args: [CCTP_TOKEN_MESSENGER, total] }),
         },
         pay: {
           chainId,
@@ -227,7 +247,16 @@ export function createCrossChainEscrowClient(
           data: encodeFunctionData({
             abi: MESSENGER,
             // The escrow is both the recipient and the only caller allowed to receive.
-            args: [value, STELLAR_DOMAIN, escrow, usdc, escrow, 0n, FINALIZED, encodeEscrowRequest(studio, salt)],
+            args: [
+              total,
+              STELLAR_DOMAIN,
+              escrow,
+              usdc,
+              escrow,
+              fee,
+              THRESHOLD[speed],
+              encodeEscrowRequest(studio, salt),
+            ],
           }),
         },
       };

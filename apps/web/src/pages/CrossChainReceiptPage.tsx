@@ -25,6 +25,7 @@ import {
   saveCrossChainRecord,
 } from "../state/crossChainStore";
 import {
+  TEN_USDC,
   formatStellarEscrowError,
   formatUtcDateTime,
   getConfiguredStudioStellarAddress,
@@ -55,8 +56,9 @@ type View =
     };
 
 const usdc = (units: bigint) => {
-  const text = (Number(units) / 1e7).toFixed(2);
-  return `${text.replace(/\.00$/, "")} USDC`;
+  // Whole cents, unless that would round a tiny payment up into something it isn't.
+  const value = Number(units) / 1e7;
+  return `${value < 0.01 ? value : (Math.floor(value * 100) / 100).toString()} USDC`;
 };
 
 function Out({ href, children }: { href: string; children: string }) {
@@ -72,6 +74,7 @@ function describe(view: Extract<View, { stage: "order" }>, now: number) {
   const { order, pass, refund } = view;
   const amount = usdc(order.amount);
   const chain = order.chain?.name ?? "the buyer’s chain";
+  const short = order.amount < TEN_USDC;
   if (order.status === "held") {
     const late = now > order.deadline;
     return {
@@ -79,7 +82,9 @@ function describe(view: Extract<View, { stage: "order" }>, now: number) {
       title: late ? "The studio ran out of time" : "Paid, waiting for the studio",
       body: late
         ? `Nobody answered within 24 hours. Send the full ${amount} back to the buyer’s wallet on ${chain}. Anyone can do this, and it’s free.`
-        : `The ${amount} is held in escrow on Stellar. If the studio declines, or doesn’t answer in time, all of it goes back to the same wallet on ${chain}.`,
+        : short
+          ? `Only ${amount} arrived, and a pass costs 10. The studio can send it back now, or anyone can after 24 hours.`
+          : `The ${amount} is held in escrow on Stellar. If the studio declines, or doesn’t answer in time, all of it goes back to the same wallet on ${chain}.`,
       payment: `${amount} held in escrow`,
       access: late ? "No pass was issued" : "No pass yet. The studio decides",
     };
@@ -325,7 +330,7 @@ export function CrossChainReceiptPage({
                     : view.stage === "unknown"
                       ? "No order has this number. If you have just paid, open the full link from the checkout: it carries the payment until it lands."
                       : view.stage === "travelling"
-                        ? `Your USDC left ${chainInfo?.name} and Circle is confirming it. From there that takes ${chainInfo?.usualWait}. You can close this page and come back with the same link.`
+                        ? `Your USDC left ${chainInfo?.name} and Circle is confirming it. That usually takes ${chainInfo?.usualWait.fast}. You can close this page and come back with the same link.`
                         : "Circle confirmed your payment. It’s landing in the escrow contract on Stellar now."}
               </p>
             </>
