@@ -12,6 +12,7 @@ let bus: GainNode | null = null;
 const samples = new Map<number, { hall: Float32Array<ArrayBuffer>[]; noise: Float32Array<ArrayBuffer> }>();
 let enabled = readPreference();
 let lastHover = 0;
+let hushed = false;
 const listeners = new Set<() => void>();
 
 function readPreference(): boolean {
@@ -24,6 +25,11 @@ function readPreference(): boolean {
 
 export function isSoundOn(): boolean {
   return enabled;
+}
+
+/** Silences a page without touching the visitor's own sound setting. */
+export function hush(on: boolean) {
+  hushed = on;
 }
 
 export function onSoundChange(fn: () => void): () => void {
@@ -91,7 +97,7 @@ export function buildBus(ac: BaseAudioContext): GainNode {
 
 /** Call from inside a tap or key press. */
 export function unlockSound() {
-  if (!enabled) return;
+  if (!enabled || hushed) return;
   if (!ctx) {
     const Ctor =
       window.AudioContext ??
@@ -111,7 +117,7 @@ interface Out {
 }
 
 function out(pan = 0): Out | null {
-  if (!enabled || !ctx || !bus || ctx.state !== "running") return null;
+  if (!enabled || hushed || !ctx || !bus || ctx.state !== "running") return null;
   return { ac: ctx, bus, at: ctx.currentTime + 0.004, pan };
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AnimatePresence,
   MotionConfig,
@@ -40,8 +40,7 @@ import {
   STATUS,
 } from "./landing/content";
 import { useFeel } from "./landing/feel";
-import { play, prepareSound } from "./landing/sound";
-import { SoundButton } from "./landing/SoundButton";
+import { hush, play } from "./landing/sound";
 import { Link } from "./routing/router";
 import "./landing/landing.css";
 
@@ -126,7 +125,6 @@ function Navbar({ onNavigate }: OverviewLandingProps) {
             </Link>
           </DropGroup>
           <div className="lg-nav-end">
-            <SoundButton />
             <Link to="/app" onNavigate={onNavigate} className="lg-btn lg-btn-gold lg-btn-sm">
               Open the app
             </Link>
@@ -429,10 +427,12 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
-    const t = window.setTimeout(prepareSound, 700);
-    return () => window.clearTimeout(t);
-  }, []);
+  // Only the loading drop makes a sound here. Set before the loader starts, and lifted on the way
+  // into the app, which has sounds of its own.
+  useLayoutEffect(() => {
+    hush(!loading);
+    return () => hush(false);
+  }, [loading]);
 
   // Set directly: re-rendering the whole page as a window opens would make the genie stutter.
   const holdPage = useCallback((open: boolean) => {
