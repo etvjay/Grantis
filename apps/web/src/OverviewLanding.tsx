@@ -16,7 +16,7 @@ import {
 } from "@phosphor-icons/react";
 import { BrandMark } from "./components/AppHeader";
 import { landingApps } from "./landing/apps";
-import { Dock, type DockHandle } from "./landing/Dock";
+import { Dock } from "./landing/Dock";
 import { DropGroup } from "./landing/Drop";
 import { Gate, type Ending } from "./landing/Gate";
 import { Glass } from "./landing/Glass";
@@ -96,7 +96,7 @@ function Rise({ children, delay = 0, className }: { children: ReactNode; delay?:
   );
 }
 
-function Navbar({ onNavigate, onFollow }: OverviewLandingProps & { onFollow: () => void }) {
+function Navbar({ onNavigate }: OverviewLandingProps) {
   const [menu, setMenu] = useState(false);
   const go = (to: string) => {
     setMenu(false);
@@ -124,15 +124,12 @@ function Navbar({ onNavigate, onFollow }: OverviewLandingProps & { onFollow: () 
             <Link to="/docs" onNavigate={onNavigate} data-drop>
               Docs
             </Link>
-            <Link to="/app" onNavigate={onNavigate} data-drop>
-              App
-            </Link>
           </DropGroup>
           <div className="lg-nav-end">
             <SoundButton />
-            <button type="button" className="lg-btn lg-btn-gold lg-btn-sm" onClick={onFollow}>
-              Follow a real order
-            </button>
+            <Link to="/app" onNavigate={onNavigate} className="lg-btn lg-btn-gold lg-btn-sm">
+              Open the app
+            </Link>
             <button
               type="button"
               className="lg-icon-btn lg-menu-btn"
@@ -410,7 +407,6 @@ function Stage({ scene }: { scene: Scene }) {
 
 export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
   const root = useRef<HTMLDivElement>(null);
-  const dock = useRef<DockHandle>(null);
   const still = Boolean(useReducedMotion());
   const [loading, setLoading] = useState(() => !alreadyLoaded());
   const [entered, setEntered] = useState(() => alreadyLoaded());
@@ -452,8 +448,6 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
     }
   }, []);
 
-  const follow = () => dock.current?.open("follow");
-
   const enter = (delay: number) => ({
     initial: false as const,
     animate: entered
@@ -474,7 +468,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
         <Stage scene={scene} />
 
         <div ref={page} inert={loading}>
-          <Navbar onNavigate={onNavigate} onFollow={follow} />
+          <Navbar onNavigate={onNavigate} />
 
           <main>
             <section className="lg-hero" data-scene="hero">
@@ -497,9 +491,9 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                     all back.
                   </motion.p>
                   <motion.div className="lg-row" {...enter(0.52)}>
-                    <button type="button" className="lg-btn lg-btn-gold lg-btn-lg" onClick={follow}>
-                      Follow a real order
-                    </button>
+                    <Link to="/app" onNavigate={onNavigate} className="lg-btn lg-btn-gold lg-btn-lg">
+                      Open the app
+                    </Link>
                     <Link to="/@studio" onNavigate={onNavigate} className="lg-btn lg-btn-lg">
                       Open the checkout
                     </Link>
@@ -694,9 +688,9 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                     <span>The payment is one fact.</span> <span>The pass is another.</span>
                   </h2>
                   <div className="lg-row lg-row-center">
-                    <button type="button" className="lg-btn lg-btn-gold lg-btn-lg" onClick={follow}>
-                      Follow a real order
-                    </button>
+                    <Link to="/app" onNavigate={onNavigate} className="lg-btn lg-btn-gold lg-btn-lg">
+                      Open the app
+                    </Link>
                     <Link to="/docs" onNavigate={onNavigate} className="lg-btn lg-btn-lg">
                       Read the docs
                     </Link>
@@ -776,7 +770,6 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
         </div>
 
         <Dock
-          ref={dock}
           apps={apps}
           label="Open part of Grantis"
           ready={entered}

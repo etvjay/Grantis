@@ -1,8 +1,6 @@
 import {
-  forwardRef,
   useCallback,
   useEffect,
-  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -28,10 +26,6 @@ export interface DockApp {
   go?: () => void;
   /** You are already there. */
   here?: boolean;
-}
-
-export interface DockHandle {
-  open: (id: string) => void;
 }
 
 const REST = 54;
@@ -110,16 +104,19 @@ function DockIcon({
   );
 }
 
-export const Dock = forwardRef<
-  DockHandle,
-  {
-    apps: readonly DockApp[];
-    label: string;
-    ready: boolean;
-    still: boolean;
-    onOpenChange: (open: boolean) => void;
-  }
->(function Dock({ apps, label, ready, still, onOpenChange }, handle) {
+export function Dock({
+  apps,
+  label,
+  ready,
+  still,
+  onOpenChange,
+}: {
+  apps: readonly DockApp[];
+  label: string;
+  ready: boolean;
+  still: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const [app, setApp] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
   const busy = useRef(false);
@@ -173,8 +170,6 @@ export const Dock = forwardRef<
     },
     [app, apps, close],
   );
-
-  useImperativeHandle(handle, () => ({ open }), [open]);
 
   useLayoutEffect(() => {
     if (!app || !panel.current) return;
@@ -306,4 +301,4 @@ export const Dock = forwardRef<
       </motion.div>
     </>
   );
-});
+}
