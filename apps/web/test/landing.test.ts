@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LEAVE_AFTER, SPLIT_EARLIEST, SPLIT_TAKES, dropPose } from "../src/landing/dropMotion.ts";
 import { genieCut, stripMatrix } from "../src/landing/genieMath.ts";
 import { rimOffset } from "../src/landing/refraction.ts";
 
@@ -60,4 +61,23 @@ test("glass bends light only near the rim, and always inward", () => {
   assert.ok(left > 0.3 && right < -0.3);
   const [, top] = rimOffset(200, 2, 400, 200, 24, 20);
   assert.ok(top > 0.3);
+});
+
+test("loading drop rises from below the screen, settles, and waits for the page", () => {
+  const screen = 800;
+  assert.ok(dropPose(0, null, screen, 1.3, -100).y > screen / 2);
+  const waiting = dropPose(6, null, screen, 1.3, -100);
+  near(waiting.y, 0, 0.5);
+  near(waiting.x, 0);
+  assert.equal(waiting.split, 0);
+  assert.ok(waiting.modes.some((m) => Math.abs(m) > 0.005), "it keeps wobbling while it waits");
+});
+
+test("loading drop has become the logo, still and in place, before the page opens", () => {
+  const formed = dropPose(SPLIT_EARLIEST + SPLIT_TAKES, SPLIT_EARLIEST, 800, 1.3, -100);
+  assert.equal(formed.split, 1);
+  assert.equal(formed.stick, 0);
+  near(formed.x, -100);
+  formed.modes.forEach((m) => near(m, 0));
+  assert.ok(LEAVE_AFTER > SPLIT_TAKES);
 });

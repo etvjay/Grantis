@@ -1266,112 +1266,99 @@ html.lg-locked {
   background: linear-gradient(160deg, #37301f, #1c1a15 46%, #171511);
 }
 
-/* ---------------------------------------------------------------- welcome */
-.lg-welcome {
+/* ---------------------------------------------------------------- loader */
+.lg-loader {
+  --s: 3.5;
   position: fixed;
   inset: 0;
   z-index: 200;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
+  overflow: hidden;
 }
 
-.lg-root .lg-welcome:focus-visible,
-.lg-welcome:focus {
-  outline: none;
+.lg-loader::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 60% at 50% 112%, #2a1f10, transparent 70%), var(--gr-obsidian);
+  transition: opacity 0.8s cubic-bezier(0.5, 0, 0.2, 1);
 }
 
-.lg-welcome[data-opening] {
+.lg-loader[data-leaving] {
   pointer-events: none;
 }
 
-/* Reeded stone, like the pillars in the logo */
-.lg-door {
+.lg-loader[data-leaving]::before {
+  opacity: 0;
+}
+
+/* With motion turned down the logo fades where it stands. */
+.lg-loader[data-still] .lg-lockup {
+  transition: opacity 0.22s ease;
+}
+
+.lg-loader[data-still][data-leaving] .lg-lockup {
+  opacity: 0;
+}
+
+.lg-loader canvas {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 50.1%;
-  background:
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.5) 0 1px, rgba(255, 236, 200, 0.03) 2px 14px, rgba(0, 0, 0, 0.32) 34px),
-    linear-gradient(180deg, #13120f, #0b0b0a 70%, #080807);
-}
-
-.lg-door-l {
-  left: 0;
-  box-shadow: inset -1px 0 0 rgba(240, 207, 160, 0.16);
-}
-
-.lg-door-r {
-  right: 0;
-  box-shadow: inset 1px 0 0 rgba(240, 207, 160, 0.16);
-}
-
-.lg-door-light {
-  position: absolute;
-  inset: 0 auto 0 50%;
-  width: 6px;
-  margin-left: -3px;
-  background: linear-gradient(180deg, rgba(250, 240, 223, 0.2), #faf0df 30%, #f0cfa0 62%, rgba(201, 151, 99, 0.2));
-  box-shadow: 0 0 60px 14px rgba(240, 207, 160, 0.5);
-}
-
-.lg-hello {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: clamp(28px, 6vh, 56px);
+  inset: 0;
   width: 100%;
-  padding: 0 24px;
+  height: 100%;
+  transition: opacity 0.34s ease 0.1s;
 }
 
-.lg-hello::before {
-  content: "";
+.lg-loader[data-formed] canvas {
+  opacity: 0;
+}
+
+/* Same proportions as the logo in the navbar, only bigger, so it can shrink into place. */
+.lg-lockup {
   position: absolute;
-  inset: -40% 0;
-  background: radial-gradient(closest-side, rgba(10, 10, 9, 0.72), rgba(10, 10, 9, 0.4) 60%, transparent);
+  inset: 0;
+  width: max-content;
+  height: max-content;
+  margin: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(10px * var(--s));
+  font: 400 calc(21px * var(--s)) / 1 var(--gr-serif);
+  letter-spacing: -0.02em;
+  color: var(--gr-ink);
+  /* Draw the letters as they look at navbar size, or they change shape on landing. */
+  font-variation-settings: "opsz" 21;
+  transform-origin: 0 0;
 }
 
-.lg-hello-word {
-  position: relative;
-  width: min(640px, 82vw);
-  height: auto;
-  overflow: visible;
-  filter: drop-shadow(0 0 34px rgba(240, 207, 160, 0.28));
+.lg-lockup .gr-brand-mark {
+  width: calc(26px * var(--s));
+  height: calc(26px * var(--s));
 }
 
-/* One pen stroke. The gap is longer than the word so no cap shows at the far end. */
-.lg-pen {
-  stroke-dasharray: 1 2;
-  stroke-dashoffset: 1.02;
-  animation: lg-write 2.3s 0.25s cubic-bezier(0.45, 0.05, 0.35, 1) forwards;
+.lg-lockup svg {
+  width: calc(24px * var(--s));
+  height: calc(24px * var(--s));
+  opacity: 0;
+  transition: opacity 0.3s ease;
 }
 
-@keyframes lg-write {
-  to {
-    stroke-dashoffset: 0;
-  }
+.lg-loader[data-formed] svg {
+  opacity: 1;
 }
 
-.lg-hello-actions {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 10px;
+.lg-lockup [data-letter] {
+  display: inline-block;
+  opacity: 0;
 }
 
-.lg-quiet-link {
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  background: none;
-  font: 450 14px/1 var(--gr-sans);
-  color: var(--lg-soft);
-  cursor: pointer;
-  transition: color 0.2s ease;
+/* The navbar's own logo stays out of sight until the animated one has landed on it. */
+.lg-root[data-loading] .lg-nav .lg-brand {
+  visibility: hidden;
 }
 
-.lg-quiet-link:hover {
-  color: #fff4dc;
+/* The camera eases back as the page opens. */
+.lg-root:not([data-entered]) .lg-stage img[data-on] {
+  transform: scale(1.18);
 }
 
 /* ---------------------------------------------------------------- small screens */
@@ -1417,6 +1404,9 @@ html.lg-locked {
 }
 
 @media (max-width: 640px) {
+  .lg-loader {
+    --s: 2.6;
+  }
   .lg-nav .lg-btn-sm {
     display: none;
   }

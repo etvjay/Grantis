@@ -1,7 +1,7 @@
 /**
  * Every sound on the landing page is synthesised here, so there are no audio files to load
  * and nothing is sampled from anyone else's system. Browsers only allow audio after a tap or
- * key press, which is why the welcome screen asks for one.
+ * key press, so a first visit loads silently and the page finds its voice on the first touch.
  */
 
 const STORAGE_KEY = "grantis:sound";
@@ -207,14 +207,21 @@ const SCALE = [587.33, 659.25, 739.99, 880, 987.77, 1174.66, 1318.51, 1479.98];
 export type AppSound = "follow" | "receipt" | "checkout" | "studio" | "docs";
 
 export const SOUNDS = {
-  hello(o: Out) {
-    pad(o, [146.83, 220, 293.66, 369.99], 0, 2.9, 0.05);
-    air(o, 300, 2400, 0.05, 1.3, 0.1, 0.8);
-    bell(o, 587.33, 0.12, 1.5, 0.15, 2.005, 0.7);
-    bell(o, 880, 0.34, 1.5, 0.14, 2.005, 0.7);
-    bell(o, 739.99, 0.56, 1.5, 0.12, 2.005, 0.7);
-    bell(o, 1174.66, 0.82, 2.1, 0.16, 2.005, 0.6);
-    bell(o, 2349.32, 0.86, 1.5, 0.03, 1.5, 0.3);
+  /** The loading drop breaking free of the pool. */
+  drop(o: Out) {
+    drop(o, 150, 420, 0, 0.3, 0.26);
+    drop(o, 620, 980, 0.07, 0.12, 0.07);
+    air(o, 240, 900, 0, 0.5, 0.06, 0.8);
+  },
+  /** The drop pinching into three bars: one note for each, then the light in the gap. */
+  gather(o: Out) {
+    pad(o, [146.83, 220, 293.66, 369.99], 0.1, 2.3, 0.05);
+    air(o, 400, 2600, 0.1, 0.9, 0.08, 0.8);
+    bell(o, 587.33, 0.3, 1.3, 0.13, 2.005, 0.7);
+    bell(o, 739.99, 0.44, 1.3, 0.12, 2.005, 0.7);
+    bell(o, 880, 0.58, 1.3, 0.13, 2.005, 0.7);
+    bell(o, 1174.66, 0.82, 1.9, 0.15, 2.005, 0.6);
+    bell(o, 2349.32, 0.86, 1.3, 0.03, 1.5, 0.3);
   },
   hover(o: Out, note: number) {
     const f = SCALE[Math.max(0, Math.min(SCALE.length - 1, note))];

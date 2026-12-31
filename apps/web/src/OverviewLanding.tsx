@@ -21,9 +21,9 @@ import { Dock, type DockHandle } from "./landing/Dock";
 import { DropGroup } from "./landing/Drop";
 import { Gate, type Ending } from "./landing/Gate";
 import { Glass } from "./landing/Glass";
+import { Loader } from "./landing/Loader";
 import { Segmented } from "./landing/Segmented";
 import { Swap } from "./landing/Swap";
-import { Welcome } from "./landing/Welcome";
 import {
   APPROVED_RECEIPT_PATH,
   APPROVED_TX_URL,
@@ -50,7 +50,7 @@ interface OverviewLandingProps {
   onNavigate: (to: string) => void;
 }
 
-const WELCOMED_KEY = "grantis:welcomed";
+const LOADED_KEY = "grantis:loaded";
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 const SCENES = ["hero", "protocol", "walkthrough", "evidence", "roles", "faq", "footer"] as const;
@@ -73,9 +73,10 @@ const jumpTo = (id: string) => {
   if (el) scrollToY(el.getBoundingClientRect().top + window.scrollY);
 };
 
-function wasWelcomed(): boolean {
+/** The full loading animation plays once per visit. */
+function alreadyLoaded(): boolean {
   try {
-    return window.sessionStorage.getItem(WELCOMED_KEY) === "yes";
+    return window.sessionStorage.getItem(LOADED_KEY) === "yes";
   } catch {
     return false;
   }
@@ -436,8 +437,8 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
   const root = useRef<HTMLDivElement>(null);
   const dock = useRef<DockHandle>(null);
   const still = Boolean(useReducedMotion());
-  const [welcome, setWelcome] = useState(() => !wasWelcomed());
-  const [entered, setEntered] = useState(() => wasWelcomed());
+  const [loading, setLoading] = useState(() => !alreadyLoaded());
+  const [entered, setEntered] = useState(() => alreadyLoaded());
   const page = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<Scene>("hero");
 
@@ -465,12 +466,12 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
     if (page.current) page.current.inert = open;
   }, []);
 
-  const welcomed = useCallback(() => {
-    setWelcome(false);
+  const loaded = useCallback(() => {
+    setLoading(false);
     try {
-      window.sessionStorage.setItem(WELCOMED_KEY, "yes");
+      window.sessionStorage.setItem(LOADED_KEY, "yes");
     } catch {
-      // Without storage the greeting simply plays again next time.
+      // Without storage the animation simply plays again next time.
     }
   }, []);
 
@@ -486,10 +487,15 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={root} className="gr-root lg-root">
+      <div
+        ref={root}
+        className="gr-root lg-root"
+        data-loading={loading || undefined}
+        data-entered={entered || undefined}
+      >
         <Stage scene={scene} />
 
-        <div ref={page} inert={welcome}>
+        <div ref={page} inert={loading}>
           <Navbar onNavigate={onNavigate} onFollow={follow} />
 
           <main>
@@ -697,10 +703,10 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                   onClick={() => {
                     window.scrollTo({ top: 0 });
                     setEntered(false);
-                    setWelcome(true);
+                    setLoading(true);
                   }}
                 >
-                  Say hello again
+                  Play the intro again
                 </button>
               </div>
               <div>
@@ -763,7 +769,14 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
           onOpenChange={holdPage}
         />
 
-        {welcome && <Welcome still={still} onOpen={() => setEntered(true)} onDone={welcomed} />}
+        {loading && (
+          <Loader
+            still={still}
+            target={() => root.current?.querySelector<HTMLElement>(".lg-nav .lg-brand") ?? null}
+            onLeave={() => setEntered(true)}
+            onDone={loaded}
+          />
+        )}
       </div>
     </MotionConfig>
   );
