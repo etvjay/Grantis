@@ -1,8 +1,16 @@
 import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRightIcon } from "@phosphor-icons/react";
+import {
+  ArrowUpRightIcon,
+  BookOpenTextIcon,
+  CheckCircleIcon,
+  CreditCardIcon,
+  PathIcon,
+  ReceiptIcon,
+} from "@phosphor-icons/react";
 import { Link } from "../routing/router";
 import { APPROVED_RECEIPT_PATH, DECLINED_RECEIPT_PATH, ESCROW_ROUTER_URL, ORDERS } from "./content";
+import type { DockApp } from "./Dock";
 import { DropGroup } from "./Drop";
 import { Gate } from "./Gate";
 import { Segmented } from "./Segmented";
@@ -102,7 +110,7 @@ function Choices({ items, onNavigate }: Go & { items: { to: string; title: strin
   );
 }
 
-export function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
+function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
   switch (id) {
     case "follow":
       return <FollowOrder onNavigate={onNavigate} />;
@@ -168,8 +176,11 @@ export function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
           </p>
           <Gate ending="held" />
           <div className="lg-row">
-            <Link to="/app/studio" onNavigate={onNavigate} className="lg-btn lg-btn-gold">
-              Open the studio queue
+            <Link to="/app" onNavigate={onNavigate} className="lg-btn lg-btn-gold">
+              Connect a wallet
+            </Link>
+            <Link to="/app/sample" onNavigate={onNavigate} className="lg-btn">
+              Try it with samples
             </Link>
           </div>
         </>
@@ -197,3 +208,19 @@ export function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
       );
   }
 }
+
+const ICONS = [
+  { id: "follow", label: "Follow a real order", short: "Follow", Icon: PathIcon },
+  { id: "receipt", label: "Live receipts", short: "Receipts", Icon: ReceiptIcon },
+  { id: "checkout", label: "Try the checkout", short: "Checkout", Icon: CreditCardIcon },
+  { id: "studio", label: "Studio queue", short: "Studio", Icon: CheckCircleIcon },
+  { id: "docs", label: "Docs and SDK", short: "Docs", Icon: BookOpenTextIcon },
+] as const;
+
+/** The landing page's dock. */
+export const landingApps = (onNavigate: (to: string) => void): DockApp[] =>
+  ICONS.map((icon) => ({
+    ...icon,
+    sound: icon.id,
+    body: <AppBody id={icon.id} onNavigate={onNavigate} />,
+  }));

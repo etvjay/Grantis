@@ -15,7 +15,8 @@ import {
   type DemoOrder,
   type DemoOrderStatus,
 } from "../state/demoOrders";
-import { BrandMark, RouteBreadcrumbs } from "../components/AppHeader";
+import { RouteBreadcrumbs } from "../components/AppHeader";
+import { SignatureCheck } from "../components/SignatureCheck";
 import { QrPassCard, type LiveAccessState } from "../components/QrPassCard";
 import { Link } from "../routing/router";
 import { CROSS_CHAIN_PREFIX } from "../state/crossChainStore";
@@ -149,21 +150,6 @@ export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps
 
   return (
     <div className="gr-page">
-      <header className="gr-nav-wrap">
-        <nav className="gr-nav" aria-label="Receipt lookup">
-          <Link to="/" onNavigate={onNavigate} className="gr-brand">
-            <BrandMark />
-            Grantis
-          </Link>
-          <span className="gr-eyebrow" style={{ justifySelf: "center" }}>Open a receipt</span>
-          <div className="gr-nav-actions">
-            <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-ghost">
-              /@studio
-            </Link>
-          </div>
-        </nav>
-      </header>
-
       <main className="gr-surface-narrow">
         <RouteBreadcrumbs
           items={[
@@ -609,23 +595,6 @@ function EscrowReceiptPage({
 
   return (
     <div className="gr-page">
-      <header className="gr-nav-wrap">
-        <nav className="gr-nav" aria-label="Receipt">
-          <Link to="/" onNavigate={onNavigate} className="gr-brand">
-            <BrandMark />
-            Grantis
-          </Link>
-          <span className="gr-eyebrow gr-mono" style={{ justifySelf: "center" }}>
-            /r/{shortId}
-          </span>
-          <div className="gr-nav-actions">
-            <Link to="/app/studio" onNavigate={onNavigate} className="gr-btn-ghost">
-              Studio Queue
-            </Link>
-          </div>
-        </nav>
-      </header>
-
       <main className="gr-surface-narrow">
         <RouteBreadcrumbs
           items={[
@@ -967,6 +936,8 @@ function EscrowReceiptPage({
                 )}
               </div>
 
+              <SignatureCheck key={escrowOrder.status} receiptId={orderId} onNavigate={onNavigate} />
+
               <details
                 style={{
                   marginTop: 22,
@@ -1022,7 +993,7 @@ function EscrowReceiptPage({
                 </div>
               </details>
 
-              <p style={{ margin: "16px 0 0", fontSize: 12, color: "var(--ink-muted)" }}>
+              <p style={{ margin: "16px 0 0", fontSize: 13, color: "var(--ink-muted)" }}>
                 Anyone with this link can view this receipt. It cannot grant access by itself.
               </p>
             </div>
@@ -1127,23 +1098,6 @@ function ApiOrDemoReceiptPage({ orderId, onNavigate }: { orderId: string; onNavi
 
   return (
     <div className="gr-page">
-      <header className="gr-nav-wrap">
-        <nav className="gr-nav" aria-label="Receipt">
-          <Link to="/" onNavigate={onNavigate} className="gr-brand">
-            <BrandMark />
-            Grantis
-          </Link>
-          <span className="gr-eyebrow gr-mono" style={{ justifySelf: "center" }}>
-            /r/{orderId}
-          </span>
-          <div className="gr-nav-actions">
-            <Link to="/app/studio" onNavigate={onNavigate} className="gr-btn-ghost">
-              Studio Queue
-            </Link>
-          </div>
-        </nav>
-      </header>
-
       <main className="gr-surface-narrow">
         <RouteBreadcrumbs
           items={[
@@ -1353,7 +1307,7 @@ function ApiOrDemoReceiptPage({ orderId, onNavigate }: { orderId: string; onNavi
                 </div>
               </details>
 
-              <p style={{ margin: "16px 0 0", fontSize: 12, color: "var(--ink-muted)" }}>
+              <p style={{ margin: "16px 0 0", fontSize: 13, color: "var(--ink-muted)" }}>
                 Anyone with this link can view this receipt. It cannot grant access by itself.
               </p>
             </div>

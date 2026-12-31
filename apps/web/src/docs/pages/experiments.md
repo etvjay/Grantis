@@ -6,9 +6,9 @@ You can skip this page and miss nothing about how Grantis sells a place.
 
 ## Receipts that quantum computers can't forge
 
-Digital signatures used today could one day be broken by a large enough quantum computer. We signed an order's receipt with two methods at once: Ed25519, the usual one, and ML-DSA-65, a newer one designed to resist that.
+This one grew up: every escrow order can now have a [signed receipt](/docs/signed-receipts), which carries a signature designed to resist quantum computers.
 
-Both can be checked in the SDK, and the newer one also on Stellar, by the `GrantisPqAttestor` contract. [See the test transaction](https://stellar.expert/explorer/testnet/tx/9ea2ffe93c15844f28e635ea2a5ad95015b724b84d0e15571607e3caf3aec1eb).
+What's still an experiment is checking that signature on Stellar itself, in the `GrantisPqAttestor` contract. It confirms a signature is good, but not that the key belongs to Grantis, so a record there proves nothing on its own. [See the test transaction](https://stellar.expert/explorer/testnet/tx/9ea2ffe93c15844f28e635ea2a5ad95015b724b84d0e15571607e3caf3aec1eb).
 
 ## Proving you qualify without saying who you are
 

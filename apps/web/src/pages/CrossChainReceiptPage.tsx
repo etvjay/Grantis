@@ -16,7 +16,8 @@ import {
   type RefundDelivery,
   type SourceChain,
 } from "@grantis-stellar/sdk/escrow";
-import { BrandMark, RouteBreadcrumbs } from "../components/AppHeader";
+import { RouteBreadcrumbs } from "../components/AppHeader";
+import { SignatureCheck } from "../components/SignatureCheck";
 import { Link } from "../routing/router";
 import {
   CROSS_CHAIN_PREFIX,
@@ -243,23 +244,6 @@ export function CrossChainReceiptPage({
 
   return (
     <div className="gr-page">
-      <header className="gr-nav-wrap">
-        <nav className="gr-nav" aria-label="Receipt">
-          <Link to="/" onNavigate={onNavigate} className="gr-brand">
-            <BrandMark />
-            Grantis
-          </Link>
-          <span className="gr-eyebrow gr-mono" style={{ justifySelf: "center" }}>
-            /r/{shortId}
-          </span>
-          <div className="gr-nav-actions">
-            <Link to="/app/studio" onNavigate={onNavigate} className="gr-btn-ghost">
-              Studio Queue
-            </Link>
-          </div>
-        </nav>
-      </header>
-
       <main className="gr-surface-narrow">
         <RouteBreadcrumbs
           items={[{ label: "Grantis", to: "/" }, { label: "Receipts", to: "/r" }, { label: shortId }]}
@@ -391,7 +375,8 @@ export function CrossChainReceiptPage({
             {view.stage === "order" && view.txs.refund && <Out href={stellarExpertTxUrl(view.txs.refund)}>Refund sent from Stellar</Out>}
             <Out href={CONTRACT_URL}>Escrow contract</Out>
           </div>
-          <p style={{ margin: "16px 0 0", fontSize: 12, color: "var(--ink-muted)" }}>
+          {view.stage === "order" && <SignatureCheck key={view.order.status} receiptId={orderId} onNavigate={onNavigate} />}
+          <p style={{ margin: "16px 0 0", fontSize: 13, color: "var(--ink-muted)" }}>
             Anyone with this link can view this receipt. It can’t open anything by itself.
           </p>
         </div>

@@ -40,4 +40,6 @@ Anyone with the link can read it. It can't approve anything, move money or open 
 
 A new cross-chain receipt's link also carries the payment's transaction, in `?from=` and `&tx=`. That's how the page can follow the money before it reaches Stellar. Once the payment lands, the short link works too.
 
+To keep proof of an order, use its [signed receipt](/docs/signed-receipts).
+
 If a receipt can't reach the network, it says so. It never shows an old answer as if it were current.

@@ -1589,7 +1589,8 @@ html.lg-locked {
   .lg-root *,
   .lg-root *::before,
   .lg-root *::after {
-    transition-duration: 0.01ms !important;
+    /* Exactly zero: anything more would animate visibility, and a hidden button can't take focus. */
+    transition-duration: 0s !important;
     animation-duration: 0.01ms !important;
     animation-delay: 0s !important;
   }

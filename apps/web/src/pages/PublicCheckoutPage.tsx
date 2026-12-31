@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowRightIcon, WarningCircleIcon, WalletIcon } from "@phosphor-icons/react";
-import { BrandMark, RouteBreadcrumbs } from "../components/AppHeader";
+import { RouteBreadcrumbs } from "../components/AppHeader";
 import { TestMoney } from "../components/TestMoney";
 import { Link } from "../routing/router";
 import { SOURCE_CHAINS } from "@grantis-stellar/sdk/escrow";
@@ -226,23 +226,6 @@ export function PublicCheckoutPage({
 
   return (
     <div className="gr-page">
-      <header className="gr-nav-wrap">
-        <nav className="gr-nav" aria-label="Checkout">
-          <Link to="/" onNavigate={onNavigate} className="gr-brand">
-            <BrandMark />
-            Grantis
-          </Link>
-          <div style={{ justifySelf: "center" }}>
-            <span className="gr-eyebrow">Public checkout · @{handle}</span>
-          </div>
-          <div className="gr-nav-actions">
-            <Link to="/r" onNavigate={onNavigate} className="gr-btn-ghost">
-              Find my receipt
-            </Link>
-          </div>
-        </nav>
-      </header>
-
       <main className="gr-surface-narrow">
         <div
           style={{
@@ -412,6 +395,12 @@ export function PublicCheckoutPage({
                 ? "Your 10 USDC is held in escrow. If the studio declines, you get it all back. If they don't answer within 24 hours, anyone can send it back to you."
                 : `Your 10 USDC is held in escrow on Stellar. If the studio declines or doesn't answer within 24 hours, all of it comes back to this wallet on ${SOURCE_CHAINS[chainKey as EvmChainKey].name}. Moving the payment takes ${SOURCE_CHAINS[chainKey as EvmChainKey].usualWait.fast} and costs up to half a cent more, which goes to Circle.`}
             </div>
+
+            <p className="gr-public-note">
+              This will be public. Anyone who knows your wallet can see what you paid, to which studio, and
+              your pass.{" "}
+              <Link to="/docs/privacy" onNavigate={onNavigate}>What’s public</Link>
+            </p>
 
             {stepMessage && (
               <div

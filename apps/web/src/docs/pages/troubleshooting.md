@@ -27,11 +27,11 @@ In the Varial extension, open the network list and choose **Test Net**. Then rel
 
 ## I approved, but it failed
 
-The most common reason is that the studio's wallet has never added USDC, so it can't be paid. The [studio queue](/app/studio) offers to set it up. The order is unchanged, so approve it again afterwards.
+The most common reason is that the studio's wallet has never added USDC, so it can't be paid. [Your orders](/app) page offers to set it up. The order is unchanged, so approve it again afterwards.
 
-## My order isn't in the studio queue
+## My order isn't in the list
 
-- The queue shows orders for the wallet you've connected. Check it's the one the buyer paid.
+- The list shows orders for the wallet you've connected. Check it's the one the buyer paid.
 - It searches about the last day. For older orders, open the receipt link.
 - A cross-chain order appears once its payment has landed on Stellar.
 

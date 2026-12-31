@@ -3,10 +3,10 @@ import { lexer, type Token, type Tokens } from "marked";
 /** Order of the sidebar. Every name is a file in ./pages. */
 export const NAV = [
   { group: "Start here", pages: ["overview", "quickstart", "try-it"] },
-  { group: "Guides", pages: ["sell-a-place", "buy-a-place", "add-to-your-app", "check-a-pass", "other-chains", "refunds"] },
+  { group: "Guides", pages: ["sell-a-place", "buy-a-place", "add-to-your-app", "check-a-pass", "other-chains", "refunds", "signed-receipts"] },
   { group: "How it works", pages: ["how-it-works", "passes", "cross-chain"] },
   { group: "Reference", pages: ["sdk", "escrow-contract", "cross-chain-contract", "api", "addresses", "errors"] },
-  { group: "Safety and help", pages: ["status", "troubleshooting", "glossary"] },
+  { group: "Safety and help", pages: ["status", "privacy", "troubleshooting", "glossary"] },
   { group: "Beyond checkout", pages: ["experiments", "evidence"] },
 ] as const;
 

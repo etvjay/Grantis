@@ -90,35 +90,9 @@
   text-decoration: none;
 }
 
-/* Shell container aligned to a single left edge */
-.gr-container {
-  width: 100%;
-  max-width: calc(var(--gr-shell-max) + 2 * var(--gr-shell-pad));
-  margin: 0 auto;
-  padding-inline: var(--gr-shell-pad);
-}
-
 /* ------------------------------------------------------------------------
  * STICKY HEADER — flat #0A0A09, plain text nav, rectangular 2px controls
  * ---------------------------------------------------------------------- */
-.gr-nav-wrap {
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  background: var(--gr-obsidian);
-  border-bottom: 1px solid var(--gr-rule);
-  padding: 14px var(--gr-shell-pad);
-}
-
-.gr-nav {
-  width: 100%;
-  max-width: var(--gr-shell-max);
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 24px;
-}
 
 .gr-brand {
   justify-self: start;
@@ -151,53 +125,6 @@
   background: transparent;
   border: none;
   padding: 0;
-}
-
-.gr-nav-pill {
-  background: transparent;
-  border: none;
-  color: var(--gr-ink-muted);
-  font-family: var(--gr-sans);
-  font-size: 13.5px;
-  font-weight: 400;
-  padding: 4px 0;
-  border-bottom: 1px solid transparent;
-  cursor: pointer;
-  transition: color 140ms ease, border-color 140ms ease;
-  white-space: nowrap;
-}
-
-.gr-nav-pill:hover,
-.gr-nav-pill.active {
-  color: var(--gr-ink);
-  border-bottom-color: var(--gr-gold);
-}
-
-.gr-nav-actions {
-  justify-self: end;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.gr-workspace-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  background: var(--gr-band-b);
-  border: 1px solid var(--gr-control-edge);
-  color: var(--gr-ink-muted);
-  font-family: var(--gr-sans);
-  font-size: 12.5px;
-  padding: 7px 12px;
-  border-radius: 2px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.gr-workspace-switch strong {
-  color: var(--gr-ink);
-  font-weight: 500;
 }
 
 /* ------------------------------------------------------------------------
@@ -331,30 +258,6 @@
   font-variant-numeric: lining-nums tabular-nums;
 }
 
-/* ------------------------------------------------------------------------
- * SEMANTIC STATE TEXT (only used for actual order states)
- * ---------------------------------------------------------------------- */
-.gr-state-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13.5px;
-  font-weight: 500;
-  line-height: 1.35;
-}
-
-.gr-state-label[data-state="settled"] {
-  color: #9fd1cc;
-}
-
-.gr-state-label[data-state="waiting"] {
-  color: #e8c78a;
-}
-
-.gr-state-label[data-state="active"] {
-  color: #94d2a8;
-}
-
 /* Compatibility matte badges for inner routes */
 .gr-state {
   display: inline-flex;
@@ -392,325 +295,15 @@
 }
 
 /* ------------------------------------------------------------------------
- * UNOCCLUDED ARCHITECTURAL PHOTO PLATES (zero text, zero tint, zero overlay)
- * ---------------------------------------------------------------------- */
-
-.gr-plate-split {
-  margin: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: var(--gr-obsidian);
-}
-
-.gr-plate-split img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* Flat two-line receipt on #151411 — single 1px rule separating Payment / Access */
-
-.gr-receipt-sample-key {
-  font-size: 11.5px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--gr-ink-dim);
-}
-
-.gr-receipt-sample-val {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-/* Quiet evidence ticker bar directly below hero */
-.gr-evidence-bar {
-  background: var(--gr-band-a);
-  border-bottom: 1px solid var(--gr-rule);
-  padding: 14px 0;
-}
-
-.gr-evidence-bar-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  font-size: 13px;
-  color: var(--gr-ink-muted);
-}
-
-/* ------------------------------------------------------------------------
- * SOLID BANDS — alternating #0E0E0C / #151411 / #0A0A09
- * ---------------------------------------------------------------------- */
-
-.gr-band-obsidian {
-  background: var(--gr-obsidian);
-}
-
-/* ------------------------------------------------------------------------
- * 02 · WALKTHROUGH — 4:8 step index + persistent receipt on #0E0E0C
- * ---------------------------------------------------------------------- */
-.gr-walk-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-  gap: clamp(32px, 5vw, 64px);
-  align-items: start;
-}
-
-.gr-walk-steps {
-  display: flex;
-  flex-direction: column;
-  margin-top: 28px;
-  border-top: 1px solid var(--gr-rule);
-}
-
-.gr-walk-step-btn {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  text-align: left;
-  background: transparent;
-  border: none;
-  border-left: 2px solid transparent;
-  border-bottom: 1px solid var(--gr-rule);
-  padding: 16px 16px 16px 18px;
-  cursor: pointer;
-  color: var(--gr-ink-muted);
-  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
-}
-
-.gr-walk-step-btn:hover {
-  color: var(--gr-ink);
-  background: rgba(244, 239, 230, 0.02);
-}
-
-.gr-walk-step-btn[aria-selected="true"] {
-  border-left-color: var(--gr-gold);
-  color: var(--gr-ink);
-  background: var(--gr-band-b);
-}
-
-.gr-walk-step-btn small {
-  font-family: var(--gr-mono);
-  font-size: 11.5px;
-  color: var(--gr-gold);
-}
-
-.gr-walk-step-btn strong {
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.gr-walk-panel {
-  background: var(--gr-band-b);
-  border-top: 2px solid var(--gr-gold);
-  border-bottom: 1px solid var(--gr-rule);
-  padding: clamp(24px, 3.5vw, 38px);
-}
-
-.gr-walk-panel h3 {
-  font-family: var(--gr-serif);
-  font-size: clamp(1.5rem, 2.3vw, 2rem);
-  font-weight: 400;
-  color: var(--gr-display-ink);
-  margin: 10px 0 12px;
-  line-height: 1.15;
-}
-
-.gr-walk-dl {
-  margin: 26px 0 0;
-  border-top: 1px solid var(--gr-rule);
-}
-
-.gr-walk-dl-row {
-  display: grid;
-  grid-template-columns: 160px 1fr;
-  gap: 16px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--gr-rule);
-  align-items: baseline;
-}
-
-.gr-walk-dl-row dt {
-  font-size: 12.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--gr-ink-dim);
-}
-
-.gr-walk-dl-row dd {
-  margin: 0;
-  font-size: 14.5px;
-  color: var(--gr-ink);
-}
-
-.gr-walk-foot {
-  margin-top: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.gr-scope-note {
-  margin-top: 20px;
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: var(--gr-ink-muted);
-}
-
-.gr-scope-note strong {
-  color: var(--gr-ink);
-  font-weight: 500;
-}
-
-/* ------------------------------------------------------------------------
- * 03 · PROTOCOL 30 — 40:60 editorial split; photo left, ruled <dl> right
- * ---------------------------------------------------------------------- */
-.gr-p30-split {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  background: var(--gr-obsidian);
-  border-bottom: 1px solid var(--gr-rule);
-}
-
-.gr-p30-media {
-  min-height: 440px;
-  border-right: 1px solid var(--gr-rule);
-  overflow: hidden;
-  background: var(--gr-obsidian);
-}
-
-.gr-p30-media img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  display: block;
-}
-
-.gr-p30-copy {
-  padding: clamp(48px, 6vw, 88px) max(var(--gr-shell-pad), calc((100vw - var(--gr-shell-max)) / 2 + var(--gr-shell-pad))) clamp(48px, 6vw, 88px) clamp(28px, 4vw, 64px);
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.gr-spec-dl {
-  margin: 12px 0 0;
-  border-top: 1px solid var(--gr-rule);
-}
-
-.gr-spec-dl-row {
-  display: grid;
-  grid-template-columns: 185px 1fr;
-  gap: 18px;
-  padding: 18px 0;
-  border-bottom: 1px solid var(--gr-rule);
-  align-items: start;
-}
-
-.gr-spec-dl-row dt {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--gr-display-ink);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.gr-spec-dl-row dt span {
-  font-family: var(--gr-mono);
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--gr-ink-dim);
-}
-
-.gr-spec-dl-row dd {
-  margin: 0;
-  font-size: 14.5px;
-  line-height: 1.58;
-  color: var(--gr-ink-muted);
-}
-
-/* ------------------------------------------------------------------------
- * 04 · EVIDENCE LEDGER — full #151411 band, zero box, semantic <table>
- * ---------------------------------------------------------------------- */
-.gr-ledger-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  flex-wrap: wrap;
-  margin-bottom: 36px;
-}
-
-/* ------------------------------------------------------------------------
- * 05 · ROLE DIRECTORY — 5:7 split on #0E0E0C; 4 arches left, 4 ruled rows right
- * ---------------------------------------------------------------------- */
-.gr-roles-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: clamp(32px, 5vw, 64px);
-  align-items: start;
-}
-
-.gr-roles-media {
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  background: var(--gr-obsidian);
-  border: 1px solid var(--gr-rule);
-}
-
-.gr-roles-media img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  display: block;
-}
-
-/* ------------------------------------------------------------------------
- * 06 · FAQ — 4:8 split on #0A0A09; small 16:9 stair photo under heading
- * ---------------------------------------------------------------------- */
-
-.gr-faq-rail {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.gr-faq-figure {
-  margin: 8px 0 0;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border: 1px solid var(--gr-rule);
-}
-
-.gr-faq-figure img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* ------------------------------------------------------------------------
  * SHARED INNER ROUTE STYLES (/@studio, /r/:id, /connect, /app/*)
  * ---------------------------------------------------------------------- */
-.gr-plate,
-.gr-glass-panel {
+.gr-plate {
   border-radius: 4px;
   background: var(--gr-band-b);
   border: 1px solid var(--gr-rule);
 }
 
-.gr-page,
-.gr-app-shell {
+.gr-page {
   min-height: 100vh;
   background: var(--gr-obsidian);
 }
@@ -719,12 +312,6 @@
   max-width: 560px;
   margin: 0 auto;
   padding: 72px 20px 80px;
-}
-
-.gr-app-inner {
-  max-width: 1060px;
-  margin: 0 auto;
-  padding: 64px 24px 80px;
 }
 
 .gr-demo-banner {
@@ -737,7 +324,7 @@
   border: 1px solid rgba(232, 199, 138, 0.3);
   color: #e8c78a;
   font-family: var(--gr-mono);
-  font-size: 11.5px;
+  font-size: 12.5px;
   margin-bottom: 16px;
 }
 
@@ -809,71 +396,11 @@
   line-height: 1.5;
 }
 
-.gr-connect-option {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 13px 14px;
-  border-radius: 2px;
-  background: var(--gr-band-b);
-  border: 1px solid var(--gr-rule);
-  color: var(--gr-ink);
-  font-family: var(--gr-sans);
-  font-size: 14px;
-  cursor: pointer;
-  margin-bottom: 8px;
-  text-align: left;
-}
-
-.gr-connect-option:hover:not(:disabled) {
-  background: var(--gr-surface-elevated);
-  border-color: var(--gr-control-edge);
-}
-
-.gr-tech-note {
-  padding: 12px 14px;
-  border-radius: 2px;
-  background: var(--gr-band-b);
-  border: 1px solid var(--gr-rule);
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--gr-ink-muted);
-}
-
-.gr-aud-row {
-  display: grid;
-  grid-template-columns: 1.2fr 1.2fr auto;
-  gap: 16px;
-  padding: 16px 0;
-  border-top: 1px solid var(--gr-rule);
-  align-items: center;
-}
-
-.gr-aud-row:first-child {
-  border-top: none;
-  padding-top: 0;
-}
-
-.gr-aud-row:last-child {
-  padding-bottom: 0;
-}
-
-.gr-card-kicker {
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--gr-ink-dim);
-}
-
 /* Router Link resets & contextual breadcrumbs */
 a.gr-brand,
-a.gr-nav-pill,
 a.gr-btn-ghost,
 a.gr-btn-copper,
-a.gr-inline-link,
-a.gr-workspace-switch {
+a.gr-inline-link {
   text-decoration: none;
 }
 
@@ -929,74 +456,6 @@ a.gr-workspace-switch {
   font-weight: 500;
 }
 
-/* Workspace switcher dropdown */
-.gr-ws-menu-wrap {
-  position: relative;
-}
-
-.gr-ws-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  min-width: 248px;
-  padding: 6px;
-  border-radius: 2px;
-  background: var(--gr-band-b);
-  border: 1px solid var(--gr-control-edge);
-  z-index: 90;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.gr-ws-menu-label {
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--gr-ink-dim);
-  padding: 6px 10px 4px;
-}
-
-.gr-ws-menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 10px;
-  border-radius: 2px;
-  text-decoration: none;
-  color: var(--gr-ink-muted);
-}
-
-.gr-ws-menu-item:hover,
-.gr-ws-menu-item.active {
-  background: var(--gr-surface-elevated);
-  color: var(--gr-ink);
-}
-
-.gr-ws-menu-item span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.gr-ws-menu-item strong {
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.gr-ws-menu-item small {
-  font-size: 11.5px;
-  color: var(--gr-ink-dim);
-}
-
-.gr-ws-menu-sep {
-  height: 1px;
-  margin: 4px 6px;
-  background: var(--gr-rule);
-}
-
 /* Real-time QR Pass Card (/r/:orderId) */
 .gr-qr-pass {
   margin-top: 18px;
@@ -1046,7 +505,7 @@ a.gr-workspace-switch {
 }
 
 .gr-qr-caption {
-  font-size: 11px;
+  font-size: 12.5px;
   text-align: center;
   color: var(--gr-ink-muted);
 }
@@ -1070,7 +529,7 @@ a.gr-workspace-switch {
   gap: 6px;
   padding: 4px 10px;
   border-radius: 2px;
-  font-size: 10.5px;
+  font-size: 12.5px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1095,7 +554,7 @@ a.gr-workspace-switch {
 }
 
 .gr-qr-order {
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--gr-ink-muted);
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -1132,7 +591,7 @@ a.gr-workspace-switch {
 
 .gr-qr-meta span {
   display: block;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--gr-ink-dim);
   margin-bottom: 4px;
 }
@@ -1181,58 +640,12 @@ a.gr-workspace-switch {
 
 /* Responsive (below 48rem / 768px and 960px breakpoints) */
 @media (max-width: 960px) {
-  .gr-nav {
-    display: flex;
-    justify-content: space-between;
-  }
-  .gr-nav-pills,
-  .gr-workspace-switch {
+  .gr-nav-pills {
     display: none;
   }
-  .gr-nav-actions .gr-btn-ghost:last-child {
-    display: none;
-  }
-  .gr-p30-split {
-    grid-template-columns: 1fr;
-    min-height: auto;
-  }
-  .gr-p30-copy {
-    padding: 48px var(--gr-shell-pad);
-  }
-  .gr-p30-media {
-    order: 2;
-    border-right: none;
-    border-top: 1px solid var(--gr-rule);
-    min-height: 0;
-    aspect-ratio: 16 / 9;
-  }
-  .gr-walk-grid,
-  .gr-roles-grid,
-  .gr-aud-row {
-    grid-template-columns: 1fr;
-  }
-  .gr-roles-media {
-    order: 2;
-  }
-  .gr-faq-figure {
-    display: none;
-  }
-  .gr-faq-figure-mobile {
-    display: block;
-    margin-top: 28px;
-  }
-}
-
-.gr-faq-figure-mobile {
-  display: none;
 }
 
 @media (max-width: 768px) {
-  .gr-walk-dl-row,
-  .gr-spec-dl-row {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
   .gr-qr-pass,
   .gr-qr-meta {
     grid-template-columns: 1fr;
@@ -1240,133 +653,10 @@ a.gr-workspace-switch {
 }
 
 /* Responsive approval queue row + mobile studio menu drawer */
-.gr-queue-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.1fr) auto;
-  gap: 12px 16px;
-  align-items: center;
-}
-
-.gr-queue-details {
-  min-width: 0;
-}
-
-.gr-queue-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.gr-ws-mobile-toggle {
-  display: none;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid #7d7466;
-  border-radius: 2px;
-  background: #151411;
-  color: #f4efe6;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  justify-self: end;
-}
-
-.gr-ws-mobile-drawer {
-  display: none;
-  border-top: 1px solid #39362e;
-  background: #0e0e0c;
-  padding: 14px 18px 18px;
-}
-
-.gr-ws-mobile-links {
-  display: grid;
-  gap: 4px;
-  margin-bottom: 14px;
-}
-
-.gr-ws-mobile-link {
-  display: block;
-  padding: 9px 10px;
-  border-radius: 2px;
-  color: #ada79c;
-  text-decoration: none;
-  font-size: 14px;
-  border-left: 2px solid transparent;
-}
-
-.gr-ws-mobile-link.active,
-.gr-ws-mobile-link:hover {
-  color: #f4efe6;
-  background: #151411;
-  border-left-color: #c9a96e;
-}
-
-.gr-ws-mobile-wallets {
-  display: grid;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid #39362e;
-}
-
-.gr-nav-wrap-app .gr-nav {
-  gap: 16px;
-}
-
-.gr-nav-wrap-app .gr-nav-pills {
-  gap: 18px;
-}
-
-@media (max-width: 1200px) {
-  .gr-ws-mobile-toggle {
-    display: inline-flex;
-  }
-  .gr-ws-mobile-drawer {
-    display: block;
-  }
-  .gr-nav-wrap-app .gr-nav-pills,
-  .gr-nav-wrap-app .gr-nav-actions {
-    display: none;
-  }
-  .gr-nav-wrap-app .gr-nav {
-    grid-template-columns: 1fr auto;
-  }
-}
-
-@media (max-width: 720px) {
-  .gr-queue-row {
-    grid-template-columns: 1fr;
-    align-items: start;
-  }
-  .gr-queue-actions {
-    justify-content: flex-start;
-  }
-}
 
 .gr-root {
   min-height: 100vh;
   overflow-x: hidden;
-}
-
-.gr-hero-copy {
-  padding-inline: clamp(20px, 5vw, 56px);
-  padding-block: clamp(40px, 7vh, 72px);
-  min-width: 0;
-}
-
-@media (max-width: 640px) {
-  .gr-nav-actions .gr-btn-ghost {
-    display: none;
-  }
-  .gr-hero-copy {
-    padding-inline: 20px;
-    padding-block: 32px;
-  }
-  .gr-hero-copy .gr-lead {
-    font-size: 15.5px;
-    line-height: 1.55;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

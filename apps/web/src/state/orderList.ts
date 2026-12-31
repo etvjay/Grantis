@@ -19,12 +19,20 @@ export interface OrderRow {
   openedAt: number;
   deadline: number;
   resolvedAt: number;
+  /** The buyer's pass, where we looked it up. */
+  pass?: { active: boolean; expiresAt: number };
 }
 
 export interface OrderList {
   orders: OrderRow[];
   /** Something couldn't be read, so an order may be missing. */
   incomplete: boolean;
+}
+
+/** The wallets a buyer may have paid with. */
+export interface BuyerWallets {
+  stellar: string | null;
+  evm: string | null;
 }
 
 async function stellarRow(orderKey: string): Promise<OrderRow | null> {
@@ -66,15 +74,15 @@ async function crossChainRow(orderKey: string): Promise<OrderRow | null> {
 }
 
 /**
- * Finds a studio's recent orders on both escrows, adds any this browser remembers, and reads each
- * one from the contract. Throws only when nothing at all could be read, so an outage never looks
- * like an empty list.
+ * Searches both escrows, adds any order this browser remembers, and reads each one from its
+ * contract. Throws only when nothing at all could be read, so an outage never looks like an
+ * empty list.
  */
-export async function loadOrders(studio: string, keep: (row: OrderRow) => boolean): Promise<OrderList> {
-  const [stellar, crossChain] = await Promise.allSettled([
-    escrow.listOrders(studio),
-    crossChainEscrow.listOrders(studio),
-  ]);
+async function load(
+  searches: [stellar: Promise<string[]>, crossChain: Promise<string[]>],
+  keep: (row: OrderRow) => boolean,
+): Promise<OrderList> {
+  const [stellar, crossChain] = await Promise.allSettled(searches);
   const found = (r: PromiseSettledResult<string[]>) => (r.status === "fulfilled" ? r.value : []);
   const reads = [
     ...[...new Set([...found(stellar), ...loadLocalEscrowKeys()])].map(stellarRow),
@@ -90,4 +98,40 @@ export async function loadOrders(studio: string, keep: (row: OrderRow) => boolea
     .filter(keep)
     .sort((a, b) => b.openedAt - a.openedAt);
   return { orders, incomplete: failed + searchFailed > 0 };
+}
+
+/** Orders waiting for, or answered by, one studio. */
+export const loadStudioOrders = (studio: string) =>
+  load([escrow.listOrders(studio), crossChainEscrow.listOrders(studio)], (o) => o.studio === studio);
+
+/** What these wallets have paid for, at any studio, with the pass each approved order gave. */
+export async function loadPurchases({ stellar, evm }: BuyerWallets): Promise<OrderList> {
+  const wallets = [stellar, evm?.toLowerCase()];
+  const list = await load(
+    [
+      stellar ? escrow.listPurchases(stellar) : Promise.resolve([]),
+      evm ? crossChainEscrow.listPurchases(evm) : Promise.resolve([]),
+    ],
+    (o) => wallets.includes(o.buyer),
+  );
+  // The Stellar escrow keeps one pass for a wallet, so one look covers all of its orders.
+  const stellarPass = list.orders.some((o) => o.kind === "stellar" && o.status === "approved")
+    ? escrow.getPass(stellar as string)
+    : null;
+  let unread = false;
+  const orders = await Promise.all(
+    list.orders.map(async (order) => {
+      if (order.status !== "approved") return order;
+      try {
+        const pass = await (order.kind === "stellar"
+          ? stellarPass
+          : crossChainEscrow.getPass(order.studio, order.buyer));
+        return { ...order, pass: pass ?? undefined };
+      } catch {
+        unread = true; // Shown as "can't check", never as active or ended.
+        return order;
+      }
+    }),
+  );
+  return { orders, incomplete: list.incomplete || unread };
 }

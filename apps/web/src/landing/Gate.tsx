@@ -5,6 +5,8 @@ export type Ending = "held" | "approved" | "declined" | "expired";
 const SPRING = { type: "spring", stiffness: 120, damping: 15 } as const;
 const SLIDE = { type: "spring", stiffness: 70, damping: 14 } as const;
 
+const describe = (ending: Ending, amount: string) => DESCRIPTION[ending].replaceAll("10 USDC", `${amount} USDC`);
+
 const DESCRIPTION: Record<Ending, string> = {
   held: "10 USDC waits in front of a closed gate, between the buyer and the studio.",
   approved: "The gate is open. 10 USDC has moved to the studio and a 30-day pass to the buyer.",
@@ -16,7 +18,15 @@ const DESCRIPTION: Record<Ending, string> = {
  * The logo as a working gate: two pillars with light in the gap. The money and the pass can only
  * cross together, and the light only ever appears on approval.
  */
-export function Gate({ ending, className = "" }: { ending: Ending; className?: string }) {
+export function Gate({
+  ending,
+  amount = "10",
+  className = "",
+}: {
+  ending: Ending;
+  amount?: string;
+  className?: string;
+}) {
   const open = ending === "approved";
   const back = ending === "declined" || ending === "expired";
   const coinX = open ? 346 : back ? 54 : 200;
@@ -26,7 +36,7 @@ export function Gate({ ending, className = "" }: { ending: Ending; className?: s
       viewBox="0 0 400 172"
       className={`lg-gate ${className}`}
       role="img"
-      aria-label={DESCRIPTION[ending]}
+      aria-label={describe(ending, amount)}
     >
       <defs>
         <linearGradient id="lg-gap" x1="0" y1="0" x2="0" y2="1">
@@ -130,7 +140,7 @@ export function Gate({ ending, className = "" }: { ending: Ending; className?: s
         <circle cy="96" r="21" fill="url(#lg-coin)" />
         <circle cy="96" r="17" fill="none" stroke="#7a5524" strokeOpacity="0.45" />
         <text y="101" textAnchor="middle" className="lg-gate-ink lg-gate-ten">
-          10
+          {amount}
         </text>
       </motion.g>
     </svg>

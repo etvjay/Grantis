@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AnimatePresence,
   MotionConfig,
@@ -12,11 +12,10 @@ import {
   ArrowUpRightIcon,
   ListIcon,
   PlusIcon,
-  SpeakerHighIcon,
-  SpeakerSlashIcon,
   XIcon,
 } from "@phosphor-icons/react";
 import { BrandMark } from "./components/AppHeader";
+import { landingApps } from "./landing/apps";
 import { Dock, type DockHandle } from "./landing/Dock";
 import { DropGroup } from "./landing/Drop";
 import { Gate, type Ending } from "./landing/Gate";
@@ -40,8 +39,9 @@ import {
   PROOF_ROWS,
   STATUS,
 } from "./landing/content";
-import { useFeel, useSoundOn } from "./landing/feel";
-import { play, prepareSound, setSound } from "./landing/sound";
+import { useFeel } from "./landing/feel";
+import { play, prepareSound } from "./landing/sound";
+import { SoundButton } from "./landing/SoundButton";
 import { Link } from "./routing/router";
 import "./landing/landing.css";
 
@@ -96,30 +96,6 @@ function Rise({ children, delay = 0, className }: { children: ReactNode; delay?:
   );
 }
 
-function SoundButton() {
-  const on = useSoundOn();
-  return (
-    <button
-      type="button"
-      className="lg-icon-btn"
-      data-quiet
-      aria-pressed={on}
-      aria-label="Sound"
-      title={on ? "Turn sound off" : "Turn sound on"}
-      onClick={() => {
-        setSound(!on);
-        if (!on) window.setTimeout(() => play("soundOn"), 60);
-      }}
-    >
-      {on ? (
-        <SpeakerHighIcon size={17} aria-hidden="true" />
-      ) : (
-        <SpeakerSlashIcon size={17} aria-hidden="true" />
-      )}
-    </button>
-  );
-}
-
 function Navbar({ onNavigate, onFollow }: OverviewLandingProps & { onFollow: () => void }) {
   const [menu, setMenu] = useState(false);
   const go = (to: string) => {
@@ -147,6 +123,9 @@ function Navbar({ onNavigate, onFollow }: OverviewLandingProps & { onFollow: () 
             ))}
             <Link to="/docs" onNavigate={onNavigate} data-drop>
               Docs
+            </Link>
+            <Link to="/app" onNavigate={onNavigate} data-drop>
+              App
             </Link>
           </DropGroup>
           <div className="lg-nav-end">
@@ -193,14 +172,11 @@ function Navbar({ onNavigate, onFollow }: OverviewLandingProps & { onFollow: () 
               Docs
             </Link>
             <hr />
-            <Link to="/app/tickets" onNavigate={go}>
-              My tickets
+            <Link to="/app" onNavigate={go}>
+              Open the app
             </Link>
             <Link to="/r" onNavigate={go}>
               Find my receipt
-            </Link>
-            <Link to="/connect" onNavigate={go}>
-              Sign in
             </Link>
           </motion.div>
         )}
@@ -441,6 +417,8 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
   const page = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<Scene>("hero");
 
+  const apps = useMemo(() => landingApps(onNavigate), [onNavigate]);
+
   useFeel(root, still);
 
   useEffect(() => {
@@ -655,10 +633,10 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                 <div className="lg-arches">
                   {[
                     {
-                      to: "/app/studio",
+                      to: "/app/sample",
                       name: "Studios and cohort hosts",
                       body: "Share one link and keep the final say on who joins.",
-                      verb: "Open the queue",
+                      verb: "Try the queue",
                     },
                     {
                       to: "/@studio",
@@ -753,17 +731,14 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               </div>
               <div>
                 <h3>Open app</h3>
-                <Link to="/app/tickets" onNavigate={onNavigate}>
-                  My tickets
+                <Link to="/app" onNavigate={onNavigate}>
+                  Orders
+                </Link>
+                <Link to="/app/passes" onNavigate={onNavigate}>
+                  My passes
                 </Link>
                 <Link to="/r" onNavigate={onNavigate}>
                   Find my receipt
-                </Link>
-                <Link to="/app/studio" onNavigate={onNavigate}>
-                  Studio queue
-                </Link>
-                <Link to="/connect" onNavigate={onNavigate}>
-                  Sign in
                 </Link>
               </div>
               <div>
@@ -802,9 +777,10 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
 
         <Dock
           ref={dock}
+          apps={apps}
+          label="Open part of Grantis"
           ready={entered}
           still={still}
-          onNavigate={onNavigate}
           onOpenChange={holdPage}
         />
 

@@ -45,7 +45,7 @@ Imagine **Northstar Design Studio** runs a 30-day *Design Systems Cohort* priced
 3. **Receipt holds at "Paid, waiting for approval."** Maya immediately gets a reopenable receipt URL (`/r/esc_<orderKey>`). It shows two separate facts:
    - **Payment:** *10 USDC held in escrow*
    - **Access:** *Locked until the studio approves*
-4. **Studio approves or declines.** In `/app/studio`, Northstar approves (releasing **10 USDC** to the studio and starting Maya's 30-day pass on Stellar) or declines (returning the full **10 USDC** to Maya immediately). If the studio doesn't answer within 24 hours, anyone can claim the refund back to the buyer.
+4. **Studio approves or declines.** In `/app`, Northstar approves (releasing **10 USDC** to the studio and starting Maya's 30-day pass on Stellar) or declines (returning the full **10 USDC** to Maya immediately). If the studio doesn't answer within 24 hours, anyone can claim the refund back to the buyer.
 5. **Pass location:** Stellar payments get a pass on **Stellar Testnet**. Payments from other chains get a pass on **Avalanche Fuji**.
 6. **Gated content checks live—and fails closed.** If an RPC fails while checking access, the UI shows *"Can't check right now"* and the API returns **`HTTP 503 access_unavailable`** — never `false` and never `true`.
 
@@ -53,7 +53,7 @@ Imagine **Northstar Design Studio** runs a 30-day *Design Systems Cohort* priced
 - Approved Stellar escrow receipt: [`/r/esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e`](https://usegrantis.vercel.app/r/esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e)
 - Declined & refunded Stellar escrow receipt: [`/r/esc_de556577c355182427eb2cbd71456e4f8af8d4abbd345405e6f769fc578387f6`](https://usegrantis.vercel.app/r/esc_de556577c355182427eb2cbd71456e4f8af8d4abbd345405e6f769fc578387f6)
 - Try the checkout flow: [`https://usegrantis.vercel.app/@studio`](https://usegrantis.vercel.app/@studio)
-- Open the studio approval queue: [`https://usegrantis.vercel.app/app/studio`](https://usegrantis.vercel.app/app/studio)
+- Press the buttons on sample orders, with no wallet: [`https://usegrantis.vercel.app/app/sample`](https://usegrantis.vercel.app/app/sample)
 
 ---
 
@@ -100,7 +100,7 @@ Requires **Node.js 22+** and **pnpm 12.30.1** (pinned in `package.json`).
    ```
    Starts the web app at `http://localhost:5173` and the API at `http://localhost:4000` (with local SQLite). When `VITE_STUDIO_STELLAR_ADDRESS` is empty, the checkout defaults to the public testnet studio address `GDSDPL5YMTERBMFQIPU5RO77N3A4TYAKUSW75WX4GVUXHQ4TZEKHRHMW`.
 
-   **To try both sides yourself**, you don't need any setup: open `/app/studio` with one testnet wallet, copy its checkout link, and pay it from a second wallet. The pages offer free test USDC when a wallet needs it. The steps are in [Try both sides](https://usegrantis.vercel.app/docs/try-it).
+   **To try both sides yourself**, you don't need any setup: open `/app` with one testnet wallet, copy its checkout link, and pay it from a second wallet. The pages offer free test USDC when a wallet needs it. The steps are in [Try both sides](https://usegrantis.vercel.app/docs/try-it).
 
    **To run a whole order from the terminal**, with no wallet app at all:
    ```bash
@@ -121,7 +121,7 @@ Requires **Node.js 22+** and **pnpm 12.30.1** (pinned in `package.json`).
 
 4. **Run automated test suites:**
    ```bash
-   pnpm test:all   # protocol (15) + sdk (12) + api (11) + workers (6) + web (20) + web build
+   pnpm test:all   # protocol (21) + sdk (13) + api (13) + workers (6) + web (25) + web build
    cd contracts/avalanche-pass && forge test -vv
    for dir in stellar-escrow-router stellar-crosschain-escrow stellar-multichain-router stellar-router \
               stellar-payout-policy stellar-workshop-escrow stellar-sponsored-seat \
@@ -143,11 +143,12 @@ Requires **Node.js 22+** and **pnpm 12.30.1** (pinned in `package.json`).
 | Earlier design: EVM → Stellar settlement without escrow | Fuji, ETH Sepolia, Base Sepolia → Stellar | Exact `10.0000000` test USDC settled via `CctpForwarder` |
 | Native 30-day pass grant on Stellar Testnet | `GrantisMultiChainRouter` | Granted to `@pilot` ([tx `5e6ad393…17f9`](https://stellar.expert/explorer/testnet/tx/5e6ad393801fb5e70fc5b49a14497b41e6b8f75a31b7fd6984f3748f6c2b17f9)); duplicate `order_key` reverted `Error(Contract, #5)` |
 | Axelar GMP pass activation (Avalanche Fuji) | Stellar → Fuji | Fuji pass `active=true`, `+30d` ([tx `207cac90…7b00`](https://stellar.expert/explorer/testnet/tx/207cac90505c69e2ae6788f86294504d1d8f34caa616dfa3ce53846988b27b00)) |
-| Hybrid Ed25519 + ML-DSA-65 attestation | Soroban Protocol 30 | Test attestation showing the contract can verify this signature type ([tx `9ea2ffe9…ec1eb`](https://stellar.expert/explorer/testnet/tx/9ea2ffe93c15844f28e635ea2a5ad95015b724b84d0e15571607e3caf3aec1eb)) |
+| Signed receipts for escrow orders | `@grantis/api` | The API reads an order from Stellar and signs what it saw with Ed25519 and ML-DSA-65. **Check signature** on any receipt verifies both in the browser ([how it works](https://usegrantis.vercel.app/docs/signed-receipts)) |
+| Hybrid Ed25519 + ML-DSA-65 attestation, checked on Stellar | Soroban Protocol 30 | Test attestation showing the contract can verify this signature type. It doesn't check whose key signed ([tx `9ea2ffe9…ec1eb`](https://stellar.expert/explorer/testnet/tx/9ea2ffe93c15844f28e635ea2a5ad95015b724b84d0e15571607e3caf3aec1eb)) |
 | Real Circom 2.2.2 BN254 Groth16 ZK proof | Soroban Testnet | Verified ([tx `f76bb22a…91f4`](https://stellar.expert/explorer/testnet/tx/f76bb22a5bd70d8bfaf3ad73baaac6f9ddf275dc8ff88470e6031e5581bd91f4)); replay `#4` & bad root `#3` revert |
 | Sponsored-seat & cohort cancellation (`2 + 2 = 4`) | Stellar Testnet only | `2` student + `2` sponsor restored, contract balance `0` ([tx `6711ecaf…d91a`](https://stellar.expert/explorer/testnet/tx/6711ecafd705184af1313ddbb321d0cc058047bae08de554e0d87c7070c9d91a)) |
 | Fail-closed access reads & operator auth | API | `HTTP 503 access_unavailable` on RPC failure; operator routes reject by default without `OPERATOR_API_TOKEN` |
-| Automated tests (`pnpm test:all`) | Local CI | **protocol 15/15 · sdk 12/12 · api 11/11 · workers 6/6 · web 20/20 · web build passed** |
+| Automated tests (`pnpm test:all`) | Local CI | **protocol 21/21 · sdk 13/13 · api 13/13 · workers 6/6 · web 25/25 · web build passed** |
 
 ---
 
@@ -188,18 +189,18 @@ Original initial prototype contracts remain frozen on-chain for audit history on
 
 ## Hosted Services & Packages
 
-- **Web app:** `https://usegrantis.vercel.app` (short routes: `/`, `/@studio`, `/r`, `/r/esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e`, `/r/esc_de556577c355182427eb2cbd71456e4f8af8d4abbd345405e6f769fc578387f6`, `/app/studio`, `/docs`, `/contracts`, `/proofs`)
+- **Web app:** `https://usegrantis.vercel.app` (short routes: `/`, `/@studio`, `/r`, `/r/esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e`, `/r/esc_de556577c355182427eb2cbd71456e4f8af8d4abbd345405e6f769fc578387f6`, `/app`, `/app/passes`, `/app/sample`, `/docs`)
 - **Backend API (Neon Functions, Node 24):** `https://br-raspy-firefly-bo6ef3rf-api.compute.c-11.us-east-2.aws.neon.tech`
 - **npm packages:** [`@grantis-stellar/protocol@0.1.1`](https://www.npmjs.com/package/@grantis-stellar/protocol) · [`@grantis-stellar/sdk@0.1.1`](https://www.npmjs.com/package/@grantis-stellar/sdk)
 
 ## Repository Layout
 
-- `packages/protocol` — Exact 6 ↔ 7 decimal math, muxed `M`-address derivation, CCTP V2 codec, grant payload codec, hybrid PQC attestation, and ZK adapter.
+- `packages/protocol` — Exact 6 ↔ 7 decimal math, muxed `M`-address derivation, CCTP V2 codec, grant payload codec, signed receipts (Ed25519 + ML-DSA-65), and ZK adapter.
 - `packages/sdk` — TypeScript SDK: escrow clients in `src/escrow`, plus the `merchant`, `settlement` and `user` API clients.
 - `examples` — A whole escrow order in one script.
 - `services/api` — HTTP API (local SQLite default or Neon Postgres via `DATABASE_URL`).
 - `services/workers` — Circle Iris V2 poller, Stellar `CctpForwarder` matcher, and reconciliation loop.
-- `apps/web` — React + Vite frontend (`/@studio`, `/r/:orderId`, `/app/studio`, `/docs`).
+- `apps/web` — React + Vite frontend (`/@studio`, `/r/:orderId`, `/app`, `/docs`).
 - `contracts/` — Soroban Rust contracts (including `stellar-escrow-router` and `stellar-crosschain-escrow`) and Foundry Solidity `avalanche-pass`.
 - `scripts/verify-live.mjs` — Keyless read-only verifier against public testnets.
 - `docs/` — Ordered proof records (`live-testnet-proof.md`, `pilot-e2e-receipt.md`, `v2-contract-deployments.md`, `v3-split-payout-receipt.md`, `v4-delegation-cap-proof.md`, `v6-live-testnet-proof.md`, `v7-v10-proofs.md`, `handle-registry-proof.md`, `multichain-cctp-progress.md`).

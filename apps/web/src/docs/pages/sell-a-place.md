@@ -9,11 +9,11 @@ This page is for the studio: whoever is running the workshop, cohort or communit
 
 A Stellar wallet, such as the [Varial extension](https://varialwallet.com), set to the test network. The wallet is your identity here. Orders are addressed to it, and payments land in it.
 
-It must have USDC added before it can be paid. The studio queue offers to do that for you.
+It must have USDC added before it can be paid. Your orders page offers to do that for you.
 
 ## Share your checkout
 
-Open the [studio queue](/app/studio), connect your wallet and choose **Copy checkout link**. A test studio's link looks like this, with your own address at the end:
+Open [your orders](/app), connect your wallet and choose **Copy checkout link**. A test studio's link looks like this, with your own address at the end:
 
 ```text
 https://usegrantis.vercel.app/@studio?studio=GDJ2MSOL24APNRV2GL5DEGSTREWD5BODDLK7E35D6HGTKOSBKFTS7GAJ
@@ -23,7 +23,7 @@ Every order costs 10 test USDC for a 30-day pass. Setting your own price isn't i
 
 ## Answer an order
 
-New orders appear in the queue as **Waiting for you**. The buyer's money is already in escrow at this point, so you never have to chase it.
+New orders appear under **Waiting for you**, usually within 20 seconds. The buyer's money is already in escrow at this point, so you never have to chase it.
 
 | You choose | What the buyer gets | What you get |
 |---|---|---|

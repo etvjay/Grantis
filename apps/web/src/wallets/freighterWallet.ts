@@ -21,7 +21,7 @@ export async function connectFreighterWallet(): Promise<FreighterSession> {
   const conn = await isConnected();
   if (conn.error || !conn.isConnected) {
     throw new Error(
-      "Varial (formerly Freighter) browser extension not detected. You can still browse receipts and proofs with no wallet."
+      "We couldn’t find a Stellar wallet in this browser. Varial, which used to be called Freighter, is a free one.",
     );
   }
 

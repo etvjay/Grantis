@@ -7,32 +7,31 @@ import {
   useRef,
   useState,
   type ComponentType,
+  type ReactNode,
 } from "react";
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform, type MotionValue } from "motion/react";
-import {
-  BookOpenTextIcon,
-  CheckCircleIcon,
-  CreditCardIcon,
-  PathIcon,
-  ReceiptIcon,
-  XIcon,
-  type IconProps,
-} from "@phosphor-icons/react";
+import { XIcon, type IconProps } from "@phosphor-icons/react";
 import { Glass } from "./Glass";
 import { playGenie } from "./genie";
-import { play, type AppSound } from "./sound";
-import { AppBody } from "./apps";
+import { play, type SoundName } from "./sound";
 
-const APPS: { id: AppSound; label: string; short: string; Icon: ComponentType<IconProps> }[] = [
-  { id: "follow", label: "Follow a real order", short: "Follow", Icon: PathIcon },
-  { id: "receipt", label: "Live receipts", short: "Receipts", Icon: ReceiptIcon },
-  { id: "checkout", label: "Try the checkout", short: "Checkout", Icon: CreditCardIcon },
-  { id: "studio", label: "Studio queue", short: "Studio", Icon: CheckCircleIcon },
-  { id: "docs", label: "Docs and SDK", short: "Docs", Icon: BookOpenTextIcon },
-];
+export interface DockApp {
+  id: string;
+  label: string;
+  /** Under the icon on phones. */
+  short: string;
+  Icon: ComponentType<IconProps>;
+  sound: SoundName;
+  /** What its window shows. */
+  body?: ReactNode;
+  /** For icons that go somewhere instead of opening a window. */
+  go?: () => void;
+  /** You are already there. */
+  here?: boolean;
+}
 
 export interface DockHandle {
-  open: (id: AppSound) => void;
+  open: (id: string) => void;
 }
 
 const REST = 54;
@@ -46,7 +45,7 @@ function DockIcon({
   onOpen,
   register,
 }: {
-  app: (typeof APPS)[number];
+  app: DockApp;
   mouseX: MotionValue<number>;
   still: boolean;
   running: boolean;
@@ -96,7 +95,8 @@ function DockIcon({
         data-quiet
         data-running={running || undefined}
         aria-label={app.label}
-        aria-haspopup="dialog"
+        aria-haspopup={app.go ? undefined : "dialog"}
+        aria-current={app.here ? "page" : undefined}
         onClick={onOpen}
         onFocus={(e) => e.target.matches(":focus-visible") && setTip(true)}
         onBlur={() => setTip(false)}
@@ -113,21 +113,22 @@ function DockIcon({
 export const Dock = forwardRef<
   DockHandle,
   {
+    apps: readonly DockApp[];
+    label: string;
     ready: boolean;
     still: boolean;
-    onNavigate: (to: string) => void;
     onOpenChange: (open: boolean) => void;
   }
->(function Dock({ ready, still, onNavigate, onOpenChange }, handle) {
-  const [app, setApp] = useState<AppSound | null>(null);
+>(function Dock({ apps, label, ready, still, onOpenChange }, handle) {
+  const [app, setApp] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
   const busy = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
-  const icons = useRef<Partial<Record<AppSound, HTMLButtonElement | null>>>({});
+  const icons = useRef<Record<string, HTMLButtonElement | null>>({});
   const returnTo = useRef<HTMLElement | null>(null);
   const mouseX = useMotionValue(Infinity);
 
-  const bounce = (id: AppSound) => {
+  const bounce = (id: string) => {
     if (still) return;
     icons.current[id]?.animate(
       { translate: ["0 0", "0 -20px", "0 0", "0 -7px", "0 0"] },
@@ -153,8 +154,9 @@ export const Dock = forwardRef<
   }, [app, still, onOpenChange]);
 
   const open = useCallback(
-    (id: AppSound) => {
-      if (busy.current) return;
+    (id: string) => {
+      const next = apps.find((a) => a.id === id);
+      if (busy.current || !next) return;
       if (app === id) {
         void close();
         return;
@@ -162,13 +164,14 @@ export const Dock = forwardRef<
       const launch = () => {
         returnTo.current = document.activeElement as HTMLElement | null;
         bounce(id);
-        play(id);
-        setApp(id);
+        play(next.sound);
+        if (next.go) next.go();
+        else setApp(id);
       };
       if (app) void close().then(launch);
       else launch();
     },
-    [app, close],
+    [app, apps, close],
   );
 
   useImperativeHandle(handle, () => ({ open }), [open]);
@@ -184,9 +187,6 @@ export const Dock = forwardRef<
       // Freezing the page restyles all of it, so wait until the genie has finished.
       onOpenChange(true);
       busy.current = false;
-      requestAnimationFrame(() =>
-        el.querySelector<HTMLElement>("[data-first]")?.focus({ preventScroll: true }),
-      );
     };
     if (still || !icon) reveal();
     else {
@@ -199,6 +199,14 @@ export const Dock = forwardRef<
     };
   }, [app, still, onOpenChange]);
 
+  // A hidden button can't take focus, so wait until the window has been drawn.
+  useEffect(() => {
+    if (shown) panel.current?.querySelector<HTMLElement>("[data-first]")?.focus({ preventScroll: true });
+  }, [shown]);
+
+  // Following a link out of a window takes the dock away with the page still held. Let it go.
+  useEffect(() => () => onOpenChange(false), [onOpenChange]);
+
   useEffect(() => {
     if (!app) return;
     const key = (e: KeyboardEvent) => {
@@ -208,7 +216,7 @@ export const Dock = forwardRef<
     return () => window.removeEventListener("keydown", key);
   }, [app, close]);
 
-  const current = APPS.find((a) => a.id === app);
+  const current = apps.find((a) => a.id === app);
 
   return (
     <>
@@ -256,7 +264,7 @@ export const Dock = forwardRef<
                 </button>
               </header>
               <div className="lg-window-body">
-                <AppBody id={current.id} onNavigate={onNavigate} />
+                {current.body}
               </div>
             </Glass>
           </div>
@@ -277,17 +285,17 @@ export const Dock = forwardRef<
           blur={4}
           className="lg-dock"
           role="toolbar"
-          aria-label="Open part of Grantis"
+          aria-label={label}
           onPointerMove={(e) => e.pointerType === "mouse" && mouseX.set(e.clientX)}
           onPointerLeave={() => mouseX.set(Infinity)}
         >
-          {APPS.map((a) => (
+          {apps.map((a) => (
             <DockIcon
               key={a.id}
               app={a}
               mouseX={mouseX}
               still={still}
-              running={app === a.id}
+              running={app === a.id || Boolean(a.here)}
               onOpen={() => open(a.id)}
               register={(el) => {
                 icons.current[a.id] = el;

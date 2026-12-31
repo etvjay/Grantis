@@ -1,369 +1,204 @@
-import { lazy, Suspense, useEffect, useState } from "react";
-import { usePrivy, useWallets } from "@privy-io/react-auth";
+import { lazy, Suspense, useEffect, useMemo, type ReactNode } from "react";
+import { usePrivy, useWallets as usePrivyWallets } from "@privy-io/react-auth";
+import { AnimatePresence, motion } from "motion/react";
+import { XIcon } from "@phosphor-icons/react";
 import { OverviewLanding } from "./OverviewLanding";
-import { RouteBreadcrumbs, WorkspaceHeader } from "./components/AppHeader";
+import { AppShell } from "./app/AppShell";
+import { ConnectGate } from "./app/ConnectGate";
+import { BuyerPasses, SampleOrders, StudioOrders } from "./app/Dashboard";
+import { dashboardApps } from "./app/dockApps";
+import { useWallets, type PrivyBridge } from "./app/useWallets";
 import { RegistryTab } from "./RegistryTab";
 import { SplitTicket } from "./SplitTicket";
 import { PublicCheckoutPage } from "./pages/PublicCheckoutPage";
 import { PublicReceiptLookupPage, PublicReceiptPage } from "./pages/PublicReceiptPage";
-import { ConnectBufferPage } from "./pages/ConnectBufferPage";
-import {
-  BuyerTicketsPage,
-  StudioQueuePage,
-  StudioSettingsPage,
-} from "./pages/WorkspacePages";
 import { Link, useAppRoute } from "./routing/router";
-import {
-  connectEvmWallet,
-  findChainByChainId,
-  getEthereumProvider,
-  type EvmChainKey,
-} from "./wallets/evmWallet";
-import {
-  connectFreighterWallet,
-  watchFreighterAccountChanges,
-  type FreighterSession,
-} from "./wallets/freighterWallet";
+import { setEmbeddedProvider, type Eip1193Provider } from "./wallets/evmWallet";
 import { getPrivyOnboardingConfig } from "./wallets/privyOnboarding";
 
 // Loaded on their own, so the landing page and checkout don't have to carry them.
 const DocsPage = lazy(() => import("./pages/DocsPage").then((m) => ({ default: m.DocsPage })));
 
-interface PrivyBridgeProps {
-  ready: boolean;
-  authenticated: boolean;
-  walletAddress: `0x${string}` | null;
-  chainIdHex: string | null;
-  onLogin: () => void;
-  onConnectWallet: () => void;
-  onLogout: () => void;
-}
-
 function PrivyAppBridge() {
   const { ready, authenticated, login, connectWallet, logout } = usePrivy();
-  const { wallets } = useWallets();
-  const activeWallet = wallets[0] ?? null;
-  const walletAddress =
-    activeWallet?.address && activeWallet.address.startsWith("0x")
-      ? (activeWallet.address as `0x${string}`)
-      : null;
-  const rawChainId = activeWallet?.chainId ?? null;
-  const chainIdHex = rawChainId
-    ? rawChainId.startsWith("eip155:")
-      ? `0x${Number(rawChainId.slice(7)).toString(16)}`
-      : rawChainId
-    : null;
+  const { wallets } = usePrivyWallets();
+  const wallet = wallets[0];
+  const address = wallet?.address.startsWith("0x") ? (wallet.address as `0x${string}`) : null;
+  const rawChain = wallet?.chainId ?? null;
+  const chainIdHex = rawChain?.startsWith("eip155:") ? `0x${Number(rawChain.slice(7)).toString(16)}` : rawChain;
+  const isEmbedded = wallet?.walletClientType === "privy";
 
-  return (
-    <AppContent
-      privy={{
-        ready,
-        authenticated,
-        walletAddress,
-        chainIdHex,
-        onLogin: () => {
-          void login();
-        },
-        onConnectWallet: () => {
-          connectWallet();
-        },
-        onLogout: () => {
-          void logout();
-        },
-      }}
-    />
+  // Wallets made by email sign-in can only be reached through Privy.
+  useEffect(() => {
+    if (!wallet || !isEmbedded) return;
+    let live = true;
+    void wallet.getEthereumProvider().then((provider) => {
+      if (live) setEmbeddedProvider(provider as unknown as Eip1193Provider);
+    });
+    return () => {
+      live = false;
+      setEmbeddedProvider(null);
+    };
+    // `wallet` is a new object on every render; its address says when it really changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address, isEmbedded]);
+
+  const bridge = useMemo<PrivyBridge>(
+    () => ({
+      ready,
+      authenticated,
+      walletAddress: address,
+      chainIdHex,
+      login: () => login(),
+      connectWallet: () => connectWallet(),
+      logout: () => void logout(),
+    }),
+    [ready, authenticated, address, chainIdHex, login, connectWallet, logout],
   );
+  return <AppContent privy={bridge} />;
 }
 
 export function App() {
-  const privyConfig = getPrivyOnboardingConfig();
-  if (privyConfig.configured) {
-    return <PrivyAppBridge />;
-  }
-  return <AppContent privy={null} />;
+  return getPrivyOnboardingConfig().configured ? <PrivyAppBridge /> : <AppContent privy={null} />;
 }
 
-function AppContent({ privy }: { privy: PrivyBridgeProps | null }) {
-  const { route, navigate } = useAppRoute();
-  const [injectedWallet, setInjectedWallet] = useState<`0x${string}` | null>(null);
-  const [injectedChainId, setInjectedChainId] = useState<string | null>(null);
-  const [freighter, setFreighter] = useState<FreighterSession | null>(null);
-  const [walletError, setWalletError] = useState<string | null>(null);
-  const sourceChain: EvmChainKey = "base-sepolia";
+function NotFound({ navigate }: { navigate: (to: string) => void }) {
+  return (
+    <main className="ap-board">
+      <header className="ap-head">
+        <div>
+          <h1>There’s nothing here</h1>
+          <p>The link may be old, or missing a piece.</p>
+        </div>
+      </header>
+      <div className="ap-quiet">
+        <div className="lg-row">
+          <Link to="/" onNavigate={navigate} className="lg-btn lg-btn-gold">
+            Go to the start
+          </Link>
+          <Link to="/r" onNavigate={navigate} className="lg-btn">
+            Find a receipt
+          </Link>
+          <Link to="/docs" onNavigate={navigate} className="lg-btn">
+            Read the docs
+          </Link>
+        </div>
+      </div>
+    </main>
+  );
+}
 
-  const connectedWallet = injectedWallet ?? privy?.walletAddress ?? null;
-  const connectedChainId = injectedChainId ?? privy?.chainIdHex ?? null;
-  const connectedChain = findChainByChainId(connectedChainId);
-  const connectedChainLabel = connectedChain?.label ?? null;
+function AppContent({ privy }: { privy: PrivyBridge | null }) {
+  const { route, navigate, pathname } = useAppRoute();
+  const wallets = useWallets(privy);
+  const stellar = wallets.stellar?.address ?? null;
+  const connected = Boolean(stellar || wallets.evm);
 
-  useEffect(() => {
-    if (!freighter) return;
-    return watchFreighterAccountChanges((next) => {
-      if (!next) {
-        setFreighter(null);
-        setWalletError("You switched accounts. Reconnect.");
-        return;
-      }
-      setFreighter((prev) => {
-        if (
-          prev &&
-          prev.address === next.address &&
-          prev.networkPassphrase === next.networkPassphrase
-        ) {
-          return prev;
-        }
-        return next;
-      });
-    });
-  }, [Boolean(freighter)]);
-
-  useEffect(() => {
-    if (!injectedWallet) return;
-    const eth = getEthereumProvider();
-    if (!eth?.on) return;
-
-    const handleAccountsChanged = (accounts: unknown) => {
-      const list = Array.isArray(accounts) ? accounts : [];
-      const first = typeof list[0] === "string" && list[0].startsWith("0x") ? (list[0] as `0x${string}`) : null;
-      if (!first) {
-        setInjectedWallet(null);
-        setInjectedChainId(null);
-        setWalletError("You switched accounts. Reconnect.");
-        return;
-      }
-      setInjectedWallet(first);
-    };
-
-    const handleChainChanged = (chainId: unknown) => {
-      if (typeof chainId === "string" && chainId) {
-        setInjectedChainId(chainId);
-      }
-    };
-
-    eth.on("accountsChanged", handleAccountsChanged);
-    eth.on("chainChanged", handleChainChanged);
-    return () => {
-      eth.removeListener?.("accountsChanged", handleAccountsChanged);
-      eth.removeListener?.("chainChanged", handleChainChanged);
-    };
-  }, [Boolean(injectedWallet)]);
-
-  async function handleConnectEvm() {
-    setWalletError(null);
-    if (privy && privy.ready) {
-      privy.onConnectWallet();
-      return;
-    }
-    try {
-      const res = await connectEvmWallet(sourceChain);
-      setInjectedWallet(res.address);
-      setInjectedChainId(res.chainIdHex);
-    } catch (e) {
-      setWalletError(e instanceof Error ? e.message : "Could not connect EVM wallet.");
-    }
+  if (route.kind === "home") return <OverviewLanding onNavigate={navigate} />;
+  if (route.kind === "docs") {
+    return (
+      <Suspense fallback={<div className="gr-page" />}>
+        <DocsPage slug={route.slug} onNavigate={navigate} />
+      </Suspense>
+    );
   }
 
-  async function handleConnectFreighter(): Promise<boolean> {
-    setWalletError(null);
-    try {
-      const session = await connectFreighterWallet();
-      setFreighter(session);
-      return true;
-    } catch (e) {
-      setWalletError(
-        e instanceof Error
-          ? e.message
-          : "Varial (formerly Freighter) extension not detected.",
-      );
-      return false;
-    }
-  }
+  const inApp = route.kind === "app" || route.kind === "connect" || route.kind === "tool";
+  const atGate = route.kind === "connect" || (route.kind === "app" && !route.sample && !connected);
+  const tab = route.kind === "app" && !atGate ? route.tab : null;
 
-  const walletProps = {
-    onNavigate: navigate,
-    connectedWallet,
-    connectedChainLabel,
-    freighterAddress: freighter?.address ?? null,
-    freighterSession: freighter,
-    onConnectEvm: handleConnectEvm,
-    onConnectFreighter: handleConnectFreighter,
-  };
-
-  let screen;
+  let page: ReactNode;
   switch (route.kind) {
-    case "home":
-      screen = <OverviewLanding onNavigate={navigate} />;
+    case "app":
+      page = route.sample ? (
+        <SampleOrders side={route.tab === "orders" ? "studio" : "buyer"} connected={connected} onNavigate={navigate} />
+      ) : atGate ? (
+        // A wallet from last time is about to open the door, so don't show the gate for a blink.
+        wallets.restoring ? null : (
+          <ConnectGate
+            wallets={wallets}
+            onNavigate={navigate}
+            // Only Stellar wallets can sell, so anyone else came to see what they bought.
+            onConnected={(kind) => kind === "evm" && navigate("/app/passes")}
+          />
+        )
+      ) : route.tab === "orders" ? (
+        <StudioOrders wallets={wallets} onNavigate={navigate} />
+      ) : (
+        <BuyerPasses wallets={wallets} onNavigate={navigate} />
+      );
       break;
-    case "docs":
-      screen = (
-        <Suspense fallback={<div className="gr-page" />}>
-          <DocsPage slug={route.slug} onNavigate={navigate} />
-        </Suspense>
+    case "connect":
+      page = (
+        <ConnectGate
+          wallets={wallets}
+          onNavigate={navigate}
+          onConnected={(kind) => navigate(route.returnTo ?? (kind === "evm" ? "/app/passes" : "/app"))}
+        />
+      );
+      break;
+    case "tool":
+      page = (
+        <main className="ap-tool">
+          {route.tool === "registry" ? <RegistryTab /> : <SplitTicket />}
+        </main>
       );
       break;
     case "checkout":
-      screen = (
+      page = (
         <PublicCheckoutPage
           handle={route.handle}
           onNavigate={navigate}
-          connectedWallet={connectedWallet}
-          freighterAddress={freighter?.address ?? null}
-          freighterSession={freighter}
-          onConnectEvm={handleConnectEvm}
-          onConnectFreighter={handleConnectFreighter}
+          connectedWallet={wallets.evm}
+          freighterAddress={stellar}
+          freighterSession={wallets.stellar}
+          onConnectEvm={() => void wallets.connectEvm()}
+          onConnectFreighter={() => void wallets.connectStellar()}
         />
       );
       break;
     case "receipt-lookup":
-      screen = <PublicReceiptLookupPage onNavigate={navigate} />;
+      page = <PublicReceiptLookupPage onNavigate={navigate} />;
       break;
     case "receipt":
-      screen = (
-        <PublicReceiptPage
-          orderId={route.orderId}
-          onNavigate={navigate}
-        />
-      );
-      break;
-    case "connect":
-      screen = (
-        <ConnectBufferPage
-          returnTo={route.returnTo}
-          onNavigate={navigate}
-          onConnectEvm={handleConnectEvm}
-          onConnectFreighter={handleConnectFreighter}
-          onPrivyLogin={privy?.onLogin}
-          onPrivyLogout={privy?.onLogout}
-          privyAuthenticated={privy?.authenticated ?? false}
-          privyReady={privy?.ready ?? true}
-          connectedWallet={connectedWallet}
-        />
-      );
-      break;
-    case "app-tickets":
-      screen = <BuyerTicketsPage {...walletProps} />;
-      break;
-    case "app-studio":
-      if (route.section === "ticket") {
-        screen = (
-          <div className="gr-app-shell">
-            <WorkspaceHeader workspace="studio" activeSection="ticket" {...walletProps} />
-            <main className="gr-app-inner">
-              <RouteBreadcrumbs
-                items={[
-                  { label: "Grantis", to: "/" },
-                  { label: "Studio", to: "/app/studio" },
-                  { label: "Split Ticket" },
-                ]}
-                backTo="/app/studio"
-                backLabel="Back to Queue"
-                onNavigate={navigate}
-              />
-              <div className="gr-demo-banner">Separate proof · Stellar Testnet only</div>
-              <SplitTicket />
-            </main>
-          </div>
-        );
-      } else if (route.section === "registry") {
-        screen = (
-          <div className="gr-app-shell">
-            <WorkspaceHeader workspace="studio" activeSection="registry" {...walletProps} />
-            <main className="gr-app-inner">
-              <RouteBreadcrumbs
-                items={[
-                  { label: "Grantis", to: "/" },
-                  { label: "Studio", to: "/app/studio" },
-                  { label: "Handle Registry" },
-                ]}
-                backTo="/app/studio"
-                backLabel="Back to Queue"
-                onNavigate={navigate}
-              />
-              <RegistryTab />
-            </main>
-          </div>
-        );
-      } else if (route.section === "settings") {
-        screen = <StudioSettingsPage {...walletProps} />;
-      } else {
-        screen = <StudioQueuePage {...walletProps} />;
-      }
-      break;
-    case "app-resolve":
-      screen = null;
+      page = <PublicReceiptPage orderId={route.orderId} onNavigate={navigate} />;
       break;
     default:
-      screen = (
-        <div className="gr-page">
-          <main className="gr-surface-narrow">
-            <div className="gr-plate" data-level="2" style={{ padding: 28 }}>
-              <span className="gr-eyebrow">404 · Page not found</span>
-              <h1 className="gr-display gr-display-md" style={{ margin: "10px 0 12px" }}>
-                We couldn&rsquo;t find that route.
-              </h1>
-              <p className="gr-lead" style={{ fontSize: 14, marginBottom: 18 }}>
-                Try the main overview, the sample checkout at <span className="gr-mono">/@studio</span>,
-                or the receipt lookup at <span className="gr-mono">/r</span>.
-              </p>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <Link to="/" onNavigate={navigate} className="gr-btn-copper">
-                  Go to overview
-                </Link>
-                <Link to="/@studio" onNavigate={navigate} className="gr-btn-ghost">
-                  Open /@studio
-                </Link>
-                <Link to="/r" onNavigate={navigate} className="gr-btn-ghost">
-                  Open receipt lookup
-                </Link>
-              </div>
-            </div>
-          </main>
-        </div>
-      );
-      break;
+      page = <NotFound navigate={navigate} />;
   }
 
   return (
     <>
-      {walletError && (
-        <div
-          role="alert"
-          style={{
-            position: "fixed",
-            bottom: 16,
-            right: 16,
-            zIndex: 80,
-            maxWidth: 360,
-            padding: "10px 14px",
-            borderRadius: 8,
-            background: "#342020",
-            border: "1px solid rgba(255,172,167,0.35)",
-            color: "#ffaca7",
-            fontSize: 12.5,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 12,
-          }}
-        >
-          <span>{walletError}</span>
-          <button
-            type="button"
-            onClick={() => setWalletError(null)}
-            style={{
-              background: "none",
-              border: "none",
-              color: "#ffaca7",
-              cursor: "pointer",
-              fontSize: 14,
-            }}
-            aria-label="Dismiss error"
+      <AppShell
+        wallets={wallets}
+        onNavigate={navigate}
+        scene={atGate ? "threshold" : "inside"}
+        tab={inApp ? tab : undefined}
+        dock={
+          tab && route.kind === "app"
+            ? dashboardApps({ tab, sample: route.sample, studio: stellar, onNavigate: navigate })
+            : undefined
+        }
+        pageKey={atGate ? "gate" : pathname}
+      >
+        {page}
+      </AppShell>
+      <AnimatePresence>
+        {wallets.problem && !atGate && (
+          <motion.div
+            className="ap-toast"
+            role="alert"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
           >
-            ×
-          </button>
-        </div>
-      )}
-      {screen}
+            <span>{wallets.problem}</span>
+            <button type="button" onClick={wallets.clearProblem} aria-label="Dismiss">
+              <XIcon size={16} aria-hidden="true" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

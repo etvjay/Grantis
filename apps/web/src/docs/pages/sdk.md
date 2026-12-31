@@ -131,6 +131,16 @@ const keys = await reader.listOrders("GDJ2MSOL24APNRV2GL5DEGSTREWD5BODDLK7E35D6H
 
 It covers about the last 25 hours, a little longer than an order can stay open.
 
+### `listPurchases`
+
+The same, for one buyer at every studio.
+
+```ts
+const bought = await reader.listPurchases("GCH7KUFSFA7FA4UR5NW7LYMEIL4BCZ46CJFLSLODVBZZGHAK3GBDSXJC");
+```
+
+On the cross-chain client, pass the wallet that paid, such as `0xFE5C…fE49`.
+
 ### `getTransactions`
 
 The transaction hashes behind a recent order, for linking to an explorer.
@@ -140,6 +150,22 @@ const { pay, approve, refund } = await reader.getTransactions(orderKey);
 ```
 
 It covers the same period as `listOrders`. Any of the three can be missing.
+
+## Signed receipts
+
+[Signed receipts](/docs/signed-receipts) explains what these are for.
+
+```ts
+import { getSignedReceipt, receiptMatchesOrder, verifyEscrowReceipt } from "@grantis-stellar/sdk/escrow";
+
+const signed = await getSignedReceipt(receiptId); // null if there's no such order
+```
+
+| Function | What it does | Contacts |
+|---|---|---|
+| `getSignedReceipt(receiptId)` | Asks Grantis to read an order and sign what it saw | Our API |
+| `verifyEscrowReceipt(receipt)` | Returns `{ valid, ed25519, mlDsa65 }`. `valid` needs both | Nobody |
+| `receiptMatchesOrder(receipt, order)` | Whether it says what `getOrder` says now | Nobody |
 
 ## Payments from other chains
 

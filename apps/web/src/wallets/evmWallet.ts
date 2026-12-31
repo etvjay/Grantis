@@ -73,9 +73,18 @@ export interface Eip1193Provider {
   removeListener?: (event: string, listener: (...args: unknown[]) => void) => void;
 }
 
+const NO_WALLET = "We couldn’t find a wallet for Base, Avalanche or Ethereum in this browser.";
 const ERC20_BALANCE_ABI = parseAbi(["function balanceOf(address owner) view returns (uint256)"]);
 
+let embedded: Eip1193Provider | null = null;
+
+/** A wallet made by signing in with email isn't a browser extension, so it has to be handed over. */
+export function setEmbeddedProvider(provider: Eip1193Provider | null) {
+  embedded = provider;
+}
+
 export function getEthereumProvider(): Eip1193Provider | undefined {
+  if (embedded) return embedded;
   if (typeof window === "undefined") return undefined;
   return (window as unknown as { ethereum?: Eip1193Provider }).ethereum;
 }
@@ -89,7 +98,7 @@ export function findChainByChainId(chainIdHex: string | null): EvmChainConfig | 
 export async function switchEvmChain(chainKey: EvmChainKey): Promise<EvmChainConfig> {
   const eth = getEthereumProvider();
   if (!eth) {
-    throw new Error("No EVM browser wallet detected. You can still browse or paste an address.");
+    throw new Error(NO_WALLET);
   }
   const chain = EVM_TESTNET_CHAINS[chainKey];
   try {
@@ -124,7 +133,7 @@ export async function connectEvmWallet(targetChainKey: EvmChainKey): Promise<{
 }> {
   const eth = getEthereumProvider();
   if (!eth) {
-    throw new Error("No EVM browser wallet detected. Browse mode remains available without a wallet.");
+    throw new Error(NO_WALLET);
   }
   const accounts = (await eth.request({ method: "eth_requestAccounts" })) as string[];
   const address = accounts[0] as `0x${string}` | undefined;
@@ -143,7 +152,7 @@ export async function sendEvmCall(
   call: { to: `0x${string}`; data: `0x${string}` },
 ): Promise<`0x${string}`> {
   const eth = getEthereumProvider();
-  if (!eth) throw new Error("No EVM browser wallet detected.");
+  if (!eth) throw new Error(NO_WALLET);
   await switchEvmChain(chainKey);
   return (await eth.request({
     method: "eth_sendTransaction",
@@ -154,7 +163,7 @@ export async function sendEvmCall(
 /** A wallet's USDC on the chain it is connected to, in six-decimal units. */
 export async function readUsdcBalance(owner: `0x${string}`, chainKey: EvmChainKey): Promise<bigint> {
   const eth = getEthereumProvider();
-  if (!eth) throw new Error("No EVM browser wallet detected.");
+  if (!eth) throw new Error(NO_WALLET);
   await switchEvmChain(chainKey);
   const data = encodeFunctionData({ abi: ERC20_BALANCE_ABI, args: [owner] });
   const result = (await eth.request({
@@ -167,7 +176,7 @@ export async function readUsdcBalance(owner: `0x${string}`, chainKey: EvmChainKe
 /** Wait until a transaction is mined. Paying fails if the approval before it is not. */
 export async function waitForEvmReceipt(txHash: `0x${string}`, timeoutMs = 180_000): Promise<void> {
   const eth = getEthereumProvider();
-  if (!eth) throw new Error("No EVM browser wallet detected.");
+  if (!eth) throw new Error(NO_WALLET);
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const receipt = (await eth.request({

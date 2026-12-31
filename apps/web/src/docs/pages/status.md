@@ -10,6 +10,7 @@ Last updated December 31, 2026.
 |---|---|
 | Pay from Stellar, approve, decline | [Real orders you can open](/docs/evidence) |
 | Refund after 24 hours of silence | Tested in the contract's code |
+| Sign receipts for escrow orders | [Check one yourself](/docs/signed-receipts#check-one-in-your-browser) |
 | Pay from Base Sepolia, then approve | [A real order you can open](/r/xesc_85b4f5618e9ffe89c2609f46c65ff48b303b5c4931bd9b9328be70750b55bb65) |
 | Pay from Base Sepolia, get refunded there | [A real order you can open](/r/xesc_af91776853bb2d1c820a85729f9aec4b23866942c2d116f4820942d2dede612a) |
 | Be a test studio with any wallet | [Try it](/docs/try-it) |
@@ -40,7 +41,7 @@ Last updated December 31, 2026.
 
 - Stellar resets its test network [two to four times a year](https://developers.stellar.org/docs/networks). A reset erases every wallet, contract and order on it. After one, we'd have to deploy again, and the addresses here would change.
 - Passes bought from Stellar belong to a wallet, not to one studio. [Check the order too](/docs/check-a-pass#3-check-it-was-your-order).
-- Everything is public. Anyone can see which wallet paid which studio.
+- Everything is public. Anyone can see which wallet paid which studio. [What's public](/docs/privacy) has the details.
 - The website delivers cross-chain payments using a throwaway test wallet in the visitor's browser. On a main network, a server would do that job.
 
 ## Found a problem?
