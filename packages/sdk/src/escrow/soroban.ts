@@ -89,6 +89,7 @@ export interface ContractEvent {
   name: string;
   txHash: string;
   topics: unknown[];
+  data: Record<string, unknown>;
 }
 
 /** Orders stay open for 24 hours, about 17,280 ledgers. The margin covers slow ones. */
@@ -208,7 +209,9 @@ export class SorobanContract {
     for (;;) {
       for (const event of page.events) {
         const [name, ...rest] = event.topic.map((t) => scValToNative(t));
-        if (event.txHash) found.push({ name: String(name), txHash: event.txHash, topics: rest });
+        if (!event.txHash) continue;
+        const data = scValToNative(event.value) as Record<string, unknown>;
+        found.push({ name: String(name), txHash: event.txHash, topics: rest, data });
       }
       // One request only searches 10,000 ledgers, so an empty page doesn't mean there is no more.
       if (!page.cursor || cursorLedger(page.cursor) >= sequence) return found;

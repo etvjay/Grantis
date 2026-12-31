@@ -194,7 +194,10 @@ export interface CrossChainEscrowClient {
   /** Is this wallet let in at this studio right now? Throws if the network can't be reached. */
   getPass(studio: string, buyer: string): Promise<Pass>;
   getTransactions(orderKey: string): Promise<OrderTransactions>;
+  /** Keys of a studio's recent orders, newest first, about the last day. */
   listOrders(studio: string): Promise<string[]>;
+  /** Keys of the orders this wallet recently paid for, at any studio, newest first. */
+  listPurchases(buyer: string): Promise<string[]>;
 }
 
 /** Escrow for buyers who pay from Avalanche, Base or Ethereum. */
@@ -355,6 +358,13 @@ export function createCrossChainEscrowClient(
     async listOrders(studio) {
       const found = await contract.events([[topic("payment_held"), "*", arg.address(studio)]]);
       return [...new Set(found.map((e) => toHex(e.topics[0] as Uint8Array)))].reverse();
+    },
+
+    async listPurchases(buyer) {
+      const wanted = buyer.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+      const found = await contract.events([[topic("payment_held"), "*", "*"]]);
+      const mine = found.filter((e) => toHex(e.data.buyer as Uint8Array) === wanted);
+      return [...new Set(mine.map((e) => toHex(e.topics[0] as Uint8Array)))].reverse();
     },
   };
 }

@@ -5,5 +5,6 @@ export * from "./outbound.js";
 export * from "./supportMatrix.js";
 export * from "./core.js";
 export * from "./pqc.js";
+export * from "./escrowReceipt.js";
 export * from "./zkVerifier.js";
 export * from "./types.js";

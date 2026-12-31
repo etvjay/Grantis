@@ -28,6 +28,10 @@
       "types": "./dist/pqc.d.ts",
       "default": "./dist/pqc.js"
     },
+    "./escrow-receipt": {
+      "types": "./dist/escrowReceipt.d.ts",
+      "default": "./dist/escrowReceipt.js"
+    },
     "./zk-verifier": {
       "types": "./dist/zkVerifier.d.ts",
       "default": "./dist/zkVerifier.js"
@@ -35,7 +39,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "pnpm build && node --test dist/**/*.test.js"
+    "test": "pnpm build && node --test \"dist/**/*.test.js\""
   },
   "dependencies": {
     "@noble/ciphers": "2.5.0",

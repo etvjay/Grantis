@@ -7,16 +7,22 @@ import {
   CCTP_TOKEN_MESSENGER,
   CROSS_CHAIN_ESCROW_CONTRACT_ID,
   SOURCE_CHAINS,
+  TESTNET_USDC_CONTRACT_ID,
   createCrossChainEscrowClient,
   createEscrowClient,
   crossChainOrderKey,
   encodeEscrowRequest,
+  receiptFacts,
+  receiptMatchesOrder,
   usdcUnits,
+  type CrossChainOrder,
+  type EscrowOrder,
+  type SignedEscrowReceipt,
 } from "./index.js";
 import { cursorLedger } from "./soroban.js";
 
 const STUDIO = "GDSDPL5YMTERBMFQIPU5RO77N3A4TYAKUSW75WX4GVUXHQ4TZEKHRHMW";
-const BUYER = `0x${"ab".repeat(20)}`;
+const BUYER = `0x${"ab".repeat(20)}` as const;
 const SALT = "07".repeat(32);
 const MESSENGER = parseAbi([
   "function depositForBurnWithHook(uint256 amount, uint32 destinationDomain, bytes32 mintRecipient, address burnToken, bytes32 destinationCaller, uint256 maxFee, uint32 minFinalityThreshold, bytes hookData)",
@@ -138,4 +144,37 @@ test("writing without a signer explains itself", async () => {
 test("an event cursor tells which ledger the search has reached", () => {
   // From a live reply to a request that started at ledger 4,000,000 and searched 10,000.
   assert.equal(cursorLedger(`${(4_009_999n << 32n).toString()}-4294967295`), 4_009_999);
+});
+
+test("a receipt matches its order until anything about the order changes", () => {
+  const order: EscrowOrder = {
+    orderKey: SALT,
+    status: "held",
+    payer: STUDIO,
+    beneficiary: STUDIO,
+    refundTo: STUDIO,
+    studio: STUDIO,
+    token: TESTNET_USDC_CONTRACT_ID,
+    amount: 100_000_000n,
+    openedAt: 1,
+    deadline: 2,
+    resolvedAt: 0,
+  };
+  const receipt = { version: 1, facts: receiptFacts(order, 99) } as SignedEscrowReceipt;
+  assert.equal(receipt.facts.receiptId, `esc_${SALT}`);
+  assert.equal(receiptMatchesOrder(receipt, order), true);
+  assert.equal(receiptMatchesOrder(receipt, { ...order, status: "approved", resolvedAt: 3 }), false);
+  assert.equal(receiptMatchesOrder(receipt, { ...order, amount: 1n }), false);
+  assert.equal(receiptMatchesOrder(receipt, { ...order, token: "CFAKE" }), false);
+
+  const crossChain: CrossChainOrder = {
+    ...order,
+    buyer: BUYER,
+    chain: SOURCE_CHAINS["base-sepolia"],
+  };
+  const facts = receiptFacts(crossChain);
+  assert.equal(facts.receiptId, `xesc_${SALT}`);
+  assert.equal(facts.paidFrom, "base-sepolia");
+  assert.equal(facts.buyer, BUYER);
+  assert.equal(facts.contract, CROSS_CHAIN_ESCROW_CONTRACT_ID);
 });

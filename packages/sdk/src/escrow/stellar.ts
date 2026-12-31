@@ -91,6 +91,8 @@ export interface EscrowClient {
   getTransactions(orderKey: string): Promise<OrderTransactions>;
   /** Keys of a studio's recent orders, newest first, about the last day. */
   listOrders(studio: string): Promise<string[]>;
+  /** Keys of the orders this wallet recently paid for, at any studio, newest first. */
+  listPurchases(buyer: string): Promise<string[]>;
 }
 
 /** Escrow for buyers who pay from a Stellar wallet. */
@@ -184,6 +186,12 @@ export function createEscrowClient(options: EscrowClientOptions = {}): EscrowCli
     async listOrders(studio) {
       const found = await contract.events([[topic("order_escrowed"), "*", arg.address(studio)]]);
       return [...new Set(found.map((e) => toHex(e.topics[0] as Uint8Array)))].reverse();
+    },
+
+    async listPurchases(buyer) {
+      const found = await contract.events([[topic("order_escrowed"), "*", "*"]]);
+      const mine = found.filter((e) => e.data.beneficiary === buyer);
+      return [...new Set(mine.map((e) => toHex(e.topics[0] as Uint8Array)))].reverse();
     },
   };
 }
