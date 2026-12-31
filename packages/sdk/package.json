@@ -1,6 +1,6 @@
 {
   "name": "@grantis-stellar/sdk",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Unified Grantis TypeScript SDK for merchant workflows, cross-chain CCTP V2 + Axelar settlement, PQC attestations, and Groth16 ZK eligibility proofs.",
   "license": "MIT",
   "repository": {
