@@ -209,3 +209,7 @@ Original initial prototype contracts remain frozen on-chain for audit history on
 - **Testnet only:** No mainnet deployment is live.
 - **No security audit:** Contracts and code have not been formally audited.
 - **Per-wallet pass scope:** The escrow contract records passes per wallet, not per studio. Apps must also check that the order's studio is the right one, as our receipt page does.
+
+## License
+
+Released under the [MIT License](./LICENSE).

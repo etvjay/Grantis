@@ -45,6 +45,12 @@ function startMockGrantisApi() {
       orders.set("ord_sdk_01", order);
       return send(201, { order, receiptToken: "tok_test_01" });
     }
+    if (req.method === "GET" && url.pathname === "/v1/orders") {
+      if (req.headers.authorization !== "Bearer op_secret") {
+        return send(401, { error: "unauthorized_operator" });
+      }
+      return send(200, { orders: [{ id: "ord_sdk_01", grantStatus: url.searchParams.get("grantStatus") }] });
+    }
     if (req.method === "POST" && url.pathname === "/v1/orders/ord_sdk_01/approval-tx") {
       return send(409, { error: "order_not_paid" });
     }
@@ -166,6 +172,28 @@ test("@grantis-stellar/sdk unifies merchant, settlement (PQC + fail-closed), and
     await assert.rejects(
       () => client.user.verifyEligibilityProof(cohortId, proof),
       (err) => err instanceof GrantisApiError && err.status === 409,
+    );
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test("merchant.listOrders sends the operator token and is refused without one", async () => {
+  const server = startMockGrantisApi();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const addr = server.address();
+  assert.ok(addr && typeof addr === "object");
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+  try {
+    const operator = createGrantisClient({ baseUrl, operatorToken: "op_secret" });
+    const { orders } = await operator.merchant.listOrders({ grantStatus: "awaiting_approval" });
+    assert.deepEqual(orders, [{ id: "ord_sdk_01", grantStatus: "awaiting_approval" }]);
+
+    const anonymous = createGrantisClient({ baseUrl });
+    await assert.rejects(
+      () => anonymous.merchant.listOrders(),
+      (err) => err instanceof GrantisApiError && err.status === 401 && err.code === "unauthorized_operator",
     );
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
