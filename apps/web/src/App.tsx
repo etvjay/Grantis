@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { OverviewLanding } from "./OverviewLanding";
-import { DocsPage } from "./pages/DocsPage";
 import { RouteBreadcrumbs, WorkspaceHeader } from "./components/AppHeader";
 import { RegistryTab } from "./RegistryTab";
 import { SplitTicket } from "./SplitTicket";
@@ -26,6 +25,9 @@ import {
   type FreighterSession,
 } from "./wallets/freighterWallet";
 import { getPrivyOnboardingConfig } from "./wallets/privyOnboarding";
+
+// Loaded on their own, so the landing page and checkout don't have to carry them.
+const DocsPage = lazy(() => import("./pages/DocsPage").then((m) => ({ default: m.DocsPage })));
 
 interface PrivyBridgeProps {
   ready: boolean;
@@ -193,7 +195,11 @@ function AppContent({ privy }: { privy: PrivyBridgeProps | null }) {
       screen = <OverviewLanding onNavigate={navigate} />;
       break;
     case "docs":
-      screen = <DocsPage slug={route.slug} onNavigate={navigate} />;
+      screen = (
+        <Suspense fallback={<div className="gr-page" />}>
+          <DocsPage slug={route.slug} onNavigate={navigate} />
+        </Suspense>
+      );
       break;
     case "checkout":
       screen = (

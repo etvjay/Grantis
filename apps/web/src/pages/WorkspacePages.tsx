@@ -19,6 +19,7 @@ import {
   type DemoOrder,
 } from "../state/demoOrders";
 import { RouteBreadcrumbs, WorkspaceHeader } from "../components/AppHeader";
+import { TestMoney } from "../components/TestMoney";
 import { Link } from "../routing/router";
 import { getPrivyOnboardingConfig } from "../wallets/privyOnboarding";
 import {
@@ -526,6 +527,7 @@ export function StudioQueuePage(props: WorkspaceProps) {
                 </div>
               )}
 
+              {props.freighterSession?.isTestnet && <TestMoney address={studio} needs="to-receive" />}
               {!isOfficial && (
                 <p style={{ margin: "0 0 14px", fontSize: 13.5, color: "var(--ink-muted)" }}>
                   <strong style={{ color: "var(--ink)" }}>You&rsquo;re a test studio.</strong> This wallet

@@ -28,8 +28,8 @@ function FollowOrder({ onNavigate }: Go) {
   return (
     <>
       <p className="lg-window-lead">
-        Two orders already settled on Stellar testnet. Step through what happened and open each
-        transaction. No wallet needed.
+        Three orders that already ran on public test networks. Step through what happened and open
+        each transaction. No wallet needed.
       </p>
       <Segmented
         label="Choose an order"
@@ -41,9 +41,10 @@ function FollowOrder({ onNavigate }: Go) {
         options={[
           { id: "approved", label: ORDERS.approved.name },
           { id: "declined", label: ORDERS.declined.name },
+          { id: "crossChain", label: ORDERS.crossChain.name },
         ]}
       />
-      <Gate ending={step === 0 ? "held" : which} />
+      <Gate ending={step === 0 ? "held" : which === "crossChain" ? "declined" : which} />
       <ol className="lg-steps" ref={steps}>
         {order.steps.map((s, i) => (
           <li key={`${which}-${i}`} data-on={i <= step || undefined}>
@@ -144,11 +145,11 @@ export function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
             </div>
             <div>
               <dt>You need</dt>
-              <dd>A Stellar testnet wallet with test USDC and XLM</dd>
+              <dd>A Stellar test wallet. The checkout can fill it for you</dd>
             </div>
             <div>
-              <dt>In beta</dt>
-              <dd>Base, Avalanche and Ethereum testnets</dd>
+              <dt>Or pay from</dt>
+              <dd>Base, Avalanche or Ethereum test networks</dd>
             </div>
           </dl>
           <div className="lg-row">
@@ -162,8 +163,8 @@ export function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
       return (
         <>
           <p className="lg-window-lead">
-            Where a studio sees paid orders and decides. You can look around without a wallet. To
-            approve or decline here, connect the studio’s wallet.
+            Where a studio sees paid orders and decides. Any test wallet can be a studio: connect
+            one, share its checkout link, and pay it from another.
           </p>
           <Gate ending="held" />
           <div className="lg-row">
@@ -177,14 +178,15 @@ export function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
       return (
         <>
           <p className="lg-window-lead">
-            How the escrow works, how to call the API, and how to add Grantis to your own checkout.
+            Run a whole order from your terminal, or try both sides in your browser. Then put it in
+            your own app.
           </p>
           <Choices
             onNavigate={onNavigate}
             items={[
-              { to: "/docs", title: "Docs overview", body: "Start here, including how to run it." },
-              { to: "/docs/sdk", title: "SDK", body: "The @grantis-stellar/sdk package on npm." },
-              { to: "/docs/contracts", title: "Contracts", body: "Every deployed testnet contract." },
+              { to: "/docs/quickstart", title: "Run your first order", body: "One short script, about 2 minutes." },
+              { to: "/docs/try-it", title: "Try both sides", body: "Two wallets and no code, about 5 minutes." },
+              { to: "/docs/sdk", title: "SDK reference", body: "Every function, with examples you can run." },
             ]}
           />
           <a className="lg-link" href={ESCROW_ROUTER_URL} target="_blank" rel="noreferrer">

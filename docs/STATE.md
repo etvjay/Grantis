@@ -21,6 +21,8 @@
 
 | Component | Network | Address / Proof |
 | --- | --- | --- |
+| `GrantisEscrowRouter` **(checkout, paid from Stellar)** | Stellar Testnet | `CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6` |
+| `GrantisCrossChainEscrow` **(checkout, paid from other chains)** | Stellar Testnet | `CBQ6PR75SH4SOY3U3GCS5PCAKEWZMSAPLLUAS3W2GOINJQWEKLNIOWDV` (deploy tx `da5b7aaf...9a42`) |
 | `PaidGrantedPass` **(v2 hardened)** | Avalanche Fuji (`43113`) | `0x580347826406e936213645e79E71434EF7C0593e` |
 | `PaidGrantedRouter` **(v2 hardened)** | Stellar Testnet | `CBBAYNYDAJAYON2YV5DYBV7MEEUPU5WTPZWMY2GKWUZZN4YCUSBS4TZD` |
 | Shared v2 `routeHash` | Both | `0xdd8fb8d6fb7a8ec035bea649d36c35387eee85072834c014d7961b01c756ca3a` |
@@ -53,10 +55,11 @@ Full deployment & live on-chain V4 proof details: [`docs/v2-contract-deployments
 ## 3. Repository Code Checkpoint (`main` at `97ee075`+)
 
 - `packages/protocol`: **15/15** tests passed (unit math, `M`-address, CCTP V2 codec, ABI grant payload, outbound helper, `SUPPORT_MATRIX` with Fuji, Sepolia, and Base Sepolia all `live_testnet`).
-- `packages/sdk`: **2/2** tests passed.
+- `packages/sdk`: **12/12** tests passed, including the escrow clients.
 - `services/api`: **11/11** tests passed (orders, unpaid guard, live Fuji access `503` guard, SIWE auth, `OPERATOR_API_TOKEN` guard, members-only SIWE gate, delegation policy evaluator, SEP-2 federation, Ed25519 private membership credentials).
 - `services/workers`: **6/6** tests passed (two-track E2E, strict SAC/deadline verifier, real ledger `6425048` XDR map decoder, Iris poller).
-- `apps/web`: **14/14** tests passed, and the production build passed.
+- `apps/web`: **20/20** tests passed, and the production build passed. Every TypeScript example in the docs is type-checked against the SDK.
+- `contracts/stellar-crosschain-escrow`: **14/14** tests passed.
 - `contracts/avalanche-pass`: **11/11** Forge tests passed (`PaidGrantedPass` v2 verified `exact_match` on Sourcify — source match, not a security audit).
 - `contracts` (Soroban Cargo suites): **13/13** tests passed across router, payout policy, workshop escrow, sponsored seat, sponsored cohort, and handle registry.
 - `apps/web`: TypeScript + Vite build passed (liquid-glass landing page with a genie dock, a liquid-drop loader and synthesised sound, Phosphor icons, Dual-Rail backdrop, and multi-surface `/@studio`, `/r/:orderId`, `/connect`, `/app/*` routes).

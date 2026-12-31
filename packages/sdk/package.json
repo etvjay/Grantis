@@ -40,7 +40,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "pnpm build && node --test dist/**/*.test.js"
+    "test": "pnpm build && node --test \"dist/**/*.test.js\""
   },
   "dependencies": {
     "@grantis-stellar/protocol": "workspace:*",

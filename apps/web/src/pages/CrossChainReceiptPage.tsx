@@ -70,7 +70,7 @@ function Out({ href, children }: { href: string; children: string }) {
 }
 
 /** Everything the page says about an order, decided in one place from what the contract returned. */
-function describe(view: Extract<View, { stage: "order" }>, now: number) {
+function describe(view: Extract<View, { stage: "order" }>, now: number, official: boolean) {
   const { order, pass, refund } = view;
   const amount = usdc(order.amount);
   const chain = order.chain?.name ?? "the buyer’s chain";
@@ -92,8 +92,9 @@ function describe(view: Extract<View, { stage: "order" }>, now: number) {
   if (order.status === "approved") {
     const until = pass ? `${formatUtcDateTime(pass.expiresAt)} UTC` : null;
     return {
-      badge: pass?.active === false ? ("closed" as const) : ("active" as const),
-      title: "Approved. The buyer is in",
+      badge: pass?.active === false ? ("closed" as const) : official ? ("active" as const) : ("waiting" as const),
+      // A test studio's yes must never look like entry to the real one.
+      title: official ? "Approved. The buyer is in" : "Approved by a test studio",
       body: `One Stellar transaction paid the studio ${amount} and started the pass for the wallet that paid on ${chain}.`,
       payment: `${amount} paid to the studio`,
       access: !until ? "Pass issued" : pass?.active ? `Active until ${until}` : `Ended ${until}`,
@@ -229,7 +230,7 @@ export function CrossChainReceiptPage({
   }
 
   const shortId = `${orderId.slice(0, 13)}…${orderId.slice(-6)}`;
-  const about = view.stage === "order" ? describe(view, now) : null;
+  const about = view.stage === "order" ? describe(view, now, view.order.studio === studio) : null;
   const late = view.stage === "order" && view.order.status === "held" && now > view.order.deadline;
   const chainInfo =
     view.stage === "order"

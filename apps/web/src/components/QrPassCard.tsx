@@ -26,6 +26,8 @@ interface QrPassCardProps {
   sourceChainLabel?: string;
   amountUsdc: string;
   isDemo: boolean;
+  /** Approved by a wallet other than the official studio, so it must never look like entry. */
+  isTestStudio?: boolean;
   passExpiresAt?: string | null;
   apiBase?: string;
   onRefreshOrder: () => Promise<void> | void;
@@ -41,6 +43,7 @@ export function QrPassCard({
   sourceChainLabel,
   amountUsdc,
   isDemo,
+  isTestStudio = false,
   passExpiresAt,
   apiBase,
   onRefreshOrder,
@@ -63,7 +66,7 @@ export function QrPassCard({
 
   const cardTone: "sage" | "copper" | "crimson" = effectiveUnavailable
     ? "crimson"
-    : effectiveActive
+    : effectiveActive && !isTestStudio
       ? "sage"
       : "copper";
 
@@ -161,7 +164,9 @@ export function QrPassCard({
   const label = effectiveUnavailable
     ? "Cannot verify · HTTP 503"
     : effectiveActive
-      ? "Active 30-day pass"
+      ? isTestStudio
+        ? "Test pass · not for @studio"
+        : "Active 30-day pass"
       : refundKind
         ? "Refunded · no pass issued"
         : status === "paid_awaiting_approval"
@@ -175,7 +180,9 @@ export function QrPassCard({
   const headline = effectiveUnavailable
     ? "Access check unavailable"
     : effectiveActive
-      ? "Verified active pass"
+      ? isTestStudio
+        ? "Test pass only"
+        : "Verified active pass"
       : refundKind === "expired"
         ? "Expired, money returned"
         : refundKind === "declined"
@@ -193,7 +200,9 @@ export function QrPassCard({
   const subtext = effectiveUnavailable
     ? "Grantis fails closed. An unavailable check is never treated as false or active."
     : effectiveActive
-      ? "Scan on any phone to reopen this live receipt and verify the 30-day pass status."
+      ? isTestStudio
+        ? "A test wallet approved this order, not the official @studio. Don’t let anyone in with it."
+        : "Scan on any phone to reopen this live receipt and verify the 30-day pass status."
       : refundKind === "expired"
         ? "The 24-hour approval deadline passed. The full 10 USDC was returned to the buyer and no pass was granted."
         : refundKind === "declined"

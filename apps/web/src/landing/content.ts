@@ -12,16 +12,10 @@ export const DECLINED_REFUND_URL = `${TX}2a6dcbee7b5314a14f3f2ef27ecfb68f16becdc
 export const GITHUB_REPO_URL = "https://github.com/etvjay/Grantis";
 export const ESCROW_ROUTER_URL =
   "https://stellar.expert/explorer/testnet/contract/CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6";
-export const STELLAR_ROUTER_URL =
-  "https://stellar.expert/explorer/testnet/contract/CCRFM5ENUV5EB4G6JYHRUTZHCGF4T5T5QOJIPCA3KM3L3HBFNROYKNIO";
-export const FUJI_RECEIVER_URL =
-  "https://testnet.snowtrace.io/address/0x9Cae918A2325121C141df0dA2C698f49Ce4C16B5";
-export const BASE_RECEIVER_URL =
-  "https://sepolia.basescan.org/address/0xaeeE2dDB5C01538230D6ef359EC9cF56Bd473BCc";
-export const SEPOLIA_RECEIVER_URL =
-  "https://sepolia.etherscan.io/address/0x8A8bB605e14128E7c5Ad3DBb4877874444f602a4";
+export const CROSS_CHAIN_ESCROW_URL =
+  "https://stellar.expert/explorer/testnet/contract/CBQ6PR75SH4SOY3U3GCS5PCAKEWZMSAPLLUAS3W2GOINJQWEKLNIOWDV";
 
-/** The two orders replayed on this page. Both are real and settled on Stellar testnet. */
+/** The orders replayed on this page. All are real and settled on public test networks. */
 export const ORDERS = {
   approved: {
     name: "Approved order",
@@ -59,6 +53,26 @@ export const ORDERS = {
       },
     ],
   },
+  /** Paid on Base, declined on Stellar, refunded on Base. The studio was a test wallet. */
+  crossChain: {
+    name: "Paid from Base",
+    receipt: "/r/xesc_af91776853bb2d1c820a85729f9aec4b23866942c2d116f4820942d2dede612a",
+    refundTx: "de5dc6b949526f834bcbf8ae2f8b46b96c4a7cac0c573d89dbfab817b490d342",
+    steps: [
+      {
+        title: "The buyer paid on Base",
+        body: "10 USDC left a wallet on Base Sepolia and landed in escrow on Stellar.",
+        link: "Payment on Base",
+        href: "https://sepolia.basescan.org/tx/0x734877baf068fe69423f53502018025707610d7f4f2aecba7bb1475ce2df50d3",
+      },
+      {
+        title: "The money came back to Base",
+        body: "The studio declined. The full 10 USDC returned to the same wallet on Base.",
+        link: "Refund on Base",
+        href: "https://sepolia.basescan.org/tx/0x045c45db1fe81dc5cb85c0a2b56199baaae3f1f6ebb692170144c659bb8cff90",
+      },
+    ],
+  },
 } as const;
 
 export const PROBLEMS = [
@@ -88,7 +102,7 @@ export const ENDINGS = [
   {
     id: "expired",
     tab: "No answer",
-    body: "The studio has 24 hours. After that, anyone can send the refund back to the buyer.",
+    body: "The studio has 24 hours. After that, anyone can send the full amount back to the buyer.",
     money: "Refundable after 24 hours",
     access: "No pass issued",
   },
@@ -123,16 +137,49 @@ export const PROOF_ROWS = [
     link: "View refund",
     href: DECLINED_REFUND_URL,
   },
+  {
+    order: "Paid from Base",
+    event: "Payment",
+    detail: "10 USDC left a wallet on Base and was held on Stellar.",
+    link: "View payment",
+    href: ORDERS.crossChain.steps[0].href,
+  },
+  {
+    order: "Paid from Base",
+    event: "Refund",
+    detail: "The studio declined, and the full 10 USDC returned to that wallet on Base.",
+    link: "View refund",
+    href: ORDERS.crossChain.steps[1].href,
+  },
+] as const;
+
+/** Why this isn't only escrow: one row per question, and who settles it. */
+export const PLAIN_ESCROW = [
+  {
+    question: "Where does the money go?",
+    plain: "Settled by the escrow",
+    grantis: "Settled by one approval",
+  },
+  {
+    question: "Who gets in?",
+    plain: "Someone updates a list by hand",
+    grantis: "Settled by the same approval",
+  },
+  {
+    question: "Can the two disagree?",
+    plain: "Yes. Paid but locked out, or refunded but still in",
+    grantis: "No. They change in one transaction",
+  },
 ] as const;
 
 export const STATUS = [
   {
-    state: "Working on Stellar testnet",
-    body: "Pay, hold, approve, decline, timeout refund and public receipt.",
+    state: "Working on test networks",
+    body: "Pay, hold, approve, decline, refund after 24 hours, and a public receipt for every order.",
   },
   {
-    state: "In beta",
-    body: "Paying from Base, Avalanche or Ethereum testnets. These are completed by hand and don’t refund automatically.",
+    state: "New",
+    body: "Paying from Base, Avalanche or Ethereum, with refunds to the same wallet on the same chain. We’ve run full orders from Base so far.",
   },
   { state: "Not done", body: "Mainnet and a security audit." },
 ] as const;
@@ -140,11 +187,15 @@ export const STATUS = [
 export const FAQ_ITEMS = [
   {
     q: "Why does paying not give instant access?",
-    a: "Your payment is held in escrow until the studio says yes. If they approve, your pass starts. If they decline, you get your money back. For now, this applies to Stellar payments only.",
+    a: "Your payment is held in escrow until the studio says yes. If they approve, your pass starts. If they decline, you get your money back.",
   },
   {
-    q: "What if the studio declines an order?",
-    a: "For Stellar payments, the escrow contract returns the full 10 USDC to the buyer. Refunds for other chains are not automatic yet.",
+    q: "What does a pass actually do?",
+    a: "It’s a record on the network that says your wallet is allowed in until a date. The studio’s site, or the person on the door, checks it before letting you in. It can’t be copied, sold or lost.",
+  },
+  {
+    q: "What if I paid from Base, Avalanche or Ethereum?",
+    a: "Your payment is held on Stellar like any other. If the studio declines or doesn’t answer, the full amount goes back to the same wallet on the same chain. You collect it with one transaction there.",
   },
   {
     q: "Can a buyer check status without connecting a wallet?",

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowRightIcon, WarningCircleIcon, WalletIcon } from "@phosphor-icons/react";
 import { BrandMark, RouteBreadcrumbs } from "../components/AppHeader";
+import { TestMoney } from "../components/TestMoney";
 import { Link } from "../routing/router";
 import { SOURCE_CHAINS } from "@grantis-stellar/sdk/escrow";
 import {
@@ -305,7 +306,7 @@ export function PublicCheckoutPage({
               <p className="gr-lead" style={{ fontSize: 13.5, marginBottom: 18 }}>
                 This link pays the wallet{" "}
                 <span className="gr-mono" style={{ wordBreak: "break-all" }}>{testStudio}</span>, not
-                the official @studio. Only that wallet can approve or decline.
+                the official @studio. That wallet decides whether to approve it.
               </p>
             )}
 
@@ -362,6 +363,10 @@ export function PublicCheckoutPage({
                   autoComplete="off"
                 />
               </div>
+            )}
+
+            {chain.isStellar && freighterAddress && freighterSession?.isTestnet && !isSameAccountAsStudio && (
+              <TestMoney address={freighterAddress} needs="to-pay" />
             )}
 
             {validationError && (

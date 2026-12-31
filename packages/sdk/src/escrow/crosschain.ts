@@ -71,7 +71,7 @@ export const SOURCE_CHAINS: Readonly<Record<SourceChain, SourceChainInfo>> = {
     usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
     rpcUrl: "https://sepolia.base.org",
     explorer: "https://sepolia.basescan.org",
-    usualWait: { fast: "under a minute", standard: "15 to 20 minutes" },
+    usualWait: { fast: "under a minute", standard: "about 25 minutes" },
   },
   "ethereum-sepolia": {
     key: "ethereum-sepolia",
@@ -81,7 +81,7 @@ export const SOURCE_CHAINS: Readonly<Record<SourceChain, SourceChainInfo>> = {
     usdc: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
     rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com",
     explorer: "https://sepolia.etherscan.io",
-    usualWait: { fast: "under a minute", standard: "15 to 20 minutes" },
+    usualWait: { fast: "under a minute", standard: "about 25 minutes" },
   },
 };
 
@@ -166,7 +166,7 @@ export interface CrossChainEscrowClient {
     amount: string;
     /**
      * `fast` (the default) takes seconds and adds a small Circle fee on top of the amount. What
-     * Circle doesn't use goes into the order. `standard` is free and can take 20 minutes.
+     * Circle doesn't use goes into the order. `standard` is free and can take 25 minutes.
      */
     speed?: "fast" | "standard";
     salt?: string;

@@ -547,11 +547,14 @@ function EscrowReceiptPage({
     escrowOrder && escrowOrder.status === "escrowed" && nowUnix > escrowOrder.approvalDeadline,
   );
 
+  const isTestStudio = Boolean(escrowOrder && escrowOrder.studio !== studioConfig.address);
   const headline = escrowOrder
     ? escrowOrder.status === "escrowed"
       ? "Paid, waiting for approval"
       : escrowOrder.status === "approved"
-        ? "Approved, you can enter"
+        ? isTestStudio
+          ? "Approved by a test studio"
+          : "Approved, you can enter"
         : isExpiredRefund
           ? "Expired, money returned"
           : "Declined, money returned"
@@ -579,7 +582,9 @@ function EscrowReceiptPage({
 
   const badgeKey: "waiting" | "active" | "closed" =
     escrowOrder?.status === "approved" && escrowPass?.active !== false
-      ? "active"
+      ? isTestStudio
+        ? "waiting"
+        : "active"
       : escrowOrder?.status === "escrowed"
         ? "waiting"
         : "closed";
@@ -789,7 +794,8 @@ function EscrowReceiptPage({
             <QrPassCard
               key={`${orderId}-${cardStatus}-${escrowOrder.status === "refunded" ? (isExpiredRefund ? "expired" : "declined") : "none"}`}
               orderId={orderId}
-              handle={escrowOrder.studio === studioConfig.address ? "studio" : "test-studio"}
+              handle={isTestStudio ? "test-studio" : "studio"}
+              isTestStudio={isTestStudio}
               buyerWallet={escrowOrder.beneficiary}
               status={cardStatus}
               refundKind={
@@ -813,9 +819,9 @@ function EscrowReceiptPage({
 
             <div className="gr-plate" data-level="2" style={{ padding: 28, marginTop: 18 }}>
               <div className="gr-demo-banner">
-                {escrowOrder.studio === studioConfig.address
-                  ? "Live escrow order · read directly from Stellar Testnet"
-                  : "Test studio · this payment is for a wallet other than the official @studio"}
+                {isTestStudio
+                  ? "Test studio · this payment is for a wallet other than the official @studio"
+                  : "Live escrow order · read directly from Stellar Testnet"}
               </div>
 
               <div

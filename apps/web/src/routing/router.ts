@@ -113,7 +113,7 @@ export function parseRoute(pathname: string, search: string): AppRoute {
 }
 
 export function navigateTo(to: string, replace = false) {
-  if (to === window.location.pathname + window.location.search) {
+  if (to === window.location.pathname + window.location.search + window.location.hash) {
     return;
   }
   if (replace) {
@@ -123,7 +123,8 @@ export function navigateTo(to: string, replace = false) {
     window.history.pushState({}, "", to);
   }
   window.dispatchEvent(new PopStateEvent("popstate"));
-  window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  // A link to a section scrolls there itself.
+  if (!to.includes("#")) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
 }
 
 export function goBack(fallback = "/") {

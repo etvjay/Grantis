@@ -27,19 +27,18 @@ import { Swap } from "./landing/Swap";
 import {
   APPROVED_RECEIPT_PATH,
   APPROVED_TX_URL,
-  BASE_RECEIVER_URL,
+  CROSS_CHAIN_ESCROW_URL,
   DECLINED_RECEIPT_PATH,
   DECLINED_REFUND_URL,
   ENDINGS,
   ESCROW_ROUTER_URL,
   FAQ_ITEMS,
-  FUJI_RECEIVER_URL,
   GITHUB_REPO_URL,
+  ORDERS,
+  PLAIN_ESCROW,
   PROBLEMS,
   PROOF_ROWS,
-  SEPOLIA_RECEIVER_URL,
   STATUS,
-  STELLAR_ROUTER_URL,
 } from "./landing/content";
 import { useFeel, useSoundOn } from "./landing/feel";
 import { play, prepareSound, setSound } from "./landing/sound";
@@ -492,6 +491,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
         className="gr-root lg-root"
         data-loading={loading || undefined}
         data-entered={entered || undefined}
+        data-at={scene}
       >
         <Stage scene={scene} />
 
@@ -503,19 +503,20 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               <div className="lg-shell lg-hero-grid">
                 <div className="lg-hero-copy">
                   <motion.p className="lg-status" {...enter(0.1)}>
-                    Escrowed access on Stellar · Testnet
+                    Paid is not granted.
                   </motion.p>
                   <h1 className="lg-headline">
-                    {["Paid is not", "granted."].map((line, i) => (
+                    {["Hold the payment.", "Choose who gets in."].map((line, i) => (
                       <motion.span key={line} {...enter(0.18 + i * 0.12)}>
                         {line}
                       </motion.span>
                     ))}
                   </h1>
                   <motion.p className="lg-lead" {...enter(0.42)}>
-                    Grantis holds a buyer’s payment on Stellar until the studio says yes. Approve,
-                    and the money and the pass move together. Decline, and the full amount goes
-                    back.
+                    Grantis is a checkout for workshops, cohorts and paid communities. The buyer’s
+                    USDC waits in escrow on Stellar until the studio says yes. Approve, and the
+                    studio is paid and a 30-day pass starts together. Decline, and the buyer gets it
+                    all back.
                   </motion.p>
                   <motion.div className="lg-row" {...enter(0.52)}>
                     <button type="button" className="lg-btn lg-btn-gold lg-btn-lg" onClick={follow}>
@@ -525,6 +526,9 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                       Open the checkout
                     </Link>
                   </motion.div>
+                  <motion.p className="lg-hero-note" {...enter(0.6)}>
+                    Runs on test networks with test money.
+                  </motion.p>
                 </div>
                 <motion.div
                   className="lg-hero-card"
@@ -561,12 +565,47 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
 
             <Endings />
 
+            <section className="lg-section" data-scene="protocol">
+              <div className="lg-shell">
+                <Rise>
+                  <h2 className="lg-title">Escrow moves the money. This also opens the door.</h2>
+                  <p className="lg-sub">
+                    A pass is a record that a wallet is allowed in until a date. Your site reads it
+                    before letting anyone through. One approval pays the studio and writes that
+                    record, so neither can happen without the other.
+                  </p>
+                </Rise>
+                <Rise delay={0.08} className="lg-compare">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">
+                          <span className="lg-sr">Question</span>
+                        </th>
+                        <th scope="col">Plain escrow</th>
+                        <th scope="col">Grantis</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {PLAIN_ESCROW.map((r) => (
+                        <tr key={r.question}>
+                          <th scope="row">{r.question}</th>
+                          <td data-label="Plain escrow">{r.plain}</td>
+                          <td data-label="Grantis">{r.grantis}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </Rise>
+              </div>
+            </section>
+
             <section id="proof" className="lg-section" data-scene="evidence">
               <div className="lg-shell">
                 <Rise className="lg-slab">
                   <div className="lg-slab-head">
                     <h2 className="lg-title">Check it yourself.</h2>
-                    <p>Two real testnet orders, four transactions. No wallet needed.</p>
+                    <p>Three real orders on public test networks. No wallet needed.</p>
                   </div>
                   <DropGroup className="lg-ledger">
                     {PROOF_ROWS.map((r) => (
@@ -594,10 +633,13 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                     <Link to={DECLINED_RECEIPT_PATH} onNavigate={onNavigate} className="lg-link">
                       Declined receipt
                     </Link>
+                    <Link to={ORDERS.crossChain.receipt} onNavigate={onNavigate} className="lg-link">
+                      Paid from Base receipt
+                    </Link>
                     <a className="lg-link" href={ESCROW_ROUTER_URL} target="_blank" rel="noreferrer">
                       Escrow contract
                     </a>
-                    <Link to="/docs/contracts" onNavigate={onNavigate} className="lg-link">
+                    <Link to="/docs/addresses" onNavigate={onNavigate} className="lg-link">
                       All contracts
                     </Link>
                   </div>
@@ -625,10 +667,10 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                       verb: "Try the checkout",
                     },
                     {
-                      to: "/docs/sdk",
+                      to: "/docs/quickstart",
                       name: "Developers",
-                      body: "Get a published SDK, an API and the contract source.",
-                      verb: "Read the docs",
+                      body: "Run a whole order from one short script, then put it in your app.",
+                      verb: "Start in two minutes",
                     },
                   ].map((r, i) => (
                     <Rise key={r.name} delay={i * 0.1}>
@@ -727,10 +769,16 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               <div>
                 <h3>Documentation</h3>
                 <Link to="/docs" onNavigate={onNavigate}>
-                  Docs overview
+                  Start here
                 </Link>
-                <Link to="/docs/contracts" onNavigate={onNavigate}>
-                  Contracts and experiments
+                <Link to="/docs/try-it" onNavigate={onNavigate}>
+                  Try both sides
+                </Link>
+                <Link to="/docs/addresses" onNavigate={onNavigate}>
+                  Contract addresses
+                </Link>
+                <Link to="/docs/experiments" onNavigate={onNavigate}>
+                  Experiments
                 </Link>
                 <Link to="/docs/sdk" onNavigate={onNavigate}>
                   SDK
@@ -742,19 +790,10 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               <div>
                 <h3>Explorers</h3>
                 <a href={ESCROW_ROUTER_URL} target="_blank" rel="noreferrer">
-                  Escrow router
+                  Escrow contract
                 </a>
-                <a href={STELLAR_ROUTER_URL} target="_blank" rel="noreferrer">
-                  Multi-chain router
-                </a>
-                <a href={FUJI_RECEIVER_URL} target="_blank" rel="noreferrer">
-                  Fuji receiver
-                </a>
-                <a href={BASE_RECEIVER_URL} target="_blank" rel="noreferrer">
-                  Base Sepolia receiver
-                </a>
-                <a href={SEPOLIA_RECEIVER_URL} target="_blank" rel="noreferrer">
-                  Sepolia receiver
+                <a href={CROSS_CHAIN_ESCROW_URL} target="_blank" rel="noreferrer">
+                  Cross-chain escrow
                 </a>
               </div>
             </div>
