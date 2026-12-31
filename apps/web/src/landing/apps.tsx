@@ -1,0 +1,197 @@
+import { useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowUpRightIcon } from "@phosphor-icons/react";
+import { Link } from "../routing/router";
+import { APPROVED_RECEIPT_PATH, DECLINED_RECEIPT_PATH, ESCROW_ROUTER_URL, ORDERS } from "./content";
+import { DropGroup } from "./Drop";
+import { Gate } from "./Gate";
+import { Segmented } from "./Segmented";
+import type { AppSound } from "./sound";
+
+type Go = { onNavigate: (to: string) => void };
+
+function FollowOrder({ onNavigate }: Go) {
+  const [which, setWhich] = useState<keyof typeof ORDERS>("approved");
+  const [step, setStep] = useState(0);
+  const order = ORDERS[which];
+  const steps = useRef<HTMLOListElement>(null);
+
+  const reveal = () => {
+    setStep(1);
+    // On short screens, let the gate finish opening before scrolling down to what happened.
+    window.setTimeout(() => {
+      const body = steps.current?.closest(".lg-window-body");
+      body?.scrollTo({ top: body.scrollHeight, behavior: "smooth" });
+    }, 1100);
+  };
+
+  return (
+    <>
+      <p className="lg-window-lead">
+        Two orders already settled on Stellar testnet. Step through what happened and open each
+        transaction. No wallet needed.
+      </p>
+      <Segmented
+        label="Choose an order"
+        value={which}
+        onChange={(id) => {
+          setWhich(id);
+          setStep(0);
+        }}
+        options={[
+          { id: "approved", label: ORDERS.approved.name },
+          { id: "declined", label: ORDERS.declined.name },
+        ]}
+      />
+      <Gate ending={step === 0 ? "held" : which} />
+      <ol className="lg-steps" ref={steps}>
+        {order.steps.map((s, i) => (
+          <li key={`${which}-${i}`} data-on={i <= step || undefined}>
+            <h3>{s.title}</h3>
+            <AnimatePresence initial={false}>
+              {i <= step && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ overflow: "hidden" }}
+                >
+                  <p>{s.body}</p>
+                  <a className="lg-link" href={s.href} target="_blank" rel="noreferrer">
+                    {s.link}
+                    <ArrowUpRightIcon size={13} aria-hidden="true" />
+                  </a>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </li>
+        ))}
+      </ol>
+      <div className="lg-row">
+        {step === 0 ? (
+          <button type="button" className="lg-btn lg-btn-gold" onClick={reveal}>
+            See what the studio did
+          </button>
+        ) : (
+          <>
+            <Link to={order.receipt} onNavigate={onNavigate} className="lg-btn lg-btn-gold">
+              Open this receipt
+            </Link>
+            <button type="button" className="lg-btn" onClick={() => setStep(0)}>
+              Play it again
+            </button>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Choices({ items, onNavigate }: Go & { items: { to: string; title: string; body: string }[] }) {
+  return (
+    <DropGroup className="lg-choices">
+      {items.map((item) => (
+        <Link key={item.to} to={item.to} onNavigate={onNavigate} data-drop>
+          <strong>{item.title}</strong>
+          <span>{item.body}</span>
+        </Link>
+      ))}
+    </DropGroup>
+  );
+}
+
+export function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
+  switch (id) {
+    case "follow":
+      return <FollowOrder onNavigate={onNavigate} />;
+    case "receipt":
+      return (
+        <>
+          <p className="lg-window-lead">
+            Every order has one public page that shows the payment and the pass separately. Anyone
+            with the link can check it.
+          </p>
+          <Choices
+            onNavigate={onNavigate}
+            items={[
+              {
+                to: APPROVED_RECEIPT_PATH,
+                title: "Approved receipt",
+                body: "Paid, approved, and showing its 30-day pass.",
+              },
+              {
+                to: DECLINED_RECEIPT_PATH,
+                title: "Declined receipt",
+                body: "Full 10 USDC refunded and no pass issued.",
+              },
+              { to: "/r", title: "Find my receipt", body: "Look one up by its order number." },
+            ]}
+          />
+        </>
+      );
+    case "checkout":
+      return (
+        <>
+          <p className="lg-window-lead">
+            Pay 10 test USDC to @studio from a Stellar testnet wallet. Your money waits in escrow
+            until the studio decides.
+          </p>
+          <dl className="lg-facts">
+            <div>
+              <dt>Price</dt>
+              <dd>10 USDC (test)</dd>
+            </div>
+            <div>
+              <dt>You need</dt>
+              <dd>A Stellar testnet wallet with test USDC and XLM</dd>
+            </div>
+            <div>
+              <dt>In beta</dt>
+              <dd>Base, Avalanche and Ethereum testnets</dd>
+            </div>
+          </dl>
+          <div className="lg-row">
+            <Link to="/@studio" onNavigate={onNavigate} className="lg-btn lg-btn-gold">
+              Open the checkout
+            </Link>
+          </div>
+        </>
+      );
+    case "studio":
+      return (
+        <>
+          <p className="lg-window-lead">
+            Where a studio sees paid orders and decides. You can look around without a wallet. To
+            approve or decline here, connect the studio’s wallet.
+          </p>
+          <Gate ending="held" />
+          <div className="lg-row">
+            <Link to="/app/studio" onNavigate={onNavigate} className="lg-btn lg-btn-gold">
+              Open the studio queue
+            </Link>
+          </div>
+        </>
+      );
+    case "docs":
+      return (
+        <>
+          <p className="lg-window-lead">
+            How the escrow works, how to call the API, and how to add Grantis to your own checkout.
+          </p>
+          <Choices
+            onNavigate={onNavigate}
+            items={[
+              { to: "/docs", title: "Docs overview", body: "Start here, including how to run it." },
+              { to: "/docs/sdk", title: "SDK", body: "The @grantis-stellar/sdk package on npm." },
+              { to: "/docs/contracts", title: "Contracts", body: "Every deployed testnet contract." },
+            ]}
+          />
+          <a className="lg-link" href={ESCROW_ROUTER_URL} target="_blank" rel="noreferrer">
+            Escrow contract on stellar.expert
+            <ArrowUpRightIcon size={13} aria-hidden="true" />
+          </a>
+        </>
+      );
+  }
+}

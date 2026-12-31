@@ -1,18 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeftIcon,
-  ArrowSquareOutIcon,
   CaretDownIcon,
   CheckIcon,
   ListIcon,
   XIcon,
 } from "@phosphor-icons/react";
 import { goBack, Link } from "../routing/router";
-
-interface MarketingHeaderProps {
-  onNavigate: (to: string) => void;
-  onJump?: (id: string) => void;
-}
 
 export interface BreadcrumbItem {
   label: string;
@@ -98,68 +92,6 @@ export function BrandMark() {
         <rect x="39" y="19" width="12" height="32" rx="2.5" fill="url(#gr-bm-right)" />
       </svg>
     </span>
-  );
-}
-
-export function MarketingHeader({ onNavigate, onJump }: MarketingHeaderProps) {
-  const handleJump = (id: string) => {
-    if (onJump) {
-      onJump(id);
-    } else {
-      onNavigate("/");
-      window.setTimeout(() => {
-        document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 60);
-    }
-  };
-
-  return (
-    <header className="gr-nav-wrap">
-      <nav className="gr-nav" aria-label="Primary">
-        <Link
-          to="/"
-          onNavigate={(to) => {
-            onNavigate(to);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-          className="gr-brand"
-        >
-          <BrandMark />
-          Grantis
-        </Link>
-
-        <div className="gr-nav-pills">
-          <button type="button" className="gr-nav-pill" onClick={() => handleJump("solution")}>
-            How it works
-          </button>
-          <button type="button" className="gr-nav-pill" onClick={() => handleJump("proof")}>
-            Proof
-          </button>
-          <button type="button" className="gr-nav-pill" onClick={() => handleJump("faq")}>
-            FAQ
-          </button>
-          <Link to="/app/tickets" onNavigate={onNavigate} className="gr-nav-pill">
-            My tickets
-          </Link>
-          <Link to="/docs" onNavigate={onNavigate} className="gr-nav-pill">
-            Docs
-          </Link>
-        </div>
-
-        <div className="gr-nav-actions">
-          <Link to="/r" onNavigate={onNavigate} className="gr-btn-ghost">
-            Find my receipt
-          </Link>
-          <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-copper">
-            Try the checkout
-          </Link>
-          <Link to="/connect" onNavigate={onNavigate} className="gr-btn-ghost">
-            Sign in
-            <ArrowSquareOutIcon size={14} weight="regular" aria-hidden="true" />
-          </Link>
-        </div>
-      </nav>
-    </header>
   );
 }
 

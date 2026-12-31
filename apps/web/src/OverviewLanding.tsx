@@ -1,446 +1,715 @@
-import { useState } from "react";
-import { MotionConfig } from "motion/react";
-import { BrandMark, MarketingHeader } from "./components/AppHeader";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  AnimatePresence,
+  MotionConfig,
+  motion,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from "motion/react";
+import {
+  ArrowUpRightIcon,
+  ListIcon,
+  PlusIcon,
+  SpeakerHighIcon,
+  SpeakerSlashIcon,
+  XIcon,
+} from "@phosphor-icons/react";
+import { BrandMark } from "./components/AppHeader";
+import { Dock, type DockHandle } from "./landing/Dock";
+import { DropGroup } from "./landing/Drop";
+import { Gate, type Ending } from "./landing/Gate";
+import { Glass } from "./landing/Glass";
+import { Segmented } from "./landing/Segmented";
+import { Swap } from "./landing/Swap";
+import { Welcome } from "./landing/Welcome";
+import {
+  APPROVED_RECEIPT_PATH,
+  APPROVED_TX_URL,
+  BASE_RECEIVER_URL,
+  DECLINED_RECEIPT_PATH,
+  DECLINED_REFUND_URL,
+  ENDINGS,
+  ESCROW_ROUTER_URL,
+  FAQ_ITEMS,
+  FUJI_RECEIVER_URL,
+  GITHUB_REPO_URL,
+  PROBLEMS,
+  PROOF_ROWS,
+  SEPOLIA_RECEIVER_URL,
+  STATUS,
+  STELLAR_ROUTER_URL,
+} from "./landing/content";
+import { useFeel, useSoundOn } from "./landing/feel";
+import { play, prepareSound, setSound } from "./landing/sound";
 import { Link } from "./routing/router";
+import "./landing/landing.css";
 
 interface OverviewLandingProps {
   onNavigate: (to: string) => void;
 }
 
-const APPROVED_RECEIPT_PATH =
-  "/r/esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e";
-const DECLINED_RECEIPT_PATH =
-  "/r/esc_de556577c355182427eb2cbd71456e4f8af8d4abbd345405e6f769fc578387f6";
-const ESCROW_APPROVED_PAY_URL =
-  "https://stellar.expert/explorer/testnet/tx/fa7a9fbe9b676d1bf9d349056997df344df2b7888981d01b4a53bffd7821b073";
-const ESCROW_APPROVED_TX_URL =
-  "https://stellar.expert/explorer/testnet/tx/8f37015e9ad8c8f2c6f0fe43a772b6900e3c6b22a9078e67e6f79aa53c97ff4a";
-const ESCROW_DECLINED_PAY_URL =
-  "https://stellar.expert/explorer/testnet/tx/9edb5a554589ebd2ebb47d4b14d0f180ea393a3e7354152a0b777a617e74881c";
-const ESCROW_DECLINED_REFUND_URL =
-  "https://stellar.expert/explorer/testnet/tx/2a6dcbee7b5314a14f3f2ef27ecfb68f16becdc4619176a77a49b1d140ed28cc";
-const STELLAR_ROUTER_URL =
-  "https://stellar.expert/explorer/testnet/contract/CCRFM5ENUV5EB4G6JYHRUTZHCGF4T5T5QOJIPCA3KM3L3HBFNROYKNIO";
-const STELLAR_ESCROW_ROUTER_URL =
-  "https://stellar.expert/explorer/testnet/contract/CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6";
-const FUJI_RECEIVER_URL =
-  "https://testnet.snowtrace.io/address/0x9Cae918A2325121C141df0dA2C698f49Ce4C16B5";
-const BASE_RECEIVER_URL =
-  "https://sepolia.basescan.org/address/0xaeeE2dDB5C01538230D6ef359EC9cF56Bd473BCc";
-const SEPOLIA_RECEIVER_URL =
-  "https://sepolia.etherscan.io/address/0x8A8bB605e14128E7c5Ad3DBb4877874444f602a4";
-const GITHUB_REPO_URL = "https://github.com/etvjay/Grantis";
+const WELCOMED_KEY = "grantis:welcomed";
+const EASE = [0.22, 1, 0.36, 1] as const;
 
-const STEPS = [
-  {
-    number: "1",
-    title: "Buyer pays 10 USDC",
-    body: "Pay from a Stellar wallet. Base, Avalanche and Ethereum are in beta.",
-  },
-  {
-    number: "2",
-    title: "Studio approves or declines",
-    body: "Even after payment lands, the pass stays locked until the studio opens the approval queue and clicks approve.",
-  },
-  {
-    number: "3",
-    title: "One receipt shows both",
-    body: "The buyer checks one shareable link. It clearly separates whether they paid and whether they are allowed in.",
-  },
+const SCENES = ["hero", "protocol", "walkthrough", "evidence", "roles", "faq", "footer"] as const;
+type Scene = (typeof SCENES)[number];
+
+const NAV = [
+  { id: "endings", label: "How it works" },
+  { id: "proof", label: "Proof" },
+  { id: "who", label: "Who it’s for" },
 ] as const;
 
-const ACTIONS = [
-  {
-    role: "See a live receipt",
-    desc: "Inspect an approved Stellar escrow order: paid, approved by the studio, and showing its active 30-day pass.",
-    verb: "Open approved receipt",
-    to: APPROVED_RECEIPT_PATH,
-  },
-  {
-    role: "See a declined receipt",
-    desc: "Inspect a declined Stellar escrow order: full 10 USDC refunded to the buyer and no pass granted.",
-    verb: "Open declined receipt",
-    to: DECLINED_RECEIPT_PATH,
-  },
-  {
-    role: "Try the checkout",
-    desc: "Connect a real testnet wallet to pay 10 USDC to @studio. No simulated checkout buttons.",
-    verb: "Open checkout",
-    to: "/@studio",
-  },
-  {
-    role: "Manage studio orders",
-    desc: "Open the studio queue to review escrowed orders, approve access, or decline and refund.",
-    verb: "Open queue",
-    to: "/app/studio",
-  },
-  {
-    role: "Read developer docs",
-    desc: "Contracts, API routes, verification proofs, and the @grantis-stellar/sdk package.",
-    verb: "Read docs",
-    to: "/docs",
-  },
-] as const;
+const scrollToY = (top: number) =>
+  window.scrollTo({
+    top,
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+  });
 
-const PROOF_ROWS = [
-  {
-    label: "Approved order — payment",
-    detail: "10 USDC locked in Stellar escrow while waiting for studio approval.",
-    linkLabel: "View payment tx",
-    href: ESCROW_APPROVED_PAY_URL,
-  },
-  {
-    label: "Approved order — approval",
-    detail: "Studio approved: 10 USDC paid to studio and 30-day Stellar pass started.",
-    linkLabel: "View approval tx",
-    href: ESCROW_APPROVED_TX_URL,
-  },
-  {
-    label: "Declined order — payment",
-    detail: "10 USDC locked in Stellar escrow for a second test order.",
-    linkLabel: "View payment tx",
-    href: ESCROW_DECLINED_PAY_URL,
-  },
-  {
-    label: "Declined order — refund",
-    detail: "Studio declined: full 10 USDC refunded to buyer and no pass granted.",
-    linkLabel: "View refund tx",
-    href: ESCROW_DECLINED_REFUND_URL,
-  },
-] as const;
+const jumpTo = (id: string) => {
+  const el = document.getElementById(id);
+  if (el) scrollToY(el.getBoundingClientRect().top + window.scrollY);
+};
 
-const FAQ_ITEMS = [
-  {
-    q: "Why does paying not give instant access?",
-    a: "Your payment is held in escrow until the studio says yes. If they approve, your pass starts. If they decline, you get your money back. For now, this applies to Stellar payments only.",
-  },
-  {
-    q: "What if the studio declines an order?",
-    a: "For Stellar payments, the escrow contract returns the full 10 USDC to the buyer. Refunds for other chains are not automatic yet.",
-  },
-  {
-    q: "Can a buyer check status without connecting a wallet?",
-    a: "Yes. Every order has a public receipt link (/r/:orderId) showing payment status, approval status, QR code, and pass expiry date. The receipt link cannot grant access to gated content.",
-  },
-  {
-    q: "Is this using real money?",
-    a: "No. This is a testnet-only prototype for Stellar Hacks: Full Orbit using test USDC and test networks only. No mainnet service or security audit is claimed.",
-  },
-] as const;
+function wasWelcomed(): boolean {
+  try {
+    return window.sessionStorage.getItem(WELCOMED_KEY) === "yes";
+  } catch {
+    return false;
+  }
+}
 
-export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
-  const [previewApproved, setPreviewApproved] = useState(false);
+/** Rises into place once, when it scrolls into view. */
+function Rise({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
+  return (
+    <motion.div
+      className={className}
+      initial={{ opacity: 0, y: 34, filter: "blur(8px)" }}
+      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+      viewport={{ once: true, amount: 0.25 }}
+      transition={{ duration: 0.8, delay, ease: EASE }}
+    >
+      {children}
+    </motion.div>
+  );
+}
 
-  const jumpTo = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+function SoundButton() {
+  const on = useSoundOn();
+  return (
+    <button
+      type="button"
+      className="lg-icon-btn"
+      data-quiet
+      aria-pressed={on}
+      aria-label="Sound"
+      title={on ? "Turn sound off" : "Turn sound on"}
+      onClick={() => {
+        setSound(!on);
+        if (!on) window.setTimeout(() => play("soundOn"), 60);
+      }}
+    >
+      {on ? (
+        <SpeakerHighIcon size={17} aria-hidden="true" />
+      ) : (
+        <SpeakerSlashIcon size={17} aria-hidden="true" />
+      )}
+    </button>
+  );
+}
+
+function Navbar({ onNavigate, onFollow }: OverviewLandingProps & { onFollow: () => void }) {
+  const [menu, setMenu] = useState(false);
+  const go = (to: string) => {
+    setMenu(false);
+    onNavigate(to);
   };
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="gr-root">
-        <MarketingHeader onNavigate={onNavigate} onJump={jumpTo} />
-
-        {/* 1 · HERO — clear in 5 seconds */}
-        <section className="gr-hero-split">
-          <figure className="gr-hero-media-col" aria-hidden="true">
-            <img
-              src="/scene-hero.webp"
-              alt=""
-              width={1672}
-              height={941}
-              decoding="async"
-            />
-          </figure>
-
-          <div className="gr-hero-inner">
-            <div className="gr-hero-copy-col">
-              <span className="gr-eyebrow">Stellar Testnet prototype</span>
-
-              <h1 className="gr-display gr-display-xl">
-                Paid is not
-                <br />
-                granted.
-              </h1>
-
-              <p className="gr-lead">
-                A buyer pays 10 USDC. The money is held in escrow and the pass stays locked until
-                the studio approves. If they decline, the buyer gets it all back.
-              </p>
-
-              <div className="gr-hero-actions">
-                <Link
-                  to={APPROVED_RECEIPT_PATH}
-                  onNavigate={onNavigate}
-                  className="gr-btn-light gr-btn-light-lg"
-                >
-                  See a live receipt
-                </Link>
-                <Link to="/@studio" onNavigate={onNavigate} className="gr-text-link">
-                  Try the checkout
-                </Link>
-              </div>
-            </div>
-
-            <div className="gr-hero-card-col">
-              <div className="gr-receipt-sample" aria-label="Example receipt preview">
-                <div className="gr-receipt-sample-head">
-                  <span className="gr-mono">@studio · 10 USDC</span>
-                  <button
-                    type="button"
-                    className="gr-text-link"
-                    style={{ fontSize: 12 }}
-                    onClick={() => setPreviewApproved((v) => !v)}
-                  >
-                    {previewApproved ? "Back to waiting" : "See it approved"}
-                  </button>
-                </div>
-
-                <div className="gr-receipt-sample-row">
-                  <div>
-                    <span className="gr-state" data-state="settled">
-                      Payment received
-                    </span>
-                  </div>
-                  <span className="gr-receipt-sample-note">
-                    {previewApproved ? "10 USDC paid to the studio" : "10 USDC held in escrow"}
-                  </span>
-                </div>
-
-                <div className="gr-receipt-sample-row">
-                  <div>
-                    <span
-                      className="gr-state"
-                      data-state={previewApproved ? "active" : "waiting"}
-                    >
-                      {previewApproved
-                        ? "Approved · 30-day pass active"
-                        : "Waiting for studio approval"}
-                    </span>
-                  </div>
-                  <span className="gr-receipt-sample-note">
-                    {previewApproved ? "Buyer can now enter" : "No need to pay again"}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 2 · HOW IT WORKS — 3 plain steps */}
-        <section id="solution" className="gr-band gr-band-a">
-          <div className="gr-shell">
-            <div style={{ maxWidth: 640, marginBottom: 40 }}>
-              <span className="gr-eyebrow">How it works</span>
-              <h2 className="gr-display gr-display-lg" style={{ marginTop: 12 }}>
-                Three simple steps.
-              </h2>
-              <p className="gr-body" style={{ marginTop: 12 }}>
-                One link to pay. One click for the studio to approve. One receipt both sides can
-                check anytime.
-              </p>
-            </div>
-
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-                gap: 28,
-                borderTop: "1px solid #39362e",
-                paddingTop: 28,
-              }}
+    <header className="lg-nav-wrap">
+      <Glass radius={24} depth={16} bend={34} blur={5} className="lg-nav">
+        <nav aria-label="Primary">
+          <Link
+            to="/"
+            onNavigate={() => scrollToY(0)}
+            className="lg-brand"
+          >
+            <BrandMark />
+            Grantis
+          </Link>
+          <DropGroup className="lg-nav-links">
+            {NAV.map((n) => (
+              <button key={n.id} type="button" data-drop onClick={() => jumpTo(n.id)}>
+                {n.label}
+              </button>
+            ))}
+            <Link to="/docs" onNavigate={onNavigate} data-drop>
+              Docs
+            </Link>
+          </DropGroup>
+          <div className="lg-nav-end">
+            <SoundButton />
+            <button type="button" className="lg-btn lg-btn-gold lg-btn-sm" onClick={onFollow}>
+              Follow a real order
+            </button>
+            <button
+              type="button"
+              className="lg-icon-btn lg-menu-btn"
+              aria-expanded={menu}
+              aria-controls="lg-menu"
+              aria-label={menu ? "Close menu" : "Open menu"}
+              onClick={() => setMenu((v) => !v)}
             >
-              {STEPS.map((step) => (
-                <div key={step.number}>
-                  <span className="gr-eyebrow">Step {step.number}</span>
-                  <h3
-                    className="gr-display"
-                    style={{ fontSize: 22, margin: "8px 0 10px", color: "#f4efe6" }}
-                  >
-                    {step.title}
-                  </h3>
-                  <p className="gr-body" style={{ margin: 0, color: "#ada79c" }}>
-                    {step.body}
-                  </p>
-                </div>
-              ))}
-            </div>
+              {menu ? <XIcon size={18} aria-hidden="true" /> : <ListIcon size={18} aria-hidden="true" />}
+            </button>
           </div>
-        </section>
-
-        {/* 3 · WHAT YOU CAN DO — 4 clear destinations */}
-        <section id="audience" className="gr-band gr-band-b">
-          <div className="gr-shell">
-            <div style={{ maxWidth: 640, marginBottom: 24 }}>
-              <span className="gr-eyebrow">Explore</span>
-              <h2 className="gr-display gr-display-md" style={{ marginTop: 12 }}>
-                What do you want to do?
-              </h2>
-            </div>
-
-            <div className="gr-role-list">
-              {ACTIONS.map((entry) => (
-                <Link
-                  key={entry.role}
-                  to={entry.to}
-                  onNavigate={onNavigate}
-                  className="gr-role-row"
-                >
-                  <div className="gr-role-row-meta">
-                    <div className="gr-role-row-title">
-                      <strong>{entry.role}</strong>
-                    </div>
-                    <span className="gr-role-row-desc">{entry.desc}</span>
-                  </div>
-                  <span className="gr-role-row-verb">{entry.verb}</span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 4 · PROOF — compact 4-row table */}
-        <section id="proof" className="gr-band gr-band-a">
-          <div className="gr-shell">
-            <div style={{ maxWidth: 640, marginBottom: 28 }}>
-              <span className="gr-eyebrow">Proof</span>
-              <h2 className="gr-display gr-display-md" style={{ marginTop: 12 }}>
-                Real testnet transactions.
-              </h2>
-              <p className="gr-body" style={{ marginTop: 12 }}>
-                Every link below opens a live block explorer. For the full contract list, post-quantum
-                receipt checks, and sponsored-seat proofs, see the developer docs.
-              </p>
-            </div>
-
-            <div className="gr-ledger-scroll">
-              <table className="gr-ledger-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: "32%" }}>What happened</th>
-                    <th style={{ width: "46%" }}>Details</th>
-                    <th className="gr-col-link" style={{ width: "22%" }}>Explorer</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {PROOF_ROWS.map((row) => (
-                    <tr key={row.label}>
-                      <th scope="row" style={{ fontWeight: 500 }}>{row.label}</th>
-                      <td className="gr-col-env">{row.detail}</td>
-                      <td className="gr-col-link">
-                        <a
-                          href={row.href}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="gr-text-link"
-                        >
-                          {row.linkLabel}
-                        </a>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div style={{ marginTop: 22, display: "flex", gap: 20, flexWrap: "wrap" }}>
-              <Link to="/docs/contracts" onNavigate={onNavigate} className="gr-text-link">
-                See all deployed contracts in Docs
-              </Link>
-              <a
-                href={STELLAR_ESCROW_ROUTER_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="gr-text-link"
+        </nav>
+      </Glass>
+      <AnimatePresence>
+        {menu && (
+          <motion.div
+            id="lg-menu"
+            className="lg-menu"
+            initial={{ opacity: 0, scaleY: 0.4, scaleX: 0.82, y: -12 }}
+            animate={{ opacity: 1, scaleY: 1, scaleX: 1, y: 0 }}
+            exit={{ opacity: 0, scaleY: 0.6, scaleX: 0.9, y: -8 }}
+            transition={{ type: "spring", stiffness: 380, damping: 30 }}
+          >
+            {NAV.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => {
+                  setMenu(false);
+                  jumpTo(n.id);
+                }}
               >
-                View escrow contract on stellar.expert
-              </a>
-            </div>
-          </div>
-        </section>
+                {n.label}
+              </button>
+            ))}
+            <Link to="/docs" onNavigate={go}>
+              Docs
+            </Link>
+            <hr />
+            <Link to="/app/tickets" onNavigate={go}>
+              My tickets
+            </Link>
+            <Link to="/r" onNavigate={go}>
+              Find my receipt
+            </Link>
+            <Link to="/connect" onNavigate={go}>
+              Sign in
+            </Link>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </header>
+  );
+}
 
-        {/* 5 · FAQ — 4 plain questions */}
-        <section id="faq" className="gr-band gr-band-b">
-          <div className="gr-shell">
-            <div className="gr-faq-grid">
-              <div>
-                <span className="gr-eyebrow">FAQ</span>
-                <h2 className="gr-display gr-display-md" style={{ marginTop: 12 }}>
-                  Common questions.
-                </h2>
-              </div>
+const HERO_ROWS: Record<"held" | "approved" | "declined", { money: string; access: string }> = {
+  held: { money: "Held in escrow", access: "Locked until the studio decides" },
+  approved: { money: "Paid to the studio", access: "30-day pass active" },
+  declined: { money: "Back with the buyer", access: "No pass issued" },
+};
 
-              <div className="gr-faq-list">
-                {FAQ_ITEMS.map((item) => (
-                  <details key={item.q} className="gr-faq-details">
-                    <summary>{item.q}</summary>
-                    <p>{item.a}</p>
-                  </details>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
+function HeroReceipt({ onNavigate }: OverviewLandingProps) {
+  const [ending, setEnding] = useState<"held" | "approved" | "declined">("held");
+  const rows = HERO_ROWS[ending];
 
-        <figure className="gr-plate-wide">
-          <img
-            src="/scene-footer.webp"
-            alt=""
-            width={1672}
-            height={941}
-            loading="lazy"
-          />
-        </figure>
+  return (
+    <Glass radius={28} depth={28} bend={64} blur={6} className="lg-receipt">
+      <div className="lg-receipt-head">
+        <span>@studio</span>
+        <span>10 USDC</span>
+      </div>
+      <Gate ending={ending} />
+      <dl className="lg-receipt-rows" aria-live="polite">
+        <div>
+          <dt>Payment</dt>
+          <dd>
+            <Swap>{rows.money}</Swap>
+          </dd>
+        </div>
+        <div>
+          <dt>Access</dt>
+          <dd data-granted={ending === "approved" || undefined}>
+            <Swap>{rows.access}</Swap>
+          </dd>
+        </div>
+      </dl>
+      {ending === "held" ? (
+        <div className="lg-row">
+          <button
+            type="button"
+            className="lg-btn lg-btn-gold"
+            data-quiet
+            onClick={() => {
+              play("approve");
+              setEnding("approved");
+            }}
+          >
+            Approve
+          </button>
+          <button
+            type="button"
+            className="lg-btn"
+            data-quiet
+            onClick={() => {
+              play("decline");
+              setEnding("declined");
+            }}
+          >
+            Decline
+          </button>
+        </div>
+      ) : (
+        <div className="lg-row">
+          <Link
+            to={ending === "approved" ? APPROVED_RECEIPT_PATH : DECLINED_RECEIPT_PATH}
+            onNavigate={onNavigate}
+            className="lg-btn lg-btn-gold"
+          >
+            Open the real receipt
+          </Link>
+          <button
+            type="button"
+            className="lg-btn"
+            data-quiet
+            onClick={() => {
+              play("reset");
+              setEnding("held");
+            }}
+          >
+            Start over
+          </button>
+        </div>
+      )}
+      <p className="lg-receipt-note">
+        {ending === "held" ? (
+          "You’re the studio. Each choice replays a real testnet order."
+        ) : (
+          <a
+            className="lg-link"
+            href={ending === "approved" ? APPROVED_TX_URL : DECLINED_REFUND_URL}
+            target="_blank"
+            rel="noreferrer"
+          >
+            See the transaction this replays
+            <ArrowUpRightIcon size={13} aria-hidden="true" />
+          </a>
+        )}
+      </p>
+    </Glass>
+  );
+}
 
-        {/* FOOTER */}
-        <footer className="gr-colophon">
-          <div className="gr-shell">
-            <div className="gr-colophon-cta">
-              <span className="gr-eyebrow">Stellar Hacks · Full Orbit</span>
-              <h2 className="gr-display gr-display-lg" style={{ marginTop: 12, maxWidth: 680 }}>
-                Check the payment. Then check who opened the door.
-              </h2>
-              <div className="gr-colophon-links-row">
-                <Link
-                  to={APPROVED_RECEIPT_PATH}
-                  onNavigate={onNavigate}
-                  className="gr-btn-light gr-btn-light-lg"
+function Endings() {
+  const ref = useRef<HTMLElement>(null);
+  const [index, setIndex] = useState(0);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
+  useMotionValueEvent(scrollYProgress, "change", (v) =>
+    setIndex(Math.min(ENDINGS.length - 1, Math.max(0, Math.floor(v * ENDINGS.length)))),
+  );
+  const ending = ENDINGS[index];
+
+  const pick = (id: (typeof ENDINGS)[number]["id"]) => {
+    const el = ref.current;
+    if (!el) return;
+    const i = ENDINGS.findIndex((e) => e.id === id);
+    const travel = el.offsetHeight - window.innerHeight;
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    scrollToY(top + travel * ((i + 0.5) / ENDINGS.length));
+  };
+
+  return (
+    <section id="endings" ref={ref} className="lg-endings" data-scene="walkthrough">
+      <div className="lg-endings-pin">
+        <div className="lg-shell">
+          <h2 className="lg-title lg-center">One order, three endings.</h2>
+          <Glass radius={30} depth={28} bend={60} blur={6} className="lg-order">
+            <Segmented
+              label="How the order ends"
+              options={ENDINGS.map((e) => ({ id: e.id, label: e.tab }))}
+              value={ending.id}
+              onChange={pick}
+            />
+            <Gate ending={ending.id as Ending} />
+            <div className="lg-order-copy">
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.div
+                  key={ending.id}
+                  initial={{ opacity: 0, y: 22, filter: "blur(8px)" }}
+                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                  exit={{ opacity: 0, y: -22, filter: "blur(8px)" }}
+                  transition={{ duration: 0.45, ease: EASE }}
                 >
-                  See a live receipt
-                </Link>
-                <Link to={DECLINED_RECEIPT_PATH} onNavigate={onNavigate} className="gr-text-link">
-                  See a declined receipt
-                </Link>
-                <Link to="/@studio" onNavigate={onNavigate} className="gr-text-link">
-                  Try the checkout
-                </Link>
-                <Link to="/docs" onNavigate={onNavigate} className="gr-text-link">
-                  Read docs
-                </Link>
-              </div>
+                  <h3>{ending.body}</h3>
+                  <dl>
+                    <div>
+                      <dt>Payment</dt>
+                      <dd>{ending.money}</dd>
+                    </div>
+                    <div>
+                      <dt>Access</dt>
+                      <dd>{ending.access}</dd>
+                    </div>
+                  </dl>
+                </motion.div>
+              </AnimatePresence>
             </div>
+          </Glass>
+        </div>
+      </div>
+    </section>
+  );
+}
 
-            <div className="gr-footer-grid">
-              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                <Link to="/" onNavigate={onNavigate} className="gr-brand">
+function Question({ q, a }: { q: string; a: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="lg-question" data-drop>
+      <h3>
+        <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {q}
+          <motion.span
+            aria-hidden="true"
+            animate={{ rotate: open ? 135 : 0 }}
+            transition={{ type: "spring", stiffness: 300, damping: 18 }}
+          >
+            <PlusIcon size={16} />
+          </motion.span>
+        </button>
+      </h3>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.36, ease: EASE }}
+            style={{ overflow: "hidden" }}
+          >
+            <p>{a}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/** The hall photos sit still behind the page and dissolve into each other as sections arrive. */
+function Stage({ scene }: { scene: Scene }) {
+  const [warm, setWarm] = useState(false);
+  const { scrollYProgress } = useScroll();
+  const y = useTransform(scrollYProgress, [0, 1], ["0%", "-5%"]);
+  useEffect(() => {
+    const t = window.setTimeout(() => setWarm(true), 1200);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  return (
+    <div className="lg-stage" aria-hidden="true">
+      <motion.div className="lg-stage-move" style={{ y }}>
+        {SCENES.map((s) =>
+          s === "hero" || s === scene || warm ? (
+            <img
+              key={s}
+              src={`/scene-${s}.webp`}
+              alt=""
+              decoding="async"
+              data-scene-name={s}
+              data-on={s === scene || undefined}
+            />
+          ) : null,
+        )}
+      </motion.div>
+      <div className="lg-stage-shade" data-hero={scene === "hero" || undefined} />
+      <div className="lg-stage-glow" />
+    </div>
+  );
+}
+
+export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const dock = useRef<DockHandle>(null);
+  const still = Boolean(useReducedMotion());
+  const [welcome, setWelcome] = useState(() => !wasWelcomed());
+  const [entered, setEntered] = useState(() => wasWelcomed());
+  const page = useRef<HTMLDivElement>(null);
+  const [scene, setScene] = useState<Scene>("hero");
+
+  useFeel(root, still);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (e.isIntersecting) setScene((e.target as HTMLElement).dataset.scene as Scene);
+        }),
+      { rootMargin: "-48% 0px -48% 0px" },
+    );
+    root.current?.querySelectorAll("[data-scene]").forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const t = window.setTimeout(prepareSound, 700);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  // Set directly: re-rendering the whole page as a window opens would make the genie stutter.
+  const holdPage = useCallback((open: boolean) => {
+    if (page.current) page.current.inert = open;
+  }, []);
+
+  const welcomed = useCallback(() => {
+    setWelcome(false);
+    try {
+      window.sessionStorage.setItem(WELCOMED_KEY, "yes");
+    } catch {
+      // Without storage the greeting simply plays again next time.
+    }
+  }, []);
+
+  const follow = () => dock.current?.open("follow");
+
+  const enter = (delay: number) => ({
+    initial: false as const,
+    animate: entered
+      ? { opacity: 1, y: 0, filter: "blur(0px)" }
+      : { opacity: 0, y: 40, filter: "blur(12px)" },
+    transition: { duration: entered ? 1 : 0, delay: entered ? delay : 0, ease: EASE },
+  });
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div ref={root} className="gr-root lg-root">
+        <Stage scene={scene} />
+
+        <div ref={page} inert={welcome}>
+          <Navbar onNavigate={onNavigate} onFollow={follow} />
+
+          <main>
+            <section className="lg-hero" data-scene="hero">
+              <div className="lg-shell lg-hero-grid">
+                <div className="lg-hero-copy">
+                  <motion.p className="lg-status" {...enter(0.1)}>
+                    Escrowed access on Stellar · Testnet
+                  </motion.p>
+                  <h1 className="lg-headline">
+                    {["Paid is not", "granted."].map((line, i) => (
+                      <motion.span key={line} {...enter(0.18 + i * 0.12)}>
+                        {line}
+                      </motion.span>
+                    ))}
+                  </h1>
+                  <motion.p className="lg-lead" {...enter(0.42)}>
+                    Grantis holds a buyer’s payment on Stellar until the studio says yes. Approve,
+                    and the money and the pass move together. Decline, and the full amount goes
+                    back.
+                  </motion.p>
+                  <motion.div className="lg-row" {...enter(0.52)}>
+                    <button type="button" className="lg-btn lg-btn-gold lg-btn-lg" onClick={follow}>
+                      Follow a real order
+                    </button>
+                    <Link to="/@studio" onNavigate={onNavigate} className="lg-btn lg-btn-lg">
+                      Open the checkout
+                    </Link>
+                  </motion.div>
+                </div>
+                <motion.div
+                  className="lg-hero-card"
+                  initial={false}
+                  animate={entered ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 70, scale: 0.92 }}
+                  transition={
+                    entered
+                      ? { type: "spring", stiffness: 90, damping: 16, delay: 0.38 }
+                      : { duration: 0 }
+                  }
+                >
+                  <HeroReceipt onNavigate={onNavigate} />
+                </motion.div>
+              </div>
+            </section>
+
+            <section className="lg-section" data-scene="protocol">
+              <div className="lg-shell">
+                <Rise>
+                  <h2 className="lg-title">Most checkouts treat “paid” as “you’re in.”</h2>
+                </Rise>
+                <DropGroup className="lg-problems">
+                  {PROBLEMS.map((p, i) => (
+                    <Rise key={p.title} delay={i * 0.08}>
+                      <div className="lg-problem" data-drop>
+                        <h3>{p.title}</h3>
+                        <p>{p.body}</p>
+                      </div>
+                    </Rise>
+                  ))}
+                </DropGroup>
+              </div>
+            </section>
+
+            <Endings />
+
+            <section id="proof" className="lg-section" data-scene="evidence">
+              <div className="lg-shell">
+                <Rise className="lg-slab">
+                  <div className="lg-slab-head">
+                    <h2 className="lg-title">Check it yourself.</h2>
+                    <p>Two real testnet orders, four transactions. No wallet needed.</p>
+                  </div>
+                  <DropGroup className="lg-ledger">
+                    {PROOF_ROWS.map((r) => (
+                      <a
+                        key={`${r.order}-${r.event}`}
+                        href={r.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        data-drop
+                      >
+                        <span className="lg-ledger-order">{r.order}</span>
+                        <strong>{r.event}</strong>
+                        <span className="lg-ledger-detail">{r.detail}</span>
+                        <span className="lg-ledger-link">
+                          {r.link}
+                          <ArrowUpRightIcon size={13} aria-hidden="true" />
+                        </span>
+                      </a>
+                    ))}
+                  </DropGroup>
+                  <div className="lg-row lg-slab-foot">
+                    <Link to={APPROVED_RECEIPT_PATH} onNavigate={onNavigate} className="lg-link">
+                      Approved receipt
+                    </Link>
+                    <Link to={DECLINED_RECEIPT_PATH} onNavigate={onNavigate} className="lg-link">
+                      Declined receipt
+                    </Link>
+                    <a className="lg-link" href={ESCROW_ROUTER_URL} target="_blank" rel="noreferrer">
+                      Escrow contract
+                    </a>
+                    <Link to="/docs/contracts" onNavigate={onNavigate} className="lg-link">
+                      All contracts
+                    </Link>
+                  </div>
+                </Rise>
+              </div>
+            </section>
+
+            <section id="who" className="lg-section" data-scene="roles">
+              <div className="lg-shell">
+                <Rise>
+                  <h2 className="lg-title lg-center">Three people, one receipt.</h2>
+                </Rise>
+                <div className="lg-arches">
+                  {[
+                    {
+                      to: "/app/studio",
+                      name: "Studios and cohort hosts",
+                      body: "Share one link and keep the final say on who joins.",
+                      verb: "Open the queue",
+                    },
+                    {
+                      to: "/@studio",
+                      name: "Buyers",
+                      body: "Get one receipt that answers two questions: where’s my money, and am I in?",
+                      verb: "Try the checkout",
+                    },
+                    {
+                      to: "/docs/sdk",
+                      name: "Developers",
+                      body: "Get a published SDK, an API and the contract source.",
+                      verb: "Read the docs",
+                    },
+                  ].map((r, i) => (
+                    <Rise key={r.name} delay={i * 0.1}>
+                      <Link to={r.to} onNavigate={onNavigate} className="lg-arch" data-rim>
+                        <strong>{r.name}</strong>
+                        <span>{r.body}</span>
+                        <em>{r.verb}</em>
+                      </Link>
+                    </Rise>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section className="lg-section" data-scene="faq">
+              <div className="lg-shell lg-split">
+                <Rise>
+                  <h2 className="lg-title">What’s live and what isn’t.</h2>
+                  <dl className="lg-live">
+                    {STATUS.map((s) => (
+                      <div key={s.state}>
+                        <dt>{s.state}</dt>
+                        <dd>{s.body}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </Rise>
+                <Rise delay={0.1}>
+                  <h2 className="lg-title lg-title-sm">Common questions.</h2>
+                  <DropGroup className="lg-questions">
+                    {FAQ_ITEMS.map((f) => (
+                      <Question key={f.q} {...f} />
+                    ))}
+                  </DropGroup>
+                </Rise>
+              </div>
+            </section>
+
+            <section className="lg-section lg-close" data-scene="footer">
+              <div className="lg-shell">
+                <Rise>
+                  <h2 className="lg-headline lg-center">
+                    <span>The payment is one fact.</span> <span>The pass is another.</span>
+                  </h2>
+                  <div className="lg-row lg-row-center">
+                    <button type="button" className="lg-btn lg-btn-gold lg-btn-lg" onClick={follow}>
+                      Follow a real order
+                    </button>
+                    <Link to="/docs" onNavigate={onNavigate} className="lg-btn lg-btn-lg">
+                      Read the docs
+                    </Link>
+                  </div>
+                </Rise>
+              </div>
+            </section>
+          </main>
+
+          <footer className="lg-footer">
+            <div className="lg-shell lg-footer-grid">
+              <div className="lg-footer-lead">
+                <span className="lg-brand">
                   <BrandMark />
                   Grantis
-                </Link>
-                <p className="gr-footer-note">
-                  Testnet-only prototype using test tokens only. No mainnet service or security
-                  audit is claimed.
+                </span>
+                <p>
+                  Built for Stellar Hacks: Full Orbit. A testnet prototype using test tokens only. No
+                  mainnet service or security audit is claimed.
                 </p>
+                <button
+                  type="button"
+                  className="lg-link"
+                  onClick={() => {
+                    window.scrollTo({ top: 0 });
+                    setEntered(false);
+                    setWelcome(true);
+                  }}
+                >
+                  Say hello again
+                </button>
               </div>
-
-              <div className="gr-footer-col">
-                <h5>Product</h5>
-                <Link to="/@studio" onNavigate={onNavigate}>
-                  Checkout
+              <div>
+                <h3>Open app</h3>
+                <Link to="/app/tickets" onNavigate={onNavigate}>
+                  My tickets
                 </Link>
-                <Link to={APPROVED_RECEIPT_PATH} onNavigate={onNavigate}>
-                  Live receipt
-                </Link>
-                <Link to={DECLINED_RECEIPT_PATH} onNavigate={onNavigate}>
-                  Declined receipt (refunded)
+                <Link to="/r" onNavigate={onNavigate}>
+                  Find my receipt
                 </Link>
                 <Link to="/app/studio" onNavigate={onNavigate}>
                   Studio queue
@@ -449,26 +718,24 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                   Sign in
                 </Link>
               </div>
-
-              <div className="gr-footer-col">
-                <h5>Documentation</h5>
+              <div>
+                <h3>Documentation</h3>
                 <Link to="/docs" onNavigate={onNavigate}>
                   Docs overview
                 </Link>
                 <Link to="/docs/contracts" onNavigate={onNavigate}>
-                  Contracts
+                  Contracts and experiments
                 </Link>
                 <Link to="/docs/sdk" onNavigate={onNavigate}>
-                  @grantis-stellar/sdk
+                  SDK
                 </Link>
-              </div>
-
-              <div className="gr-footer-col">
-                <h5>Explorers</h5>
                 <a href={GITHUB_REPO_URL} target="_blank" rel="noreferrer">
                   GitHub repo
                 </a>
-                <a href={STELLAR_ESCROW_ROUTER_URL} target="_blank" rel="noreferrer">
+              </div>
+              <div>
+                <h3>Explorers</h3>
+                <a href={ESCROW_ROUTER_URL} target="_blank" rel="noreferrer">
                   Escrow router
                 </a>
                 <a href={STELLAR_ROUTER_URL} target="_blank" rel="noreferrer">
@@ -485,8 +752,18 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                 </a>
               </div>
             </div>
-          </div>
-        </footer>
+          </footer>
+        </div>
+
+        <Dock
+          ref={dock}
+          ready={entered}
+          still={still}
+          onNavigate={onNavigate}
+          onOpenChange={holdPage}
+        />
+
+        {welcome && <Welcome still={still} onOpen={() => setEntered(true)} onDone={welcomed} />}
       </div>
     </MotionConfig>
   );

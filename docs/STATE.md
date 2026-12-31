@@ -56,10 +56,10 @@ Full deployment & live on-chain V4 proof details: [`docs/v2-contract-deployments
 - `packages/sdk`: **2/2** tests passed.
 - `services/api`: **11/11** tests passed (orders, unpaid guard, live Fuji access `503` guard, SIWE auth, `OPERATOR_API_TOKEN` guard, members-only SIWE gate, delegation policy evaluator, SEP-2 federation, Ed25519 private membership credentials).
 - `services/workers`: **6/6** tests passed (two-track E2E, strict SAC/deadline verifier, real ledger `6425048` XDR map decoder, Iris poller).
-- `apps/web`: **8/8** tests passed, and the production build passed.
+- `apps/web`: **12/12** tests passed, and the production build passed.
 - `contracts/avalanche-pass`: **11/11** Forge tests passed (`PaidGrantedPass` v2 verified `exact_match` on Sourcify — source match, not a security audit).
 - `contracts` (Soroban Cargo suites): **13/13** tests passed across router, payout policy, workshop escrow, sponsored seat, sponsored cohort, and handle registry.
-- `apps/web`: TypeScript + Vite build passed (centered slate-mist overview landing page, Phosphor icons, Dual-Rail backdrop, and multi-surface `/@studio`, `/r/:orderId`, `/connect`, `/app/*` routes).
+- `apps/web`: TypeScript + Vite build passed (liquid-glass landing page with a genie dock, a hello welcome and synthesised sound, Phosphor icons, Dual-Rail backdrop, and multi-surface `/@studio`, `/r/:orderId`, `/connect`, `/app/*` routes).
 - `scripts/verify-live.mjs`: **29/29** zero-key live on-chain checks passed (0 awaiting finality, 0 failed).
 
 ### Key Documentation
