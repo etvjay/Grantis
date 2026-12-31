@@ -35,7 +35,12 @@ export interface ValidatableEscrowOrder {
   amountUnits: bigint;
 }
 
-export type EscrowOrderValidation = "valid" | "unconfigured" | "invalid";
+/** "test" is a real, fully paid order addressed to a wallet other than the official @studio. */
+export type EscrowOrderValidation = "valid" | "test" | "unconfigured" | "invalid";
+
+export function isPaidInFull(order: Pick<ValidatableEscrowOrder, "token" | "amountUnits">): boolean {
+  return order.token === STELLAR_USDC_SAC && order.amountUnits === TEN_USDC;
+}
 
 export function validateStudioEscrowOrder(
   order: ValidatableEscrowOrder,
@@ -43,14 +48,8 @@ export function validateStudioEscrowOrder(
 ): EscrowOrderValidation {
   const studio = expectedStudio?.trim() ?? "";
   if (!studio) return "unconfigured";
-  if (
-    order.studio === studio &&
-    order.token === STELLAR_USDC_SAC &&
-    order.amountUnits === TEN_USDC
-  ) {
-    return "valid";
-  }
-  return "invalid";
+  if (!isPaidInFull(order)) return "invalid";
+  return order.studio === studio ? "valid" : "test";
 }
 
 export function isValidStudioEscrowOrder(
@@ -101,6 +100,9 @@ export function formatStellarEscrowError(
   const raw = err instanceof Error ? err.message : String(err ?? "");
   const msg = raw.toLowerCase();
 
+  // The SDK says which contract refused and why, in plain words.
+  if (err instanceof Error && err.name === "EscrowContractError") return err.message;
+
   if (isWalletCancellationError(err)) {
     return mode === "payment"
       ? "You cancelled the payment. Nothing was sent."
@@ -121,6 +123,7 @@ export function formatStellarEscrowError(
 
   if (
     msg.includes("trustline") ||
+    (err instanceof Error && err.name === "UsdcError") ||
     msg.includes("no_trust") ||
     msg.includes("no trust") ||
     msg.includes("underfunded") ||

@@ -216,8 +216,6 @@ function AppContent({ privy }: { privy: PrivyBridgeProps | null }) {
         <PublicReceiptPage
           orderId={route.orderId}
           onNavigate={navigate}
-          freighterSession={freighter}
-          onConnectFreighter={handleConnectFreighter}
         />
       );
       break;

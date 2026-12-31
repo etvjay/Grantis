@@ -23,21 +23,19 @@ import { Link } from "../routing/router";
 import { getPrivyOnboardingConfig } from "../wallets/privyOnboarding";
 import {
   approveEscrowOrder,
+  crossChainSignedBy,
   declineEscrowOrder,
-  getEscrowOrder,
   getEscrowPass,
-  listRecentEscrowOrderKeys,
-  type EscrowOrderView,
 } from "../wallets/escrowClient";
 import type { FreighterSession } from "../wallets/freighterWallet";
 import {
   formatStellarEscrowError,
   formatUtcDateTime,
   getConfiguredStudioStellarAddress,
-  isValidStudioEscrowOrder,
-  loadLocalEscrowKeys,
   saveLocalEscrowRecord,
 } from "../state/escrowStore";
+import { loadOrders, type OrderRow } from "../state/orderList";
+import { saveCrossChainRecord } from "../state/crossChainStore";
 
 interface WorkspaceProps {
   onNavigate: (to: string) => void;
@@ -49,27 +47,33 @@ interface WorkspaceProps {
   onConnectFreighter: () => void;
 }
 
-function buyerEscrowLabel(order: EscrowOrderView): string {
-  if (order.status === "escrowed") return "Paid, waiting for approval";
+function buyerLabel(order: OrderRow): string {
+  if (order.status === "held") return "Paid, waiting for approval";
   if (order.status === "approved") return "Approved, you can enter";
-  return order.resolvedAt > order.approvalDeadline
-    ? "Expired, money returned"
-    : "Declined, money returned";
+  return order.resolvedAt > order.deadline ? "Expired, money returned" : "Declined, money returned";
 }
 
-function studioEscrowLabel(order: EscrowOrderView): string {
-  if (order.status === "escrowed") return "Waiting for you";
+function studioLabel(order: OrderRow): string {
+  if (order.status === "held") {
+    return Date.now() / 1000 > order.deadline ? "Ran out of time" : "Waiting for you";
+  }
   if (order.status === "approved") return "Approved";
-  return order.resolvedAt > order.approvalDeadline
-    ? "Expired, refunded"
-    : "Declined, refunded";
+  return order.resolvedAt > order.deadline ? "Expired, refunded" : "Declined, refunded";
 }
 
-function escrowBadge(order: EscrowOrderView): "waiting" | "active" | "closed" {
+function badge(order: OrderRow): "waiting" | "active" | "closed" {
   if (order.status === "approved") return "active";
-  if (order.status === "escrowed") return "waiting";
-  return "closed";
+  return order.status === "held" ? "waiting" : "closed";
 }
+
+const orderIcon = (order: OrderRow) =>
+  order.status === "approved"
+    ? IdentificationBadgeIcon
+    : order.status === "held"
+      ? HourglassIcon
+      : WarningOctagonIcon;
+
+const shortOrder = (order: OrderRow) => `${order.id.slice(0, 14)}…${order.id.slice(-6)}`;
 
 function shortAddr(addr: string): string {
   return addr.length > 14 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr;
@@ -97,88 +101,38 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
   const sampleActive = sampleOrders.filter((o) => o.status === "active");
   const studioConfig = getConfiguredStudioStellarAddress();
 
-  const [realOrders, setRealOrders] = useState<EscrowOrderView[]>([]);
+  const [realOrders, setRealOrders] = useState<OrderRow[]>([]);
   const [realPass, setRealPass] = useState<{ active: boolean; expiresAt: number } | null>(null);
   const [loadingReal, setLoadingReal] = useState(false);
   const [realError, setRealError] = useState<string | null>(null);
+  const wallets = [props.freighterAddress, props.connectedWallet?.toLowerCase()].filter(
+    (w): w is string => Boolean(w),
+  );
+  const walletKey = wallets.join();
 
   const loadBuyerOrders = useCallback(async () => {
-    const wallet = props.freighterAddress;
-    if (!wallet) {
-      setRealOrders([]);
-      setRealPass(null);
-      setRealError(null);
-      setLoadingReal(false);
-      return;
-    }
-
-    if (!studioConfig.address) {
-      setRealOrders([]);
-      setRealPass(null);
-      setRealError("Can't check right now");
-      setLoadingReal(false);
-      return;
-    }
-
-    setLoadingReal(true);
+    const mine = walletKey.split(",").filter(Boolean);
     setRealError(null);
-    let eventScanFailed = false;
-    let recentKeys: string[] = [];
-    try {
-      recentKeys = await listRecentEscrowOrderKeys(studioConfig.address);
-    } catch {
-      eventScanFailed = true;
-    }
-
-    const keys = [...new Set([...recentKeys, ...loadLocalEscrowKeys()])];
-    if (keys.length === 0) {
+    if (!mine.length || !studioConfig.address) {
       setRealOrders([]);
       setRealPass(null);
-      setRealError(eventScanFailed ? "Can't check right now" : null);
-      setLoadingReal(false);
       return;
     }
-
-    const results = await Promise.allSettled(keys.map((k) => getEscrowOrder(k)));
-    const loaded: EscrowOrderView[] = [];
-    let failedCount = 0;
-    for (const r of results) {
-      if (r.status === "fulfilled") {
-        if (
-          r.value &&
-          isValidStudioEscrowOrder(r.value, studioConfig.address) &&
-          (r.value.payer === wallet || r.value.beneficiary === wallet)
-        ) {
-          loaded.push(r.value);
-        }
-      } else {
-        failedCount += 1;
-      }
-    }
-
-    loaded.sort((a, b) => b.openedAt - a.openedAt);
-    if (failedCount === results.length || (eventScanFailed && loaded.length === 0 && failedCount > 0)) {
+    setLoadingReal(true);
+    try {
+      const { orders, incomplete } = await loadOrders(studioConfig.address, (o) => mine.includes(o.buyer));
+      const stellarPass = orders.some((o) => o.kind === "stellar" && o.status === "approved");
+      setRealPass(stellarPass ? await getEscrowPass(mine[0]).catch(() => null) : null);
+      setRealOrders(orders);
+      setRealError(incomplete ? "Some orders couldn’t be read just now, so this list may be missing one." : null);
+    } catch {
       setRealOrders([]);
       setRealPass(null);
       setRealError("Can't check right now");
+    } finally {
       setLoadingReal(false);
-      return;
     }
-
-    let pass: { active: boolean; expiresAt: number } | null = null;
-    if (loaded.some((o) => o.status === "approved")) {
-      try {
-        pass = await getEscrowPass(wallet);
-      } catch {
-        pass = null;
-      }
-    }
-
-    setRealOrders(loaded);
-    setRealPass(pass);
-    setRealError(eventScanFailed ? "Could not load recent chain events; showing locally saved orders." : null);
-    setLoadingReal(false);
-  }, [props.freighterAddress, studioConfig.address]);
+  }, [studioConfig.address, walletKey]);
 
   useEffect(() => {
     void loadBuyerOrders();
@@ -219,9 +173,9 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
         <div className="gr-plate" data-level="1" style={{ padding: 20, marginBottom: 24 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
             <h2 style={{ margin: 0, fontSize: 15, fontWeight: 500 }}>
-              Real orders (Stellar Testnet)
+              Real orders
             </h2>
-            {props.freighterAddress && studioConfig.address && (
+            {wallets.length > 0 && studioConfig.address && (
               <button
                 type="button"
                 className="gr-btn-ghost"
@@ -248,14 +202,19 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
             >
               <strong>Can&rsquo;t check right now.</strong> {studioConfig.reason}
             </div>
-          ) : !props.freighterAddress ? (
+          ) : wallets.length === 0 ? (
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
               <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)" }}>
-                Connect your Stellar wallet to see your real escrow orders and passes.
+                Connect the wallet you paid with to see your orders and passes.
               </p>
-              <button type="button" className="gr-btn-copper" onClick={props.onConnectFreighter}>
-                Connect Stellar wallet
-              </button>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button type="button" className="gr-btn-copper" onClick={props.onConnectFreighter}>
+                  Stellar wallet
+                </button>
+                <button type="button" className="gr-btn-ghost" onClick={props.onConnectEvm}>
+                  EVM wallet
+                </button>
+              </div>
             </div>
           ) : loadingReal && realOrders.length === 0 ? (
             <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)" }}>
@@ -276,7 +235,7 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
             </div>
           ) : realOrders.length === 0 ? (
             <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)" }}>
-              No real Stellar escrow orders found for <span className="gr-mono">{shortAddr(props.freighterAddress)}</span>.
+              No orders found for <span className="gr-mono">{wallets.map(shortAddr).join(" or ")}</span>.
             </p>
           ) : (
             <>
@@ -295,29 +254,22 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
                 </p>
               )}
               {realOrders.map((o) => {
-                const Icon =
-                  o.status === "approved"
-                    ? IdentificationBadgeIcon
-                    : o.status === "escrowed"
-                      ? HourglassIcon
-                      : WarningOctagonIcon;
+                const Icon = orderIcon(o);
                 return (
-                  <div key={o.orderKeyHex} className="gr-aud-row">
+                  <div key={o.id} className="gr-aud-row">
                     <div>
-                      <div className="gr-mono" style={{ fontSize: 13 }}>
-                        esc_{o.orderKeyHex.slice(0, 10)}…{o.orderKeyHex.slice(-6)}
-                      </div>
+                      <div className="gr-mono" style={{ fontSize: 13 }}>{shortOrder(o)}</div>
                       <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
-                        10 USDC · Studio {shortAddr(o.studio)}
+                        10 USDC from {o.paidFrom} · Studio {shortAddr(o.studio)}
                       </div>
                     </div>
                     <div>
-                      <span className="gr-state" data-state={escrowBadge(o)}>
+                      <span className="gr-state" data-state={badge(o)}>
                         <Icon size={15} aria-hidden="true" />
-                        {buyerEscrowLabel(o)}
+                        {buyerLabel(o)}
                       </span>
                     </div>
-                    <Link to={`/r/esc_${o.orderKeyHex}`} onNavigate={props.onNavigate} className="gr-inline-link">
+                    <Link to={`/r/${o.id}`} onNavigate={props.onNavigate} className="gr-inline-link">
                       Open receipt <ArrowRightIcon size={13} aria-hidden="true" />
                     </Link>
                   </div>
@@ -395,15 +347,12 @@ export function BuyerTicketsPage(props: WorkspaceProps) {
 
 export function StudioQueuePage(props: WorkspaceProps) {
   const sampleOrders = useSyncedOrders();
-  const studioConfig = getConfiguredStudioStellarAddress();
-  const isStudioWallet = Boolean(
-    studioConfig.address &&
-      props.freighterAddress &&
-      props.freighterAddress === studioConfig.address,
-  );
+  // The queue belongs to whichever Stellar wallet is connected. Any wallet can be a test studio.
+  const studio = props.freighterAddress;
+  const isOfficial = studio !== null && studio === getConfiguredStudioStellarAddress().address;
 
   const [copiedLink, setCopiedLink] = useState(false);
-  const [realOrders, setRealOrders] = useState<EscrowOrderView[]>([]);
+  const [realOrders, setRealOrders] = useState<OrderRow[]>([]);
   const [loadingReal, setLoadingReal] = useState(false);
   const [realError, setRealError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -411,56 +360,20 @@ export function StudioQueuePage(props: WorkspaceProps) {
   const [actionStatus, setActionStatus] = useState<string | null>(null);
 
   const loadRealOrders = useCallback(async () => {
-    if (!studioConfig.address || !isStudioWallet) {
-      setRealOrders([]);
-      setRealError(null);
-      setLoadingReal(false);
-      return;
-    }
-
-    setLoadingReal(true);
     setRealError(null);
-    let eventScanFailed = false;
-    let recentKeys: string[] = [];
+    if (!studio) return setRealOrders([]);
+    setLoadingReal(true);
     try {
-      recentKeys = await listRecentEscrowOrderKeys(studioConfig.address);
+      const { orders, incomplete } = await loadOrders(studio, (o) => o.studio === studio);
+      setRealOrders(orders);
+      setRealError(incomplete ? "Some orders couldn’t be read just now, so this list may be missing one." : null);
     } catch {
-      eventScanFailed = true;
-    }
-
-    const keys = [...new Set([...recentKeys, ...loadLocalEscrowKeys()])];
-    if (keys.length === 0) {
-      setRealOrders([]);
-      setRealError(eventScanFailed ? "Can't check right now" : null);
-      setLoadingReal(false);
-      return;
-    }
-
-    const results = await Promise.allSettled(keys.map((k) => getEscrowOrder(k)));
-    const loaded: EscrowOrderView[] = [];
-    let failedCount = 0;
-    for (const r of results) {
-      if (r.status === "fulfilled") {
-        if (r.value && isValidStudioEscrowOrder(r.value, studioConfig.address)) {
-          loaded.push(r.value);
-        }
-      } else {
-        failedCount += 1;
-      }
-    }
-
-    loaded.sort((a, b) => b.openedAt - a.openedAt);
-    if (failedCount === results.length || (eventScanFailed && loaded.length === 0 && failedCount > 0)) {
       setRealOrders([]);
       setRealError("Can't check right now");
+    } finally {
       setLoadingReal(false);
-      return;
     }
-
-    setRealOrders(loaded);
-    setRealError(eventScanFailed ? "Could not load recent chain events; showing locally saved orders." : null);
-    setLoadingReal(false);
-  }, [isStudioWallet, studioConfig.address]);
+  }, [studio]);
 
   useEffect(() => {
     void loadRealOrders();
@@ -475,26 +388,29 @@ export function StudioQueuePage(props: WorkspaceProps) {
     };
   }, [loadRealOrders]);
 
-  async function handleStudioAction(orderKeyHex: string, kind: "approve" | "decline") {
+  async function handleStudioAction(order: OrderRow, kind: "approve" | "decline") {
     setActionError(null);
     setActionStatus(null);
-    if (!props.freighterAddress || !isStudioWallet) {
-      setActionError("Connect the studio wallet to approve orders.");
-      return;
-    }
+    if (!studio) return;
     if (props.freighterSession && !props.freighterSession.isTestnet) {
       setActionError("Switch your Stellar wallet to Testnet before approving or declining orders.");
       return;
     }
 
-    setBusyKey(orderKeyHex);
+    setBusyKey(order.id);
     setActionStatus("Waiting for wallet…");
     try {
-      const txHash =
-        kind === "approve"
-          ? await approveEscrowOrder(orderKeyHex, props.freighterAddress)
-          : await declineEscrowOrder(orderKeyHex, props.freighterAddress);
-      saveLocalEscrowRecord({ orderKeyHex, resolveTxHash: txHash });
+      if (order.kind === "crosschain") {
+        const client = crossChainSignedBy(studio);
+        const { txHash } = await client[kind](order.orderKey);
+        if (kind === "decline") saveCrossChainRecord({ orderKey: order.orderKey, refundTx: txHash });
+      } else {
+        const act = kind === "approve" ? approveEscrowOrder : declineEscrowOrder;
+        saveLocalEscrowRecord({
+          orderKeyHex: order.orderKey,
+          resolveTxHash: await act(order.orderKey, studio),
+        });
+      }
       setActionStatus(null);
       await loadRealOrders();
     } catch (e) {
@@ -505,9 +421,11 @@ export function StudioQueuePage(props: WorkspaceProps) {
     }
   }
 
+  const checkoutPath = studio && !isOfficial ? `/@studio?studio=${studio}` : "/@studio";
+
   async function copyShareLink() {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/@studio`);
+      await navigator.clipboard.writeText(`${window.location.origin}${checkoutPath}`);
       setCopiedLink(true);
       window.setTimeout(() => setCopiedLink(false), 1800);
     } catch {
@@ -531,13 +449,15 @@ export function StudioQueuePage(props: WorkspaceProps) {
         />
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16, marginBottom: 24 }}>
           <div>
-            <span className="gr-eyebrow gr-eyebrow-copper">Studio workspace · @studio</span>
+            <span className="gr-eyebrow gr-eyebrow-copper">
+              Studio workspace · {studio && !isOfficial ? "test studio" : "@studio"}
+            </span>
             <h1 className="gr-display gr-display-md" style={{ marginTop: 6 }}>Approval queue</h1>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="gr-btn-copper" onClick={copyShareLink}>
               {copiedLink ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
-              {copiedLink ? "Copied /@studio link" : "Copy checkout link"}
+              {copiedLink ? "Copied" : "Copy checkout link"}
             </button>
           </div>
         </div>
@@ -545,9 +465,9 @@ export function StudioQueuePage(props: WorkspaceProps) {
         <div className="gr-plate" data-level="1" style={{ padding: 20, marginBottom: 24 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
             <h2 style={{ margin: 0, fontSize: 15, fontWeight: 500 }}>
-              Real orders (Stellar Testnet escrow)
+              Real orders
             </h2>
-            {isStudioWallet && (
+            {studio && (
               <button
                 type="button"
                 className="gr-btn-ghost"
@@ -561,32 +481,12 @@ export function StudioQueuePage(props: WorkspaceProps) {
             )}
           </div>
 
-          {!studioConfig.address ? (
-            <div
-              role="alert"
-              style={{
-                padding: "10px 12px",
-                border: "1px solid #8a4b3f",
-                background: "#1c1311",
-                color: "#f4cfc5",
-                fontSize: 13,
-              }}
-            >
-              <strong>Can&rsquo;t check right now.</strong> {studioConfig.reason}
-            </div>
-          ) : !isStudioWallet ? (
+          {!studio ? (
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-              <div>
-                <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink)" }}>
-                  Connect the studio wallet to approve orders.
-                </p>
-                {props.freighterAddress && (
-                  <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--ink-muted)" }}>
-                    Connected wallet <span className="gr-mono">{shortAddr(props.freighterAddress)}</span> does not match{" "}
-                    <span className="gr-mono">{shortAddr(studioConfig.address)}</span>.
-                  </p>
-                )}
-              </div>
+              <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink)", maxWidth: "52ch" }}>
+                Connect a Stellar wallet to see orders waiting for its answer. Just trying it? Any
+                testnet wallet can be a studio: connect one here, then pay it from another.
+              </p>
               <button type="button" className="gr-btn-copper" onClick={props.onConnectFreighter}>
                 Connect Stellar wallet
               </button>
@@ -625,9 +525,20 @@ export function StudioQueuePage(props: WorkspaceProps) {
                 </div>
               )}
 
+              {!isOfficial && (
+                <p style={{ margin: "0 0 14px", fontSize: 13.5, color: "var(--ink-muted)" }}>
+                  <strong style={{ color: "var(--ink)" }}>You&rsquo;re a test studio.</strong> This wallet
+                  isn&rsquo;t the official @studio, but you can approve or decline anything paid to it.{" "}
+                  <Link to={checkoutPath} onNavigate={props.onNavigate} className="gr-inline-link">
+                    Open your checkout
+                  </Link>{" "}
+                  and pay from a different wallet.
+                </p>
+              )}
+
               {loadingReal && realOrders.length === 0 ? (
                 <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)" }}>
-                  Checking Stellar Testnet for escrow orders…
+                  Checking Stellar for your orders…
                 </p>
               ) : realError && realOrders.length === 0 ? (
                 <div
@@ -644,8 +555,7 @@ export function StudioQueuePage(props: WorkspaceProps) {
                 </div>
               ) : realOrders.length === 0 ? (
                 <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)" }}>
-                  No real escrow orders found yet for studio{" "}
-                  <span className="gr-mono">{shortAddr(studioConfig.address)}</span>.
+                  No orders for <span className="gr-mono">{shortAddr(studio)}</span> in the last day.
                 </p>
               ) : (
                 <>
@@ -655,38 +565,32 @@ export function StudioQueuePage(props: WorkspaceProps) {
                     </p>
                   )}
                   {realOrders.map((o) => {
-                    const isBusy = busyKey === o.orderKeyHex;
-                    const Icon =
-                      o.status === "approved"
-                        ? IdentificationBadgeIcon
-                        : o.status === "escrowed"
-                          ? HourglassIcon
-                          : WarningOctagonIcon;
+                    const isBusy = busyKey === o.id;
+                    const Icon = orderIcon(o);
+                    const canDecide = o.status === "held" && Date.now() / 1000 <= o.deadline;
                     return (
-                      <div key={o.orderKeyHex} className="gr-aud-row gr-queue-row">
+                      <div key={o.id} className="gr-aud-row gr-queue-row">
                         <div className="gr-queue-details">
-                          <div className="gr-mono" style={{ fontSize: 13.5 }}>
-                            esc_{o.orderKeyHex.slice(0, 10)}…{o.orderKeyHex.slice(-6)}
-                          </div>
+                          <div className="gr-mono" style={{ fontSize: 13.5 }}>{shortOrder(o)}</div>
                           <div style={{ fontSize: 12.5, color: "var(--ink-muted)", wordBreak: "break-word" }}>
-                            10 USDC · Buyer {shortAddr(o.payer)}
+                            10 USDC from {o.paidFrom} · Buyer {shortAddr(o.buyer)}
                           </div>
                         </div>
                         <div className="gr-queue-status">
-                          <span className="gr-state" data-state={escrowBadge(o)}>
+                          <span className="gr-state" data-state={badge(o)}>
                             <Icon size={15} aria-hidden="true" />
-                            {studioEscrowLabel(o)}
+                            {studioLabel(o)}
                           </span>
                         </div>
                         <div className="gr-queue-actions">
-                          {o.status === "escrowed" && (
+                          {canDecide && (
                             <>
                               <button
                                 type="button"
                                 className="gr-btn-copper"
                                 style={{ padding: "6px 12px", fontSize: 12.5 }}
                                 disabled={Boolean(busyKey)}
-                                onClick={() => void handleStudioAction(o.orderKeyHex, "approve")}
+                                onClick={() => void handleStudioAction(o, "approve")}
                               >
                                 {isBusy ? "Waiting for wallet…" : "Approve"}
                               </button>
@@ -695,14 +599,14 @@ export function StudioQueuePage(props: WorkspaceProps) {
                                 className="gr-btn-ghost"
                                 style={{ padding: "6px 10px", fontSize: 12.5 }}
                                 disabled={Boolean(busyKey)}
-                                onClick={() => void handleStudioAction(o.orderKeyHex, "decline")}
+                                onClick={() => void handleStudioAction(o, "decline")}
                               >
                                 Decline
                               </button>
                             </>
                           )}
                           <Link
-                            to={`/r/esc_${o.orderKeyHex}`}
+                            to={`/r/${o.id}`}
                             onNavigate={props.onNavigate}
                             className="gr-btn-ghost"
                             style={{ padding: "6px 10px", fontSize: 12.5 }}

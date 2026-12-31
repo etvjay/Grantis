@@ -13,6 +13,7 @@
     "@fontsource-variable/newsreader": "^6.0.0",
     "@fontsource/instrument-serif": "^6.0.0",
     "@grantis-stellar/protocol": "workspace:*",
+    "@grantis-stellar/sdk": "workspace:*",
     "@phosphor-icons/react": "2.1.10",
     "@privy-io/react-auth": "3.54.0",
     "@stellar/freighter-api": "^6.0.2",

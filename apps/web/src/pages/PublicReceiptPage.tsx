@@ -18,16 +18,17 @@ import {
 import { BrandMark, RouteBreadcrumbs } from "../components/AppHeader";
 import { QrPassCard, type LiveAccessState } from "../components/QrPassCard";
 import { Link } from "../routing/router";
+import { CROSS_CHAIN_PREFIX } from "../state/crossChainStore";
+import { CrossChainReceiptPage } from "./CrossChainReceiptPage";
 import {
   ESCROW_CONTRACT_ID,
   getEscrowOrder,
   getEscrowOrderTxHashes,
   getEscrowPass,
-  refundExpiredEscrowOrder,
   type EscrowOrderTxHashes,
   type EscrowOrderView,
 } from "../wallets/escrowClient";
-import type { FreighterSession } from "../wallets/freighterWallet";
+import { sendOverdueRefund } from "../wallets/courier";
 import {
   ESCROW_KEY_HEX_RE,
   KNOWN_ESCROW_TX_HASHES,
@@ -229,15 +230,11 @@ export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps
 interface PublicReceiptPageProps {
   orderId: string;
   onNavigate: (to: string) => void;
-  freighterSession?: FreighterSession | null;
-  onConnectFreighter?: () => void;
 }
 
 function EscrowReceiptPage({
   orderId,
   onNavigate,
-  freighterSession,
-  onConnectFreighter,
 }: PublicReceiptPageProps) {
   const escrowKeyHex = orderId.slice(4);
   const isValidKey = ESCROW_KEY_HEX_RE.test(escrowKeyHex);
@@ -413,21 +410,10 @@ function EscrowReceiptPage({
 
   async function handleClaimRefund() {
     setActionError(null);
-    setActionMessage(null);
-    if (!freighterSession) {
-      onConnectFreighter?.();
-      setActionMessage("Connect your Stellar Testnet wallet, then click Claim refund again.");
-      return;
-    }
-    if (!freighterSession.isTestnet) {
-      setActionError("Switch your Stellar wallet to Testnet before claiming a refund.");
-      return;
-    }
-
     setClaimingRefund(true);
-    setActionMessage("Waiting for wallet…");
+    setActionMessage("Sending the refund. This needs no wallet…");
     try {
-      const txHash = await refundExpiredEscrowOrder(escrowKeyHex, freighterSession.address);
+      const { txHash } = await sendOverdueRefund("stellar", escrowKeyHex);
       saveLocalEscrowRecord({ orderKeyHex: escrowKeyHex, resolveTxHash: txHash });
       setLocalVersion((v) => v + 1);
       setActionMessage(null);
@@ -488,7 +474,7 @@ function EscrowReceiptPage({
         setNotFound(false);
         setReadError(null);
         setInvalidOrder(true);
-        return { kind: "unavailable", reason: "This is not a valid @studio order" };
+        return { kind: "unavailable", reason: "This isn’t a Grantis pass order" };
       }
       let pass: { active: boolean; expiresAt: number } | null = null;
       if (ord.status === "approved") {
@@ -712,11 +698,11 @@ function EscrowReceiptPage({
               </span>
             </div>
             <h1 className="gr-display gr-display-md" style={{ marginBottom: 10 }}>
-              This is not a valid @studio order
+              This isn&rsquo;t a Grantis pass order
             </h1>
             <p className="gr-lead" style={{ fontSize: 14, marginBottom: 18 }}>
-              Order <span className="gr-mono">{shortId}</span> does not match the @studio address,
-              Stellar Testnet USDC token, or exact 10 USDC amount.
+              Order <span className="gr-mono">{shortId}</span> wasn&rsquo;t paid with exactly 10
+              Circle test USDC, so we don&rsquo;t show it as a studio pass.
             </p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
               <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-copper">
@@ -803,7 +789,7 @@ function EscrowReceiptPage({
             <QrPassCard
               key={`${orderId}-${cardStatus}-${escrowOrder.status === "refunded" ? (isExpiredRefund ? "expired" : "declined") : "none"}`}
               orderId={orderId}
-              handle="studio"
+              handle={escrowOrder.studio === studioConfig.address ? "studio" : "test-studio"}
               buyerWallet={escrowOrder.beneficiary}
               status={cardStatus}
               refundKind={
@@ -827,7 +813,9 @@ function EscrowReceiptPage({
 
             <div className="gr-plate" data-level="2" style={{ padding: 28, marginTop: 18 }}>
               <div className="gr-demo-banner">
-                Live escrow order · read directly from Stellar Testnet
+                {escrowOrder.studio === studioConfig.address
+                  ? "Live escrow order · read directly from Stellar Testnet"
+                  : "Test studio · this payment is for a wallet other than the official @studio"}
               </div>
 
               <div
@@ -919,7 +907,7 @@ function EscrowReceiptPage({
                     disabled={claimingRefund}
                     onClick={() => void handleClaimRefund()}
                   >
-                    {claimingRefund ? "Waiting for wallet…" : "Claim refund"}
+                    {claimingRefund ? "Sending…" : "Send the refund"}
                   </button>
                 )}
                 <button
@@ -1040,6 +1028,9 @@ function EscrowReceiptPage({
 }
 
 export function PublicReceiptPage(props: PublicReceiptPageProps) {
+  if (props.orderId.startsWith(CROSS_CHAIN_PREFIX)) {
+    return <CrossChainReceiptPage orderId={props.orderId} onNavigate={props.onNavigate} />;
+  }
   if (props.orderId.startsWith("esc_")) {
     return <EscrowReceiptPage {...props} />;
   }

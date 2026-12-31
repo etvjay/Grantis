@@ -1,7 +1,7 @@
 {
   "name": "@grantis-stellar/sdk",
   "version": "0.1.2",
-  "description": "Unified Grantis TypeScript SDK for merchant workflows, cross-chain CCTP V2 + Axelar settlement, PQC attestations, and Groth16 ZK eligibility proofs.",
+  "description": "Hold a USDC payment on Stellar until the seller says yes. Escrow for payments from Stellar, Avalanche, Base and Ethereum testnets, access passes, and the Grantis HTTP API.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -32,6 +32,10 @@
     "./user": {
       "types": "./dist/user.d.ts",
       "default": "./dist/user.js"
+    },
+    "./escrow": {
+      "types": "./dist/escrow/index.d.ts",
+      "default": "./dist/escrow/index.js"
     }
   },
   "scripts": {
@@ -39,7 +43,9 @@
     "test": "pnpm build && node --test dist/**/*.test.js"
   },
   "dependencies": {
-    "@grantis-stellar/protocol": "workspace:*"
+    "@grantis-stellar/protocol": "workspace:*",
+    "@stellar/stellar-sdk": "^14.2.0",
+    "viem": "^2.31.0"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
