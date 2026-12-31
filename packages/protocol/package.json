@@ -1,6 +1,6 @@
 {
   "name": "@grantis-stellar/protocol",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Shared Grantis protocol types, CCTP V2/Axelar codecs, PQC hybrid ML-DSA-65 attestations, and Groth16 ZK verifier adapters.",
   "license": "MIT",
   "repository": {

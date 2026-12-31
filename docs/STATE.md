@@ -1,7 +1,7 @@
 # Grantis — Unified Concept, Story & Current State
 
-**Last saved:** 2026-12-27
-**Repo:** [`etvjay/Grantis`](https://github.com/etvjay/Grantis) (**main**, currently private; switch to public before Dec 29, 2026 at 20:00 UTC)
+**Last saved:** 2026-12-31
+**Repo:** [`etvjay/Grantis`](https://github.com/etvjay/Grantis) (**main**; must be public before the Jan 1, 2027 17:00 UTC submission deadline)
 **Hackathon:** Stellar Hacks: Full Orbit — *The '26 Mixtape* ("Stellar got connected": Circle CCTP V2 + Axelar GMP)
 **Core invariant:** **Paid is not granted.** Payment completion and fulfillment completion are separate facts tied to one order and one reopenable receipt.
 
@@ -106,7 +106,7 @@ Promised: one 30-day pass for the student  ·  Seat price: 10
 - **V4 — Proven live on Neon Postgres (`migrations/007_v4_payout_rules.sql`, 13 tables):** Atomic `SELECT ... FOR UPDATE` enforcement of `3 USDC/order`, `30 USDC/day` cap, expiry, and revocation. Sales #1–#10 allowed; **sale #11 blocked (`daily_cap_exceeded` → `manual_approval`)**; retry #10 idempotent. See [`docs/v4-delegation-cap-proof.md`](v4-delegation-cap-proof.md).
 - **V5 — Run or Refund (live Soroban escrow):** Deployed at `CCUCYINDTIPGBZGIBVFYL7ZK24DDXMYERENOPYPQHI3CGFHVPGERUVBG` (`contracts/stellar-workshop-escrow`, **2/2** Cargo tests for both Run & Refund paths + live Testnet `BeforeCutoff`/`NotCanceled` proofs). See [`docs/v2-contract-deployments.md`](v2-contract-deployments.md).
 - **V6 — Sponsored Seats (live Soroban escrow):** Deployed at `CDUGUE2KBMY55656WJOT4RFEH3ZCSWQI3YNNDI4J7NUMQZBNILM3P4QO` (`contracts/stellar-sponsored-seat`, **2/2** Cargo tests for `5+5=10` completion, nullifier uniqueness, cancel `5` student / `5` sponsor restoration, and zero-balance conservation; ZK verifier adapter is a future step). See [`docs/v2-contract-deployments.md`](v2-contract-deployments.md).
-- **Before Dec 29, 2026 at 20:00 UTC:**
+- **Before Jan 1, 2027 at 17:00 UTC:**
   1. Have an independent `@pilot` operator resolve a paid-but-pending order unaided and record their answer (*"Would you use this instead of what you do today?"*).
   2. Switch [`etvjay/Grantis`](https://github.com/etvjay/Grantis) to **Public** and submit repo URL, `README.md`, contract IDs, and tx hashes.
   3. Optional: record short walkthrough video (Checkout → paid-but-pending Receipt → Studio Queue → active Fuji pass).

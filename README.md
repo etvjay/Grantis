@@ -123,7 +123,7 @@ Requires **Node.js 22+** and **pnpm 12.30.1** (pinned in `package.json`).
 
 4. **Run automated test suites:**
    ```bash
-   pnpm test:all   # protocol (15) + sdk (1) + api (11) + workers (6) + web (8) + web build
+   pnpm test:all   # protocol (15) + sdk (2) + api (11) + workers (6) + web (8) + web build
    cd contracts/avalanche-pass && forge test -vv
    for dir in stellar-escrow-router stellar-multichain-router stellar-router \
               stellar-payout-policy stellar-workshop-escrow stellar-sponsored-seat \
@@ -147,7 +147,7 @@ Requires **Node.js 22+** and **pnpm 12.30.1** (pinned in `package.json`).
 | Real Circom 2.2.2 BN254 Groth16 ZK proof | Soroban Testnet | Verified ([tx `f76bb22a…91f4`](https://stellar.expert/explorer/testnet/tx/f76bb22a5bd70d8bfaf3ad73baaac6f9ddf275dc8ff88470e6031e5581bd91f4)); replay `#4` & bad root `#3` revert |
 | Sponsored-seat & cohort cancellation (`2 + 2 = 4`) | Stellar Testnet only | `2` student + `2` sponsor restored, contract balance `0` ([tx `6711ecaf…d91a`](https://stellar.expert/explorer/testnet/tx/6711ecafd705184af1313ddbb321d0cc058047bae08de554e0d87c7070c9d91a)) |
 | Fail-closed access reads & operator auth | API | `HTTP 503 access_unavailable` on RPC failure; operator routes reject by default without `OPERATOR_API_TOKEN` |
-| Automated tests (`pnpm test:all`) | Local CI | **protocol 15/15 · sdk 1/1 · api 11/11 · workers 6/6 · web 8/8 · web build passed** |
+| Automated tests (`pnpm test:all`) | Local CI | **protocol 15/15 · sdk 2/2 · api 11/11 · workers 6/6 · web 8/8 · web build passed** |
 
 ---
 
