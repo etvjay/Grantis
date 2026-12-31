@@ -53,7 +53,7 @@ Full deployment & live on-chain V4 proof details: [`docs/v2-contract-deployments
 ## 3. Repository Code Checkpoint (`main` at `97ee075`+)
 
 - `packages/protocol`: **15/15** tests passed (unit math, `M`-address, CCTP V2 codec, ABI grant payload, outbound helper, `SUPPORT_MATRIX` with Fuji, Sepolia, and Base Sepolia all `live_testnet`).
-- `packages/sdk`: **1/1** test passed.
+- `packages/sdk`: **2/2** tests passed.
 - `services/api`: **11/11** tests passed (orders, unpaid guard, live Fuji access `503` guard, SIWE auth, `OPERATOR_API_TOKEN` guard, members-only SIWE gate, delegation policy evaluator, SEP-2 federation, Ed25519 private membership credentials).
 - `services/workers`: **6/6** tests passed (two-track E2E, strict SAC/deadline verifier, real ledger `6425048` XDR map decoder, Iris poller).
 - `apps/web`: **8/8** tests passed, and the production build passed.

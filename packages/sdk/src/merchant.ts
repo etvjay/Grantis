@@ -59,7 +59,7 @@ export function createMerchantClient(input: GrantisClientOptions | HttpClient): 
       if (params?.grantStatus) qs.set("grantStatus", params.grantStatus);
       if (params?.merchantHandle) qs.set("merchantHandle", params.merchantHandle);
       const suffix = qs.toString() ? `?${qs.toString()}` : "";
-      return http.request("GET", `/v1/orders${suffix}`);
+      return http.request("GET", `/v1/orders${suffix}`, { auth: "operator" });
     },
     getApprovalChallenge: (orderId) =>
       http.request("POST", `/v1/orders/${encodeURIComponent(orderId)}/approval-challenge`, { auth: "operator" }),
