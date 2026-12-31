@@ -494,7 +494,8 @@ html.lg-locked {
 
 .lg-headline {
   margin: 0;
-  font: 400 clamp(2.65rem, 4.9vw, 4.5rem) / 1.02 var(--gr-serif);
+  /* Any bigger and the second line breaks in two on screens wider than a laptop. */
+  font: 400 clamp(2.65rem, 4.9vw, 4.35rem) / 1.02 var(--gr-serif);
   font-variation-settings: "opsz" 72;
   letter-spacing: -0.035em;
   color: var(--gr-display-ink);
