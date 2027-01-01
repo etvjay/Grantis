@@ -191,6 +191,15 @@ export async function waitForEvmReceipt(txHash: `0x${string}`, timeoutMs = 180_0
   throw new Error("It’s still confirming. Wait a minute, then try again.");
 }
 
+/** Asks a wallet to sign a payment for someone else to send. Costs nothing and moves nothing yet. */
+export async function signEvmPayment(address: string, chainKey: EvmChainKey, toSign: object): Promise<`0x${string}`> {
+  const eth = getEthereumProvider();
+  if (!eth) throw new Error("Connect that wallet first.");
+  // Wallets only sign for the network they're on.
+  await switchEvmChain(chainKey);
+  return (await eth.request({ method: "eth_signTypedData_v4", params: [address, JSON.stringify(toSign)] })) as `0x${string}`;
+}
+
 /** Asks a wallet to sign some words. Moves no money and costs nothing. */
 export async function signEvmMessage(address: string, message: string): Promise<string> {
   const eth = getEthereumProvider();

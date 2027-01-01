@@ -1,6 +1,8 @@
 import type { FeeSponsor, SponsoredSend } from "../escrow/soroban.js";
 import { GRANTIS_API_URL } from "../escrow/receipts.js";
+import type { Hex, SourceChain } from "../escrow/circle.js";
 import { orderCode } from "./entry.js";
+import type { SignedPayment } from "./till.js";
 
 /** What a buyer does on Stellar. Grantis offers to pay the network fee for these on testnet. */
 export const SPONSORED_METHODS: ReadonlySet<string> = new Set([
@@ -58,4 +60,34 @@ export type RefundDrop =
 export async function deliverRefund(orderId: number, options: ApiOptions = {}): Promise<RefundDrop> {
   const { ok, body } = await post("/v1/gasless/refund", { order: orderCode(orderId) }, options);
   return ok ? (body as unknown as RefundDrop) : { state: "unavailable" };
+}
+
+export type SentPayment =
+  /** On its way. Follow it like any payment from that chain. */
+  | { state: "sent"; txHash: string }
+  /** Grantis won't pay for this one, and hasn't sent it. Nothing left the wallet. */
+  | { state: "refused"; why: string };
+
+/**
+ * Has Grantis send a payment its buyer signed, and pay the gas. If this throws, the payment may or
+ * may not have gone, so send the very same one again. It can only ever be taken once.
+ */
+export async function paySigned(payment: SignedPayment, signature: Hex, options: ApiOptions = {}): Promise<SentPayment> {
+  const answer = await post("/v1/gasless/pay", { payment, signature }, options).catch(() => null);
+  if (answer?.ok) return answer.body as unknown as SentPayment;
+  if (answer?.body.sent === false) return { state: "refused", why: String(answer.body.error) };
+  throw new Error("We couldn't tell whether that went through. Try again, and you won't be charged twice.");
+}
+
+export type OpenedOrder =
+  /** Circle hasn't signed the payment yet. Ask again in a few seconds. */
+  | { state: "waiting" }
+  | { state: "opened"; order: string }
+  /** Grantis can't bring this one in. Anyone can, with `open`. */
+  | { state: "unavailable" };
+
+/** Asks Grantis to bring a payment from another chain into its order on Stellar. */
+export async function openPaid(chain: SourceChain, payTxHash: string, options: ApiOptions = {}): Promise<OpenedOrder> {
+  const { ok, body } = await post("/v1/gasless/open", { chain, txHash: payTxHash }, options);
+  return ok ? (body as unknown as OpenedOrder) : { state: "unavailable" };
 }

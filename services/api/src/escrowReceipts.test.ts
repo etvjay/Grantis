@@ -8,7 +8,7 @@ import {
   type EscrowOrder,
   type SignedEscrowReceipt,
 } from "@grantis-stellar/sdk/escrow";
-import { orderNumber, type StudioOrder } from "@grantis-stellar/sdk/studio";
+import { PREVIOUS_STUDIO_CONTRACT_ID, orderNumber, type StudioOrder } from "@grantis-stellar/sdk/studio";
 import { createApiServer, type ApiConfig } from "./app.js";
 import { factsToSign } from "./escrowReceipts.js";
 import { OrderStore } from "./store.js";
@@ -44,6 +44,7 @@ test("only a real USDC order that Stellar confirms gets signed", async () => {
 test("a studio's order gets a receipt under its eight-letter code", async () => {
   const code = "NCYWFGDS";
   const order: StudioOrder = {
+    contract: PREVIOUS_STUDIO_CONTRACT_ID,
     id: orderNumber(code)!,
     passId: 237620547,
     version: 1,
@@ -73,8 +74,8 @@ test("a studio's order gets a receipt under its eight-letter code", async () => 
   const { facts } = found;
   // The pass belongs to one wallet and the money came from another, so say which is which.
   assert.deepEqual(
-    [facts.receiptId, facts.buyer, facts.paidFrom, facts.amount, facts.status, facts.resolvedAt, facts.readAt],
-    [`order_${code}`, ORDER.payer, "base-sepolia", "100037000", "approved", 1801385478, 7],
+    [facts.contract, facts.receiptId, facts.buyer, facts.paidFrom, facts.amount, facts.status, facts.resolvedAt, facts.readAt],
+    [PREVIOUS_STUDIO_CONTRACT_ID, `order_${code}`, ORDER.payer, "base-sepolia", "100037000", "approved", 1801385478, 7],
   );
   for (const id of ["order_ncywfgds", "order_NCYWFGD", "order_NCYWFGDU", "order_NCYW-FGDS"]) {
     assert.equal((await factsToSign(id, () => assert.fail("must not reach Stellar"))).status, 400, id);

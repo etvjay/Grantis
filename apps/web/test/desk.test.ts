@@ -12,7 +12,7 @@ import { normalizeLegacyPath, parseRoute } from "../src/routing/router.ts";
 const NOW = 1_800_000_000;
 const TERMS: PassTerms = { title: "Cohort", about: "", includes: [], price: "10", days: 30, visits: 0, places: 0, minPeople: 0, joinBy: 0, startsAt: 0, shares: [] };
 const order = (o: Partial<StudioOrder> = {}): StudioOrder => ({
-  id: 1, passId: 7, version: 1, terms: TERMS, studio: "GSTUDIO", payer: { kind: "stellar", address: "GMAYA", chain: null, chainKey: null },
+  contract: "CSTUDIO", id: 1, passId: 7, version: 1, terms: TERMS, studio: "GSTUDIO", payer: { kind: "stellar", address: "GMAYA", chain: null, chainKey: null },
   holder: { kind: "stellar", address: "GMAYA" }, paid: usdcUnits("10"), sponsored: 0n, cuts: [], status: "held", reason: null, given: false,
   openedAt: NOW - 3_600, answerBy: NOW + 23 * 3_600, closedAt: 0, closedBy: null, beginsAt: 0, expiresAt: 0, visited: 0, lastVisit: 0, ...o,
 });

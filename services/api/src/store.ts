@@ -66,10 +66,17 @@ export interface ListOrdersFilter {
 /** One thing the gas wallet is asked to pay for, and the most it may do in a day. */
 export interface GasUse {
   who: string;
-  kind: "stellar" | "refund";
+  kind: "stellar" | "refund" | "pay" | "open";
   cost: number;
   mostUses: number;
   mostSpent: number;
+}
+
+/** A signed payment we sent, until it becomes an order on Stellar. */
+export interface Travel {
+  chain: string;
+  nonce: string;
+  txHash: string;
 }
 
 export class OrderStore {
@@ -90,6 +97,15 @@ export class OrderStore {
         uses INTEGER NOT NULL,
         spent INTEGER NOT NULL,
         PRIMARY KEY (day, who, kind)
+      );
+
+      CREATE TABLE IF NOT EXISTS gas_travel (
+        chain TEXT NOT NULL,
+        nonce TEXT NOT NULL,
+        tx_hash TEXT NOT NULL,
+        order_code TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (chain, nonce)
       );
 
       CREATE TABLE IF NOT EXISTS orders (
@@ -156,6 +172,35 @@ export class OrderStore {
 
   forgetGas(): void {
     this.db.exec("DELETE FROM gas_use WHERE day < date('now', '-30 days')");
+    this.db.exec("DELETE FROM gas_travel WHERE created_at < datetime('now', '-30 days')");
+  }
+
+  getTravel(chain: string, nonce: string): string | null {
+    const row = this.db.prepare("SELECT tx_hash FROM gas_travel WHERE chain = ? AND nonce = ?").get(chain, nonce);
+    return row ? String(row.tx_hash) : null;
+  }
+
+  saveTravel({ chain, nonce, txHash }: Travel): void {
+    this.db
+      .prepare(
+        `INSERT INTO gas_travel (chain, nonce, tx_hash) VALUES (?, ?, ?)
+         ON CONFLICT (chain, nonce) DO UPDATE SET tx_hash = excluded.tx_hash, created_at = datetime('now')`
+      )
+      .run(chain, nonce, txHash);
+  }
+
+  /** Recent payments that haven't become orders yet, oldest first. */
+  listTravels(): Travel[] {
+    return this.db
+      .prepare(
+        `SELECT chain, nonce, tx_hash AS txHash FROM gas_travel
+         WHERE order_code IS NULL AND created_at > datetime('now', '-2 days') ORDER BY created_at LIMIT 20`
+      )
+      .all() as unknown as Travel[];
+  }
+
+  endTravel(chain: string, txHash: string, order: string): void {
+    this.db.prepare("UPDATE gas_travel SET order_code = ? WHERE chain = ? AND tx_hash = ?").run(order, chain, txHash);
   }
 
   nextInvoiceTag(): bigint {

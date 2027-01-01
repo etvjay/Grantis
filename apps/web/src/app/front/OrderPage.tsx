@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react";
-import { orderCode, type Person, type RefundDelivery, type Studio, type StudioOrder, type StudioPass } from "@grantis-stellar/sdk/studio";
+import { STUDIO_CONTRACT_ID, orderCode, type Person, type RefundDelivery, type Studio, type StudioOrder, type StudioPass } from "@grantis-stellar/sdk/studio";
 import { SignatureCheck } from "../../components/SignatureCheck";
 import { Link } from "../../routing/router";
 import { connectEvmWallet, sendEvmCall, waitForEvmReceipt } from "../../wallets/evmWallet";
 import { courierClient } from "../desk/courier";
-import { problemText, reader } from "../desk/client";
+import { findOrder, problemText } from "../desk/client";
 import { bringRefundHome } from "../desk/gasless";
 import { useDesk } from "../desk/Desk";
 import { CHANGED } from "../desk/sample";
@@ -27,16 +27,17 @@ interface View {
 const EXPLORER = "https://stellar.expert/explorer/testnet/tx/";
 
 async function read(id: number): Promise<View | null> {
-  const order = await reader.getOrder(id);
-  if (!order) return null;
+  const found = await findOrder(id);
+  if (!found) return null;
+  const { order, on } = found;
   const [studio, pass, person, hashes] = await Promise.all([
-    reader.getStudio(order.studio),
-    order.passId ? reader.getPass(order.passId) : null,
-    reader.getPerson(order.holder.address),
-    reader.getTransactions(order).catch(() => ({ visits: [] })) as Promise<View["hashes"]>,
+    on.getStudio(order.studio),
+    order.passId ? on.getPass(order.passId) : null,
+    on.getPerson(order.holder.address),
+    on.getTransactions(order).catch(() => ({ visits: [] })) as Promise<View["hashes"]>,
   ]);
   const { chainKey } = order.payer;
-  const refund = chainKey && hashes.refund ? await reader.getRefund(chainKey, hashes.refund).catch(() => null) : null;
+  const refund = chainKey && hashes.refund ? await on.getRefund(chainKey, hashes.refund).catch(() => null) : null;
   return { order, studio, pass, person, hashes, refund };
 }
 
@@ -108,10 +109,12 @@ export function OrderPage({ id }: { id: number }) {
 
   const { order, studio, pass, person, hashes, refund } = view;
   const place = studio?.title ?? shortWallet(order.studio);
-  const forMe = wallet.includes(order.holder.address);
+  /** Nobody can answer these in the app any more, or come in with them. The money is still safe. */
+  const old = order.contract !== STUDIO_CONTRACT_ID;
+  const forMe = !old && wallet.includes(order.holder.address);
   const paidByMe = wallet.includes(order.payer.address);
-  const studioHere = wallets.testWallets.includes(order.studio) && me !== order.studio;
-  const helper = mine.data?.work.find((w) => w.studio === order.studio && canApprove(w));
+  const studioHere = !old && wallets.testWallets.includes(order.studio) && me !== order.studio;
+  const helper = !old && mine.data?.work.find((w) => w.studio === order.studio && canApprove(w));
   const due = canSendBack(order, pass ?? undefined, now);
   const missing = needsPeople(order, pass ?? undefined);
   const active = isActive(order, now);
@@ -200,7 +203,7 @@ export function OrderPage({ id }: { id: number }) {
                 Answer it as the studio
               </button>
             )}
-            {order.status === "held" && !due && me === order.studio && (
+            {order.status === "held" && !due && !old && me === order.studio && (
               <Link to={`/app/studio/orders/${code}`} onNavigate={go} className="lg-btn lg-btn-gold">
                 Answer it
               </Link>
@@ -214,7 +217,7 @@ export function OrderPage({ id }: { id: number }) {
               <button type="button" className="lg-btn lg-btn-gold" data-quiet disabled={collecting !== null} onClick={() => {
                 setCollecting("Sending it back…");
                 setProblem(null);
-                void courierClient()
+                void courierClient(order.contract)
                   .then((c) => c.refund(order.id))
                   .then(refresh, (error) => setProblem(problemText(error)))
                   .finally(() => setCollecting(null));

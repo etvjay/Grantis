@@ -1192,12 +1192,23 @@ function resolveAttestationSourceChain(cctpMessageHex: string | null): string {
 
       if (req.method === "GET" && path === "/v1/gasless") {
         // Public addresses, so anyone can check this wallet holds gas money and no USDC.
-        sendJson(res, 200, { wallets: gas.wallets });
+        sendJson(res, 200, { wallets: gas.wallets, payments: await gas.payments() });
         return;
       }
       if (req.method === "POST" && (path === "/v1/gasless/stellar" || path === "/v1/gasless/refund")) {
         const body = await readJsonBody(req);
         const answer = path.endsWith("stellar") ? await gas.sponsor(body.transaction) : await gas.refund(body.order);
+        sendJson(res, answer.status, answer.status === 200 ? answer.body : { error: answer.error });
+        return;
+      }
+      if (req.method === "POST" && path === "/v1/gasless/pay") {
+        const answer = await gas.pay(await readJsonBody(req));
+        const { status } = answer;
+        sendJson(res, status, answer.status === 200 ? answer.body : { error: answer.error, sent: answer.sent });
+        return;
+      }
+      if (req.method === "POST" && path === "/v1/gasless/open") {
+        const answer = await gas.open(await readJsonBody(req));
         sendJson(res, answer.status, answer.status === 200 ? answer.body : { error: answer.error });
         return;
       }

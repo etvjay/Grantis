@@ -13,7 +13,7 @@ A pass isn't a token or an NFT. It can't be sold, sent or copied, because it's a
 ```ts run=studioOrder
 import { createStudioClient, orderNumber } from "@grantis-stellar/sdk/studio";
 
-await createStudioClient().getOrder(orderNumber("NCYW-FGDS")!);
+await createStudioClient().getOrder(orderNumber("9NQF-ZNRD")!);
 ```
 
 | | |

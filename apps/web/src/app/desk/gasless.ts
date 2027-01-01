@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { GRANTIS_API_URL } from "@grantis-stellar/sdk/escrow";
-import { deliverRefund, grantisPaysFees } from "@grantis-stellar/sdk/studio";
+import { deliverRefund, grantisPaysFees, openPaid, paySigned, type SignedPayment, type SourceChain } from "@grantis-stellar/sdk/studio";
 
 const own = (import.meta.env.VITE_API_BASE_URL ?? "").trim();
 /** The public Grantis API, unless this copy of the site uses another. */
@@ -8,6 +8,16 @@ const api = own ? { apiUrl: own } : {};
 
 /** Pays a buyer's Stellar network fee. If it can't, their own wallet does. */
 export const feeSponsor = grantisPaysFees(api);
+
+/** Sends a payment the buyer has signed, and pays its gas. */
+export const sendForBuyer = (payment: SignedPayment, signature: `0x${string}`) => paySigned(payment, signature, api);
+
+/** Brings a payment from another chain into its order. Null means we can't, and the page should. */
+export async function openForBuyer(chain: SourceChain, hash: string): Promise<{ order: string | null } | null> {
+  const found = await openPaid(chain, hash, api).catch(() => null);
+  if (!found || found.state === "unavailable") return null;
+  return { order: found.state === "opened" ? found.order : null };
+}
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const going = new Map<number, Promise<boolean>>();
@@ -40,8 +50,10 @@ interface Cover {
   stellar: boolean;
   /** Getting refunds back to other chains. */
   refunds: boolean;
+  /** Chains where a buyer can pay with one signature and no gas. */
+  payments: SourceChain[];
 }
-const NONE: Cover = { stellar: false, refunds: false };
+const NONE: Cover = { stellar: false, refunds: false, payments: [] };
 
 let asked: Promise<Cover> | null = null;
 /** What Grantis is paying for right now. Nothing, until it knows. */
@@ -50,8 +62,8 @@ export function useGasCover(): Cover {
   useEffect(() => {
     let live = true;
     asked ??= fetch(`${own || GRANTIS_API_URL}/v1/gasless`)
-      .then((r) => (r.ok ? (r.json() as Promise<{ wallets?: { stellar?: string | null; evm?: string | null } }>) : null))
-      .then((found) => ({ stellar: Boolean(found?.wallets?.stellar), refunds: Boolean(found?.wallets?.evm) }))
+      .then((r) => (r.ok ? (r.json() as Promise<{ wallets?: { stellar?: string | null; evm?: string | null }; payments?: SourceChain[] }>) : null))
+      .then((found) => ({ stellar: Boolean(found?.wallets?.stellar), refunds: Boolean(found?.wallets?.evm), payments: found?.payments ?? [] }))
       .catch(() => NONE);
     void asked.then((found) => live && setCover(found));
     return () => {

@@ -4,6 +4,7 @@
  */
 import { Keypair } from "@stellar/stellar-sdk";
 import {
+  STUDIO_CONTRACT_ID,
   SOURCE_CHAINS,
   STUDIO_ERRORS,
   createEntryKey,
@@ -192,6 +193,7 @@ function build(): World {
       status: o.status ?? "held",
       reason: o.reason ?? null,
       given: Boolean(o.given),
+      contract: STUDIO_CONTRACT_ID,
       openedAt: o.opened,
       answerBy: pass.terms.minPeople ? pass.terms.joinBy + DAY : o.opened + DAY,
       closedAt,
@@ -305,7 +307,7 @@ export function sampleClient(me: string): StudioClient {
     return {
       id, passId: p.id, version: p.version, terms: p.terms, studio: p.studio,
       payer: { kind: "stellar", address: me, chain: null, chainKey: null }, holder, paid, sponsored,
-      cuts: cutsOf(p.terms, paid + sponsored, false), status: "held", reason: null, given: false,
+      cuts: cutsOf(p.terms, paid + sponsored, false), contract: STUDIO_CONTRACT_ID, status: "held", reason: null, given: false,
       openedAt: now, answerBy: p.terms.minPeople ? p.terms.joinBy + DAY : now + DAY, closedAt: 0, closedBy: null,
       beginsAt: 0, expiresAt: 0, visited: 0, lastVisit: 0,
     };

@@ -13,6 +13,7 @@ export * from "./stellar.js";
 export {
   CCTP_MESSAGE_TRANSMITTER,
   CCTP_TOKEN_MESSENGER,
+  burnAmounts,
   readBurn,
   SOURCE_CHAINS,
   sourceChainByDomain,

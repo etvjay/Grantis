@@ -24,7 +24,9 @@ https://br-raspy-firefly-bo6ef3rf-api.compute.c-11.us-east-2.aws.neon.tech
 | `GET /v1/escrow-receipts/:id` | Reads an escrow order from Stellar and signs what it saw |
 | `POST /v1/gasless/stellar` | Pays the network fee for a buyer's signed transaction |
 | `POST /v1/gasless/refund` | Delivers a refund on the chain it was paid from |
-| `GET /v1/gasless` | Shows the wallets that pay for both |
+| `POST /v1/gasless/pay` | Sends a payment its buyer signed on another chain, and pays the gas |
+| `POST /v1/gasless/open` | Brings a payment from another chain into its order |
+| `GET /v1/gasless` | Shows the wallets that pay for these, and the chains they can cover |
 | `GET /v1/orders/:id/attestation` | Reads the signed receipt of an older order |
 | `GET /v1/access/:wallet` | Reads an older pass on Avalanche Fuji |
 | `POST /v1/attestations/verify` | Checks the signed receipt of an older order |

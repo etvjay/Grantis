@@ -3,7 +3,7 @@ extern crate std;
 use super::*;
 use crate::names::HandleRecord;
 use soroban_sdk::{
-    contracttype,
+    contracttype, map,
     testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke},
     token::{StellarAssetClient, TokenClient},
 };
@@ -149,6 +149,21 @@ struct World {
     buyer: Address,
 }
 
+/// An EVM address, the way Circle writes one.
+fn evm_word(env: &Env, byte: u8) -> BytesN<32> {
+    let mut wallet = [0u8; 32];
+    wallet[12..].copy_from_slice(&[byte; 20]);
+    BytesN::from_array(env, &wallet)
+}
+
+/// Our contract on Base, and the one on Ethereum.
+fn till(env: &Env) -> BytesN<32> {
+    evm_word(env, 0x71)
+}
+fn other_till(env: &Env) -> BytesN<32> {
+    evm_word(env, 0x72)
+}
+
 fn world() -> World {
     let env = Env::default();
     env.mock_all_auths();
@@ -161,7 +176,11 @@ fn world() -> World {
     let messenger = env.register(FakeMessenger, ());
     FakeTransmitterClient::new(&env, &transmitter).setup(&usdc);
     StellarAssetClient::new(&env, &usdc).set_admin(&transmitter);
-    let app = env.register(GrantisStudio, (&usdc, &names, &messenger, &transmitter));
+    let tills = map![&env, (BASE_SEPOLIA, till(&env)), (0, other_till(&env))];
+    let app = env.register(
+        GrantisStudio,
+        (&usdc, &names, &messenger, &transmitter, &tills),
+    );
 
     let w = World {
         app: GrantisStudioClient::new(&env, &app),
@@ -259,12 +278,20 @@ impl World {
     }
 
     fn evm(&self) -> BytesN<32> {
-        let mut wallet = [0u8; 32];
-        wallet[12..].copy_from_slice(&[0xab; 20]);
-        BytesN::from_array(&self.env, &wallet)
+        evm_word(&self.env, 0xab)
     }
 
     fn message(&self, nonce: u8, six_decimals: u128, hook: &Bytes) -> Bytes {
+        self.message_from(self.evm(), nonce, six_decimals, hook)
+    }
+
+    fn message_from(
+        &self,
+        sender: BytesN<32>,
+        nonce: u8,
+        six_decimals: u128,
+        hook: &Bytes,
+    ) -> Bytes {
         let env = &self.env;
         let mut m = Bytes::new(env);
         let n = |v: u32| Bytes::from_array(env, &v.to_be_bytes());
@@ -285,7 +312,7 @@ impl World {
         m.append(&w(app)); // mint recipient, at 184
         m.append(&Bytes::from_array(env, &[0; 16]));
         m.append(&Bytes::from_array(env, &six_decimals.to_be_bytes()));
-        m.append(&w(self.evm())); // who paid, at 248
+        m.append(&w(sender)); // who sent it, at 248
         m.append(&w(zero()));
         m.append(&w(zero()));
         m.append(&w(zero()));
@@ -301,6 +328,20 @@ impl World {
         let who = holder.map_or(BytesN::from_array(&self.env, &[0; 32]), id);
         hook.append(&who.into());
         hook
+    }
+
+    /// What a till writes: the same request, and who signed for it.
+    fn till_hook(&self, pass: u32, terms: u32, holder: Option<&Address>) -> Bytes {
+        let mut hook = self.hook(pass, terms, holder);
+        hook.set(0, 3);
+        hook.append(&self.evm().into());
+        hook
+    }
+
+    fn open_from(&self, sender: BytesN<32>, nonce: u8, dollars: u128, hook: &Bytes) -> u64 {
+        let message = self.message_from(sender, nonce, dollars * 1_000_000, hook);
+        self.app
+            .open(&message, &Bytes::from_slice(&self.env, b"attested"))
     }
 
     fn open(&self, nonce: u8, dollars: u128, hook: &Bytes) -> u64 {
@@ -1055,6 +1096,107 @@ fn only_real_payments_to_this_contract_count() {
     );
     let empty = w.message(2, 0, &w.hook(pass, 1, None));
     assert_eq!(w.app.try_open(&empty, &ok), Err(Ok(Error::NothingReceived)));
+}
+
+// ---- Payments someone else sent for the buyer
+
+#[test]
+fn a_payment_through_the_till_belongs_to_the_buyer_who_signed() {
+    let w = world();
+    let pass = w.pass(|_| {});
+    let order = w.open_from(till(&w.env), 1, 10, &w.till_hook(pass, 1, None));
+    let o = w.app.get_order(&order).unwrap();
+    assert_eq!(o.payer, Payer::Chain(BASE_SEPOLIA, w.evm()));
+    assert_eq!(o.holder, Wallet::Evm(w.evm()));
+    w.app.approve(&order, &w.studio);
+    assert!(w.app.get_access(&pass, &Wallet::Evm(w.evm())).active);
+    assert!(!w.app.get_access(&pass, &Wallet::Evm(till(&w.env))).active);
+}
+
+#[test]
+fn money_paid_through_the_till_only_ever_goes_back_to_the_buyer() {
+    let w = world();
+    let pass = w.pass(|t| t.places = 1);
+    let to_the_buyer = || {
+        let burn = w.messenger.last_burn().unwrap();
+        assert_eq!(
+            (burn.amount, burn.domain, burn.recipient),
+            (10 * USDC, BASE_SEPOLIA, w.evm())
+        );
+    };
+    let hook = w.till_hook(pass, 1, None);
+
+    let declined = w.open_from(till(&w.env), 1, 10, &hook);
+    w.app.decline(&declined, &w.studio);
+    to_the_buyer();
+
+    let ignored = w.open_from(till(&w.env), 2, 10, &hook);
+    w.env.ledger().set_timestamp(START + DAY + 1);
+    w.app.refund(&ignored);
+    to_the_buyer();
+
+    let cancelled = w.open_from(till(&w.env), 3, 10, &hook);
+    w.app.approve(&cancelled, &w.studio);
+    w.app.cancel(&cancelled);
+    to_the_buyer();
+
+    // Nothing to buy any more, so it bounces. Still not to the till.
+    w.buy(pass);
+    let bounced = w.open_from(till(&w.env), 4, 10, &hook);
+    assert_eq!(w.app.get_order(&bounced).unwrap().reason, Reason::SoldOut);
+    to_the_buyer();
+    w.check_books();
+}
+
+#[test]
+fn nobody_but_the_till_on_that_chain_can_pay_in_someone_elses_name() {
+    let w = world();
+    let pass = w.pass(|_| {});
+    let hook = w.till_hook(pass, 1, None);
+    let stranger = evm_word(&w.env, 0xcd);
+    for (nonce, sender) in [(1, stranger), (2, other_till(&w.env))] {
+        let order = w.open_from(sender.clone(), nonce, 10, &hook);
+        let o = w.app.get_order(&order).unwrap();
+        assert_eq!(o.payer, Payer::Chain(BASE_SEPOLIA, sender.clone()));
+        assert_eq!(o.reason, Reason::Unreadable);
+        assert_eq!(w.messenger.last_burn().unwrap().recipient, sender);
+    }
+    assert_eq!(w.app.get_pass(&pass).unwrap().taken, 0);
+    assert_eq!(w.app.get_total_held(), 0);
+}
+
+#[test]
+fn a_till_payment_can_be_for_a_grantis_id_and_still_refunds_the_wallet() {
+    let w = world();
+    let account = Address::from_str(
+        &w.env,
+        "GA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVSGZ",
+    );
+    let hook = w.till_hook(w.pass(|_| {}), 1, Some(&account));
+    let order = w.open_from(till(&w.env), 1, 10, &hook);
+    assert_eq!(
+        w.app.get_order(&order).unwrap().holder,
+        Wallet::Stellar(account)
+    );
+    w.app.decline(&order, &w.studio);
+    assert_eq!(w.messenger.last_burn().unwrap().recipient, w.evm());
+}
+
+#[test]
+fn the_till_and_this_contract_agree_on_every_byte() {
+    // The same bytes are in the till's tests and the SDK's.
+    let env = Env::default();
+    let mut hook = Bytes::from_array(&env, &[3, 0x0e, 0x29, 0xcd, 0x43, 0, 0, 0, 1, 0]);
+    hook.append(&Bytes::from_array(&env, &[0; 32]));
+    hook.append(&evm_word(&env, 0xab).into());
+    assert_eq!(hook.len(), 74);
+    let w = world();
+    assert_eq!(
+        hook.iter().collect::<std::vec::Vec<u8>>(),
+        w.till_hook(237_620_547, 1, None)
+            .iter()
+            .collect::<std::vec::Vec<u8>>()
+    );
 }
 
 // ---- IDs and wallets

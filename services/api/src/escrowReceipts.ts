@@ -5,7 +5,7 @@ import {
   receiptFacts,
   type EscrowReceiptFacts,
 } from "@grantis-stellar/sdk/escrow";
-import { createStudioClient, orderNumber } from "@grantis-stellar/sdk/studio";
+import { PREVIOUS_STUDIO_CONTRACT_ID, createStudioClient, orderNumber } from "@grantis-stellar/sdk/studio";
 
 /** Reads one order from its contract. Null means there is no such order. */
 export type ReadEscrowOrder = (
@@ -16,10 +16,12 @@ export type ReadEscrowOrder = (
 const stellar = createEscrowClient();
 const crossChain = createCrossChainEscrowClient();
 const studio = createStudioClient();
+/** Receipts for orders made before the contract was replaced stay good. */
+const earlier = createStudioClient({ contractId: PREVIOUS_STUDIO_CONTRACT_ID });
 
 export const readEscrowOrderFromStellar: ReadEscrowOrder = async (kind, orderKey) => {
   const order = await (kind === "order"
-    ? studio.getOrder(orderNumber(orderKey) ?? 0)
+    ? studio.getOrder(orderNumber(orderKey) ?? 0).then((order) => order ?? earlier.getOrder(orderNumber(orderKey) ?? 0))
     : (kind === "esc" ? stellar : crossChain).getOrder(orderKey));
   return order && receiptFacts(order);
 };

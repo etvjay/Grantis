@@ -85,6 +85,19 @@ Open [the approved receipt](/r/DQJFVJ1Z) or [the declined one](/r/8Q0RGMPC).
 
 Open [the approved receipt](/r/3F68EXDQ) or [the declined one](/r/6M7182AH).
 
+## Paid with one signature
+
+In these, the buyer's wallet held USDC and no gas at all. It signed once, we sent the payment, and it never sent a transaction itself.
+
+| Paid from | Result | Transactions | Receipt |
+|---|---|---|---|
+| Base Sepolia | Approved | [`0x5b0fd9d3…3c2b`](https://sepolia.basescan.org/tx/0x5b0fd9d3b1ac8c01a54256b4f8a8546671bb6020b8e6e6f1243be9e939173c2b) then [`c543c13f…c019`](https://stellar.expert/explorer/testnet/tx/c543c13f3272cedc8e54ec3cda2ee00902237931d4e06909eeb2a4b1201ec019) | [Open](/r/85RAV97Z) |
+| Base Sepolia | Sent back to the buyer | [`0x898252eb…270c`](https://sepolia.basescan.org/tx/0x898252eb880bed90e4ea105996a51be4e3b91318f3e5fac20aaedc961577270c) then [`f471f689…0c08`](https://stellar.expert/explorer/testnet/tx/f471f6894f4f5f705fc6c27f51e113892b5769c51059707bae42e1b20b810c08) | [Open](/r/7BC8Q3CQ) |
+| Avalanche Fuji | Approved | [`0xd4476dbc…b053`](https://testnet.snowtrace.io/tx/0xd4476dbc7766096b9f8b7c22fb57a35e05a7c8522501c35439cc8a0ceee7b053) then [`acf569d4…dff1`](https://stellar.expert/explorer/testnet/tx/acf569d4e23f58e4d0daafe92727ad1ff4368fed62cce30efa4f91a2c6d0dff1) | [Open](/r/MAEABKXV) |
+| Avalanche Fuji | Sent back to the buyer | [`0x2e5e18e9…ac0a`](https://testnet.snowtrace.io/tx/0x2e5e18e971dac77816ad09d2fb6da330c7c01f9967e94ce194f89e08c288ac0a) then [`0c758155…508c`](https://stellar.expert/explorer/testnet/tx/0c758155cda894d1e95836a5da19bcab856665615f36a93990bc92f91654508c) | [Open](/r/2HE25W5R) |
+| Ethereum Sepolia | Approved | [`0x4827ff4d…b177`](https://sepolia.etherscan.io/tx/0x4827ff4d2191bb846112fbcb5de535c4160fb105e739833db0a7cc296956b177) then [`da0bfddd…71ff`](https://stellar.expert/explorer/testnet/tx/da0bfddd1d200390aaae65b819bebebdf30f581fb4282fc69f482155bdd471ff) | [Open](/r/VCGS1RK7) |
+| Ethereum Sepolia | Sent back to the buyer | [`0x26f03a9c…09a6`](https://sepolia.etherscan.io/tx/0x26f03a9c0df23af5256440e443c42fc7a1862891c2d9de893feb5896f3be09a6) then [`c16e6ec6…559a`](https://stellar.expert/explorer/testnet/tx/c16e6ec6428138f1501fdc36bc834b9b7cae419f6bebc282e00973576548559a) | [Open](/r/H7F37HHV) |
+
 ## Plain escrow
 
 The [plain escrow](/docs/quickstart) contracts came first, and each has its own orders.
@@ -103,7 +116,7 @@ You can read any of these orders without trusting this website.
 ```ts run=studioOrder
 import { createStudioClient, orderNumber } from "@grantis-stellar/sdk/studio";
 
-await createStudioClient().getOrder(orderNumber("NCYW-FGDS")!);
+await createStudioClient().getOrder(orderNumber("9NQF-ZNRD")!);
 ```
 
 The code has tests too. From a copy of [the repository](https://github.com/etvjay/Grantis):

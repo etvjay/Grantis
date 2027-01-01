@@ -1,6 +1,6 @@
 //! What the contract stores, says and refuses.
 
-use soroban_sdk::{contracterror, contractevent, contracttype, Address, BytesN, String, Vec};
+use soroban_sdk::{contracterror, contractevent, contracttype, Address, BytesN, Map, String, Vec};
 
 /// A wallet that can hold a pass: one on Stellar, or one from another chain padded to 32 bytes.
 #[contracttype]
@@ -190,6 +190,8 @@ pub struct Config {
     pub names: Address,
     pub token_messenger: Address,
     pub message_transmitter: Address,
+    /// The one contract on each chain, by Circle's number for it, that may pay for someone else.
+    pub tills: Map<u32, BytesN<32>>,
 }
 
 /// Lists kept so an app can show someone everything of theirs without an indexer.

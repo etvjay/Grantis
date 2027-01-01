@@ -150,6 +150,32 @@ Ask again every few seconds while it says `waiting`. If it says `unavailable`, u
 
 To run your own, `feeSponsor` takes any function that receives the signed transaction. Ours is in [`services/api/src/gasless.ts`](https://github.com/etvjay/Grantis/tree/main/services/api/src/gasless.ts). It covers 30 calls a day for each wallet.
 
+### Pay from another chain with one signature
+
+A buyer on Base, Avalanche or Ethereum needs USDC and nothing else. Their wallet signs, and we send it.
+
+```ts
+import { openPaid, paymentToSign, paySigned, prepareSignedPayment } from "@grantis-stellar/sdk/studio";
+
+declare const ethereum: { request(call: { method: string; params: unknown[] }): Promise<unknown> };
+const [account] = (await ethereum.request({ method: "eth_requestAccounts", params: [] })) as string[];
+
+const toPay = prepareSignedPayment({ chain: "base-sepolia", buyer: account, pass: offer! });
+const signature = (await ethereum.request({
+  method: "eth_signTypedData_v4",
+  params: [account, JSON.stringify(paymentToSign(toPay))],
+})) as `0x${string}`;
+
+const sent = await paySigned(toPay, signature);
+if (sent.state === "sent") {
+  const arrived = await openPaid("base-sepolia", sent.txHash); // "waiting", then "opened" with an order
+}
+```
+
+The wallet has to be on that chain when it signs. If `paySigned` throws, the answer got lost and the payment may have gone. Send the very same one again: it can only be taken once. If it says `refused`, nothing was sent.
+
+You don't need our server for this. `sendSignedPayment(toPay, signature)` gives you the transaction, and any wallet can send it. [How the signature protects the buyer](/docs/studio-contract#paying-with-one-signature).
+
 ## Errors
 
 A refusal from the contract is an `EscrowContractError` with a `code`, a `reason` such as `"SoldOut"`, and a message you can show someone. [The full list](/docs/studio-contract#when-it-says-no) is on the contract's page. The rest work [as they do for plain escrow](/docs/errors).
