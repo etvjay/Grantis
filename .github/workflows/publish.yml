@@ -32,5 +32,5 @@ jobs:
           pnpm --filter @grantis-stellar/protocol pack --pack-destination "$PWD/packed"
           pnpm --filter @grantis-stellar/sdk pack --pack-destination "$PWD/packed"
       # The SDK needs the protocol, so that goes first.
-      - run: npm publish packed/grantis-stellar-protocol-*.tgz --access public
-      - run: npm publish packed/grantis-stellar-sdk-*.tgz --access public
+      - run: npm publish ./packed/grantis-stellar-protocol-*.tgz --access public
+      - run: npm publish ./packed/grantis-stellar-sdk-*.tgz --access public
