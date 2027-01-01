@@ -276,6 +276,9 @@ importers:
       '@grantis-stellar/sdk':
         specifier: workspace:*
         version: link:../packages/sdk
+      '@stellar/stellar-sdk':
+        specifier: ^14.2.0
+        version: 14.6.1(debug@4.4.3)
 
   packages/protocol:
     dependencies:

@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "first-order": "node first-order.mjs",
-    "first-studio": "node first-studio.mjs"
+    "first-studio": "node first-studio.mjs",
+    "gate-a-course": "node gate-a-course.mjs"
   },
   "dependencies": {
-    "@grantis-stellar/sdk": "workspace:*"
+    "@grantis-stellar/sdk": "workspace:*",
+    "@stellar/stellar-sdk": "^14.2.0"
   }
 }
