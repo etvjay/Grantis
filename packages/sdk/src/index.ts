@@ -16,6 +16,7 @@ import { createMerchantClient, type MerchantClient } from "./merchant.js";
 import { createSettlementClient, type SettlementClient } from "./settlement.js";
 import { createUserClient, type UserClient } from "./user.js";
 
+export * from "./escrow/index.js";
 export * from "./http.js";
 export * from "./merchant.js";
 export * from "./settlement.js";

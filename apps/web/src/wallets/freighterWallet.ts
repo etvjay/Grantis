@@ -15,13 +15,24 @@ export interface FreighterSession {
   network: string;
   networkPassphrase: string;
   isTestnet: boolean;
+  /** Where it signs: a browser extension unless this says otherwise. */
+  kind?: "test" | "email";
 }
+
+/** Wallets we hold or reach ourselves are always on testnet. */
+export const testnetSession = (address: string, kind: "test" | "email"): FreighterSession => ({
+  address,
+  network: "TESTNET",
+  networkPassphrase: STELLAR_TESTNET_PASSPHRASE,
+  isTestnet: true,
+  kind,
+});
 
 export async function connectFreighterWallet(): Promise<FreighterSession> {
   const conn = await isConnected();
   if (conn.error || !conn.isConnected) {
     throw new Error(
-      "Varial (formerly Freighter) browser extension not detected. You can still browse receipts and proofs with no wallet."
+      "We couldn’t find a Stellar wallet in this browser. Varial, which used to be called Freighter, is a free one.",
     );
   }
 

@@ -1,0 +1,833 @@
+/* Past the front door. The landing page's glass and stone, with the glass kept for the thing you
+ * act on and everything you read on solid stone. Tokens come from overview.css and landing.css. */
+
+.ap-root {
+  min-height: 100svh;
+}
+
+.ap-root .lg-stage-shade[data-room="threshold"] {
+  background: rgba(10, 10, 9, 0.38);
+}
+
+.ap-root .lg-stage-shade[data-room="inside"] {
+  background: rgba(10, 10, 9, 0.8);
+}
+
+.ap-root .lg-stage-shade::before {
+  background: linear-gradient(transparent, rgba(10, 10, 9, 0.62) 70%);
+}
+
+.ap-page {
+  position: relative;
+  outline: none;
+}
+
+.ap-root a:where(:not(.gr-inline-link)) {
+  text-decoration: none;
+}
+
+.ap-root .lg-nav-end {
+  grid-column: -2 / -1;
+}
+
+.ap-skip {
+  position: fixed;
+  z-index: 90;
+  top: 12px;
+  left: 12px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: var(--gr-display-ink);
+  color: #17130b;
+  font: 600 14px/1 var(--gr-sans);
+  translate: 0 -80px;
+}
+
+.ap-skip:focus {
+  translate: 0 0;
+}
+
+.ap-root .lg-nav-links a[aria-current="page"] {
+  color: var(--gr-display-ink);
+}
+
+.ap-root .lg-nav-links a[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 14px;
+  height: 2px;
+  margin-left: -7px;
+  border-radius: 2px;
+  background: var(--gr-gold);
+}
+
+.ap-with-icon {
+  gap: 8px;
+}
+
+.ap-root .lg-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- wallet */
+.ap-wallet {
+  position: relative;
+}
+
+.ap-wallet-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(244, 239, 230, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(232, 210, 173, 0.28), inset 0 1px 0 rgba(255, 244, 220, 0.22);
+  color: var(--gr-ink);
+  font: 500 13.5px/1 var(--gr-sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+@media (hover: hover) {
+  .ap-wallet-pill:hover {
+    background: rgba(244, 239, 230, 0.16);
+  }
+}
+
+.ap-wallet-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gr-teal-ink);
+}
+
+.lg-menu.ap-wallet-menu {
+  right: 0;
+  top: calc(100% + 16px);
+  width: min(360px, calc(100vw - 24px));
+}
+
+.ap-wallet-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  font: 400 13px/1.4 var(--gr-sans);
+  color: var(--lg-soft);
+}
+
+.ap-wallet-row strong {
+  display: block;
+  font: 500 15px/1.4 var(--gr-sans);
+  color: var(--gr-ink);
+}
+
+.ap-wallet-acts {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.lg-menu .ap-wallet-acts button {
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: rgba(244, 239, 230, 0.08);
+  font: 500 13px/1 var(--gr-sans);
+}
+
+.ap-wallet-warn {
+  margin: 4px 14px 8px;
+  font: 400 13.5px/1.5 var(--gr-sans);
+  color: #f0bfae;
+}
+
+/* ---------------------------------------------------------------- the gate */
+.ap-gate {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 104px 16px 36px;
+}
+
+.ap-gate-panel {
+  width: min(100%, 480px);
+  padding: 34px;
+}
+
+.ap-gate-panel h1,
+.ap-head h1 {
+  margin: 0;
+  font-family: var(--gr-serif);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  color: var(--gr-display-ink);
+  text-wrap: balance;
+}
+
+.ap-gate-panel h1 {
+  font-size: clamp(2.1rem, 8vw, 2.7rem);
+  line-height: 1.05;
+}
+
+.ap-gate-panel h1 + p {
+  margin: 12px 0 22px;
+  font: 400 15.5px/1.55 var(--gr-sans);
+  color: var(--gr-ink);
+}
+
+.ap-options {
+  display: grid;
+  gap: 10px;
+}
+
+.ap-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 70px;
+  padding: 13px 18px;
+  border: 0;
+  border-radius: 18px;
+  background: rgba(10, 10, 9, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(232, 210, 173, 0.2);
+  color: var(--gr-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: scale 0.5s var(--lg-spring);
+}
+
+.ap-option:active {
+  scale: 0.975;
+}
+
+.ap-option svg {
+  flex: none;
+  color: var(--gr-display-ink);
+}
+
+.ap-option strong {
+  display: block;
+  font: 600 16px/1.35 var(--gr-sans);
+}
+
+.ap-option small {
+  font: 400 14px/1.4 var(--gr-sans);
+  color: var(--lg-soft);
+}
+
+.ap-option[data-gold] {
+  background: linear-gradient(180deg, #f6e6c9, #e8d2ad 45%, #d3b27c);
+  box-shadow: inset 0 1px 0 #fffaf0, 0 14px 34px -16px rgba(240, 207, 160, 0.7);
+  color: #17130b;
+}
+
+.ap-option[data-gold] :is(small, svg) {
+  color: #463718;
+}
+
+.ap-problem,
+.ap-toast {
+  font: 400 14px/1.5 var(--gr-sans);
+  color: #f4cfc5;
+}
+
+.ap-problem {
+  margin: 14px 0 0;
+}
+
+.ap-problem a {
+  color: #f6e6c9;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ap-continue {
+  width: 100%;
+  margin-top: 16px;
+}
+
+.ap-fine {
+  margin: 22px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid rgba(232, 210, 173, 0.18);
+  font: 400 13.5px/1.55 var(--gr-sans);
+  color: var(--lg-soft);
+}
+
+.ap-root :is(.ap-fine, .ap-list-foot, .ap-quiet > p, .ap-sample, .gr-public-note, .ap-look) :is(a, button),
+.ap-root a.ap-look {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: #e3c994;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ap-root a.ap-look {
+  display: block;
+  margin-top: 14px;
+  padding: 8px 0 2px;
+  text-align: center;
+  font: 500 14.5px/1.4 var(--gr-sans);
+}
+
+/* ---------------------------------------------------------------- the board */
+.ap-board {
+  max-width: 70rem;
+  min-height: 100svh;
+  margin-inline: auto;
+  padding: 124px clamp(16px, 4vw, 40px) 150px;
+}
+
+.ap-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 20px 32px;
+  margin-bottom: 30px;
+}
+
+.ap-head h1 {
+  font-size: clamp(2.3rem, 5vw, 3.6rem);
+  line-height: 1.04;
+}
+
+.ap-head p {
+  margin: 10px 0 0;
+  max-width: 58ch;
+  font: 400 16px/1.55 var(--gr-sans);
+  color: var(--gr-ink);
+}
+
+.ap-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+
+.ap-card-wrap {
+  position: sticky;
+  top: 96px;
+}
+
+.ap-card .lg-gate {
+  margin-top: 4px;
+}
+
+.ap-card .lg-receipt-rows > div {
+  align-items: flex-start;
+}
+
+.ap-card .lg-receipt-rows dt {
+  flex: none;
+}
+
+.ap-card .lg-receipt-rows dd {
+  text-align: right;
+}
+
+.ap-decide {
+  margin-top: 18px;
+}
+
+.ap-decide .lg-btn {
+  flex: 1;
+}
+
+.ap-card .lg-receipt-note[data-problem] {
+  color: #f4cfc5;
+}
+
+.ap-root a.ap-open {
+  display: flex;
+  width: fit-content;
+  margin: 10px auto 0;
+}
+
+.ap-list {
+  padding: 10px;
+  border-radius: 28px;
+  background: #12110e;
+  box-shadow: 0 40px 90px -30px #000, inset 0 1px 0 rgba(232, 210, 173, 0.16);
+}
+
+.ap-list h2 {
+  margin: 0;
+  padding: 14px 16px 8px;
+  font: 500 14px/1.4 var(--gr-sans);
+  color: var(--lg-soft);
+}
+
+.ap-list section + section h2 {
+  padding-top: 22px;
+}
+
+.ap-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ap-row {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: var(--gr-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ap-row > i {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  background: rgba(240, 207, 160, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(232, 210, 173, 0.36);
+}
+
+.ap-row > :not(i) {
+  position: relative;
+}
+
+.ap-row strong {
+  display: block;
+  font: 500 16.5px/1.4 var(--gr-sans);
+}
+
+.ap-row small {
+  font: 400 13.5px/1.4 var(--gr-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--lg-soft);
+}
+
+.ap-row em {
+  flex: none;
+  font: 500 14px/1.4 var(--gr-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--gr-display-ink);
+}
+
+.ap-row em[data-tone="good"] {
+  color: var(--gr-teal-ink);
+}
+
+.ap-row em[data-tone="done"] {
+  color: var(--lg-soft);
+}
+
+.ap-list-foot,
+.ap-quiet > p {
+  font: 400 13.5px/1.6 var(--gr-sans);
+  color: var(--lg-soft);
+}
+
+.ap-list-foot {
+  margin-top: 12px;
+  padding: 14px 16px 10px;
+  border-top: 1px solid rgba(232, 210, 173, 0.14);
+}
+
+.ap-list-foot p {
+  margin: 0;
+}
+
+.ap-quiet {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+  max-width: 36rem;
+}
+
+.ap-quiet > p {
+  margin: 0;
+  font-size: 14.5px;
+}
+
+.ap-sample {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+}
+
+.ap-toast {
+  position: fixed;
+  z-index: 80;
+  right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(400px, calc(100vw - 32px));
+  padding: 14px 10px 14px 18px;
+  border-radius: 18px;
+  background: #2a1a16;
+  box-shadow: inset 0 0 0 1px rgba(244, 207, 197, 0.24), 0 24px 50px -16px #000;
+}
+
+.ap-toast button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* dock windows */
+.ap-link {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.ap-link > div {
+  flex: none;
+  width: 124px;
+  height: 124px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #f4efe6;
+}
+
+.ap-link svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ap-link code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 400 13px/1.6 var(--gr-mono);
+  color: var(--lg-soft);
+}
+
+.ap-field {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+  font: 500 14px/1.4 var(--gr-sans);
+  color: var(--gr-ink);
+}
+
+.ap-field input {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(8, 8, 7, 0.6);
+  box-shadow: inset 0 0 0 1px var(--gr-control-edge);
+  font: 400 16px/1.4 var(--gr-mono);
+  color: var(--gr-ink);
+}
+
+/* ---------------------------------------------------------------- pages for the public
+ * The checkout and the receipts were built square and flat. Same markup, this room's shapes. */
+.ap-root .gr-page {
+  background: none;
+  min-height: 0;
+}
+
+.ap-root .gr-surface-narrow {
+  padding-top: 116px;
+}
+
+.ap-root .gr-plate,
+.ap-root .gr-qr-pass {
+  border: 0;
+  border-radius: 28px;
+  background: #12110e;
+  box-shadow: 0 40px 90px -30px #000, inset 0 1px 0 rgba(232, 210, 173, 0.16);
+}
+
+.ap-root :is(.gr-btn-copper, .gr-btn-ghost) {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  transition: scale 0.5s var(--lg-spring), background-color 0.2s ease;
+}
+
+.ap-root :is(.gr-btn-copper, .gr-btn-ghost):active {
+  scale: 0.96;
+}
+
+.ap-root .gr-btn-copper {
+  color: #17130b;
+  font-weight: 600;
+  background: linear-gradient(180deg, #f6e6c9, #e8d2ad 45%, #d3b27c);
+  box-shadow: inset 0 1px 0 #fffaf0, inset 0 -6px 12px -6px rgba(140, 96, 40, 0.55);
+}
+
+.ap-root .gr-btn-copper-lg {
+  min-height: 52px;
+}
+
+.ap-root .gr-btn-ghost {
+  background: rgba(244, 239, 230, 0.09);
+  box-shadow: inset 0 0 0 1px rgba(232, 210, 173, 0.3), inset 0 1px 0 rgba(255, 244, 220, 0.2);
+}
+
+.ap-root :is(.gr-input, .gr-select) {
+  min-height: 48px;
+  border-radius: 14px;
+}
+
+.ap-root :is(.gr-transfer-notice, .gr-demo-banner, [role="status"], [role="alert"], details) {
+  border-radius: 14px !important;
+}
+
+.ap-root .gr-state,
+.ap-root .gr-qr-pill {
+  border-radius: 999px;
+}
+
+.ap-root .gr-qr-code-box {
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.ap-root .gr-breadcrumb-bar > button,
+.ap-root :is(.ap-sample, .ap-list-foot) :is(a, button) {
+  min-height: 28px;
+}
+
+.gr-public-note {
+  margin: 0 0 16px;
+  font: 400 13.5px/1.55 var(--gr-sans);
+  color: var(--lg-soft);
+}
+
+.gr-sign {
+  margin-top: 24px;
+  padding: 20px;
+  border-radius: 20px;
+  background: rgba(240, 207, 160, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(232, 210, 173, 0.18);
+}
+
+.gr-sign[data-result="good"] {
+  background: rgba(107, 165, 160, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(159, 209, 204, 0.34);
+}
+
+.gr-sign[data-result="bad"] {
+  background: rgba(138, 75, 63, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(244, 207, 197, 0.34);
+}
+
+.gr-sign-head {
+  display: flex;
+  gap: 14px;
+}
+
+.gr-sign-head svg {
+  flex: none;
+  color: var(--gr-teal-ink);
+}
+
+.gr-sign:is([data-result="bad"], [data-result="stale"]) .gr-sign-head svg {
+  color: #f4cfc5;
+}
+
+.gr-sign h2 {
+  margin: 0;
+  font: 500 16.5px/1.4 var(--gr-sans);
+  color: var(--gr-ink);
+}
+
+.gr-sign p {
+  margin: 4px 0 0;
+  font: 400 14px/1.55 var(--gr-sans);
+  color: var(--lg-soft);
+}
+
+.gr-sign dl {
+  margin-top: 14px;
+}
+
+.gr-sign-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 16px;
+}
+
+.ap-claim {
+  width: 100%;
+  max-width: 30rem;
+  margin: 2px 0 14px;
+}
+
+.ap-claim label {
+  font: 500 14px/1.4 var(--gr-sans);
+  color: var(--gr-ink);
+}
+
+.ap-claim > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 4px 4px 4px 16px;
+  border-radius: 999px;
+  background: rgba(8, 8, 7, 0.6);
+  box-shadow: inset 0 0 0 1px var(--gr-control-edge);
+}
+
+.ap-claim > div:focus-within {
+  box-shadow: inset 0 0 0 2px var(--gr-display-ink);
+}
+
+.ap-claim span,
+.ap-claim input {
+  font: 400 16px/1.4 var(--gr-mono);
+  color: var(--gr-ink);
+}
+
+.ap-claim input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  border: 0;
+  outline: none;
+  background: none;
+}
+
+.ap-root .ap-claim .lg-btn {
+  min-height: 42px;
+  font: 500 14.5px/1 var(--gr-sans);
+  color: var(--gr-ink);
+  text-decoration: none;
+  background: rgba(244, 239, 230, 0.09);
+}
+
+.ap-claim p {
+  margin: 8px 0 0;
+  font: 400 13.5px/1.5 var(--gr-sans);
+  color: var(--lg-soft);
+}
+
+.ap-claim p[data-problem] {
+  color: #f4cfc5;
+}
+
+.ap-for {
+  display: flex;
+  gap: 8px;
+}
+
+.ap-for button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(244, 239, 230, 0.06);
+  box-shadow: inset 0 0 0 1px var(--gr-control-edge);
+  font: 500 14.5px/1 var(--gr-sans);
+  color: var(--gr-ink);
+  cursor: pointer;
+}
+
+.ap-for button[aria-pressed="true"] {
+  background: rgba(240, 207, 160, 0.14);
+  box-shadow: inset 0 0 0 1.5px var(--gr-display-ink);
+  color: var(--gr-display-ink);
+}
+
+/* Names and receipt numbers mean something different in capitals. */
+.ap-root .gr-eyebrow {
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+/* The dock keeps to the list's side, so it never sits on the buttons that decide an order. */
+@media (min-width: 861px) {
+  .ap-root[data-dock] .lg-dock-wrap {
+    max-width: 70rem;
+    margin-inline: auto;
+    padding-inline: clamp(16px, 4vw, 40px);
+    justify-content: flex-start;
+  }
+}
+
+/* ---------------------------------------------------------------- small screens */
+@media (max-width: 860px) {
+  .ap-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ap-card-wrap {
+    position: static;
+    order: -1;
+  }
+  .ap-board {
+    padding-top: 104px;
+  }
+  .ap-head {
+    margin-bottom: 22px;
+  }
+}
+
+@media (max-width: 520px) {
+  /* The decision comes right after the door, clear of the dock on short phones. */
+  .ap-card {
+    display: flex;
+    flex-direction: column;
+  }
+  .ap-card > * {
+    order: 2;
+  }
+  .ap-card > :is(.lg-receipt-head, .lg-gate) {
+    order: 0;
+  }
+  .ap-card > .ap-decide {
+    order: 1;
+    margin: 4px 0 12px;
+  }
+  /* The dock has the checkout link too. */
+  .ap-cols-head {
+    display: none;
+  }
+  .ap-gate {
+    padding-top: 92px;
+  }
+  .ap-gate-panel {
+    padding: 26px 18px 22px;
+  }
+  .ap-root .gr-surface-narrow {
+    padding-top: 100px;
+  }
+  .ap-link {
+    align-items: flex-start;
+  }
+}

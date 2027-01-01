@@ -15,19 +15,23 @@ import {
   type DemoOrder,
   type DemoOrderStatus,
 } from "../state/demoOrders";
-import { BrandMark, RouteBreadcrumbs } from "../components/AppHeader";
+import { RouteBreadcrumbs } from "../components/AppHeader";
+import type { Wallets } from "../app/useWallets";
+import { AnswerAsStudio } from "../components/AnswerAsStudio";
+import { SignatureCheck } from "../components/SignatureCheck";
 import { QrPassCard, type LiveAccessState } from "../components/QrPassCard";
 import { Link } from "../routing/router";
+import { CROSS_CHAIN_PREFIX } from "../state/crossChainStore";
+import { CrossChainReceiptPage } from "./CrossChainReceiptPage";
 import {
   ESCROW_CONTRACT_ID,
   getEscrowOrder,
   getEscrowOrderTxHashes,
   getEscrowPass,
-  refundExpiredEscrowOrder,
   type EscrowOrderTxHashes,
   type EscrowOrderView,
 } from "../wallets/escrowClient";
-import type { FreighterSession } from "../wallets/freighterWallet";
+import { sendOverdueRefund } from "../wallets/courier";
 import {
   ESCROW_KEY_HEX_RE,
   KNOWN_ESCROW_TX_HASHES,
@@ -148,21 +152,6 @@ export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps
 
   return (
     <div className="gr-page">
-      <header className="gr-nav-wrap">
-        <nav className="gr-nav" aria-label="Receipt lookup">
-          <Link to="/" onNavigate={onNavigate} className="gr-brand">
-            <BrandMark />
-            Grantis
-          </Link>
-          <span className="gr-eyebrow" style={{ justifySelf: "center" }}>Open a receipt</span>
-          <div className="gr-nav-actions">
-            <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-ghost">
-              /@studio
-            </Link>
-          </div>
-        </nav>
-      </header>
-
       <main className="gr-surface-narrow">
         <RouteBreadcrumbs
           items={[
@@ -229,15 +218,13 @@ export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps
 interface PublicReceiptPageProps {
   orderId: string;
   onNavigate: (to: string) => void;
-  freighterSession?: FreighterSession | null;
-  onConnectFreighter?: () => void;
+  wallets: Wallets;
 }
 
 function EscrowReceiptPage({
   orderId,
   onNavigate,
-  freighterSession,
-  onConnectFreighter,
+  wallets,
 }: PublicReceiptPageProps) {
   const escrowKeyHex = orderId.slice(4);
   const isValidKey = ESCROW_KEY_HEX_RE.test(escrowKeyHex);
@@ -413,21 +400,10 @@ function EscrowReceiptPage({
 
   async function handleClaimRefund() {
     setActionError(null);
-    setActionMessage(null);
-    if (!freighterSession) {
-      onConnectFreighter?.();
-      setActionMessage("Connect your Stellar Testnet wallet, then click Claim refund again.");
-      return;
-    }
-    if (!freighterSession.isTestnet) {
-      setActionError("Switch your Stellar wallet to Testnet before claiming a refund.");
-      return;
-    }
-
     setClaimingRefund(true);
-    setActionMessage("Waiting for wallet…");
+    setActionMessage("Sending the refund. This needs no wallet…");
     try {
-      const txHash = await refundExpiredEscrowOrder(escrowKeyHex, freighterSession.address);
+      const { txHash } = await sendOverdueRefund("stellar", escrowKeyHex);
       saveLocalEscrowRecord({ orderKeyHex: escrowKeyHex, resolveTxHash: txHash });
       setLocalVersion((v) => v + 1);
       setActionMessage(null);
@@ -488,7 +464,7 @@ function EscrowReceiptPage({
         setNotFound(false);
         setReadError(null);
         setInvalidOrder(true);
-        return { kind: "unavailable", reason: "This is not a valid @studio order" };
+        return { kind: "unavailable", reason: "This isn’t a Grantis pass order" };
       }
       let pass: { active: boolean; expiresAt: number } | null = null;
       if (ord.status === "approved") {
@@ -561,11 +537,14 @@ function EscrowReceiptPage({
     escrowOrder && escrowOrder.status === "escrowed" && nowUnix > escrowOrder.approvalDeadline,
   );
 
+  const isTestStudio = Boolean(escrowOrder && escrowOrder.studio !== studioConfig.address);
   const headline = escrowOrder
     ? escrowOrder.status === "escrowed"
       ? "Paid, waiting for approval"
       : escrowOrder.status === "approved"
-        ? "Approved, you can enter"
+        ? isTestStudio
+          ? "Approved by a test studio"
+          : "Approved, you can enter"
         : isExpiredRefund
           ? "Expired, money returned"
           : "Declined, money returned"
@@ -593,7 +572,9 @@ function EscrowReceiptPage({
 
   const badgeKey: "waiting" | "active" | "closed" =
     escrowOrder?.status === "approved" && escrowPass?.active !== false
-      ? "active"
+      ? isTestStudio
+        ? "waiting"
+        : "active"
       : escrowOrder?.status === "escrowed"
         ? "waiting"
         : "closed";
@@ -618,23 +599,6 @@ function EscrowReceiptPage({
 
   return (
     <div className="gr-page">
-      <header className="gr-nav-wrap">
-        <nav className="gr-nav" aria-label="Receipt">
-          <Link to="/" onNavigate={onNavigate} className="gr-brand">
-            <BrandMark />
-            Grantis
-          </Link>
-          <span className="gr-eyebrow gr-mono" style={{ justifySelf: "center" }}>
-            /r/{shortId}
-          </span>
-          <div className="gr-nav-actions">
-            <Link to="/app/studio" onNavigate={onNavigate} className="gr-btn-ghost">
-              Studio Queue
-            </Link>
-          </div>
-        </nav>
-      </header>
-
       <main className="gr-surface-narrow">
         <RouteBreadcrumbs
           items={[
@@ -712,11 +676,11 @@ function EscrowReceiptPage({
               </span>
             </div>
             <h1 className="gr-display gr-display-md" style={{ marginBottom: 10 }}>
-              This is not a valid @studio order
+              This isn&rsquo;t a Grantis pass order
             </h1>
             <p className="gr-lead" style={{ fontSize: 14, marginBottom: 18 }}>
-              Order <span className="gr-mono">{shortId}</span> does not match the @studio address,
-              Stellar Testnet USDC token, or exact 10 USDC amount.
+              Order <span className="gr-mono">{shortId}</span> wasn&rsquo;t paid with exactly 10
+              Circle test USDC, so we don&rsquo;t show it as a studio pass.
             </p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
               <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-copper">
@@ -803,7 +767,8 @@ function EscrowReceiptPage({
             <QrPassCard
               key={`${orderId}-${cardStatus}-${escrowOrder.status === "refunded" ? (isExpiredRefund ? "expired" : "declined") : "none"}`}
               orderId={orderId}
-              handle="studio"
+              handle={isTestStudio ? "test-studio" : "studio"}
+              isTestStudio={isTestStudio}
               buyerWallet={escrowOrder.beneficiary}
               status={cardStatus}
               refundKind={
@@ -827,7 +792,9 @@ function EscrowReceiptPage({
 
             <div className="gr-plate" data-level="2" style={{ padding: 28, marginTop: 18 }}>
               <div className="gr-demo-banner">
-                Live escrow order · read directly from Stellar Testnet
+                {isTestStudio
+                  ? "Test studio · this payment is for a wallet other than the official @studio"
+                  : "Live escrow order · read directly from Stellar Testnet"}
               </div>
 
               <div
@@ -871,6 +838,18 @@ function EscrowReceiptPage({
                   <dt>Access</dt>
                   <dd>{accessText}</dd>
                 </div>
+                {escrowOrder.payer !== escrowOrder.beneficiary && (
+                  <>
+                    <div className="gr-receipt-dl-row">
+                      <dt>Pass for</dt>
+                      <dd className="gr-mono" style={{ wordBreak: "break-all", fontSize: 13 }}>{escrowOrder.beneficiary}</dd>
+                    </div>
+                    <div className="gr-receipt-dl-row">
+                      <dt>Paid by</dt>
+                      <dd className="gr-mono" style={{ wordBreak: "break-all", fontSize: 13 }}>{escrowOrder.payer}</dd>
+                    </div>
+                  </>
+                )}
                 <div className="gr-receipt-dl-row">
                   <dt>Approval deadline</dt>
                   <dd style={{ fontSize: 13 }}>
@@ -912,6 +891,9 @@ function EscrowReceiptPage({
               )}
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 20 }}>
+                {escrowOrder.status === "escrowed" && !isPastDeadline && (
+                  <AnswerAsStudio studio={escrowOrder.studio} wallets={wallets} onNavigate={onNavigate} />
+                )}
                 {isPastDeadline && (
                   <button
                     type="button"
@@ -919,7 +901,7 @@ function EscrowReceiptPage({
                     disabled={claimingRefund}
                     onClick={() => void handleClaimRefund()}
                   >
-                    {claimingRefund ? "Waiting for wallet…" : "Claim refund"}
+                    {claimingRefund ? "Sending…" : "Send the refund"}
                   </button>
                 )}
                 <button
@@ -972,6 +954,8 @@ function EscrowReceiptPage({
                   </a>
                 )}
               </div>
+
+              <SignatureCheck key={escrowOrder.status} receiptId={orderId} onNavigate={onNavigate} />
 
               <details
                 style={{
@@ -1028,7 +1012,7 @@ function EscrowReceiptPage({
                 </div>
               </details>
 
-              <p style={{ margin: "16px 0 0", fontSize: 12, color: "var(--ink-muted)" }}>
+              <p style={{ margin: "16px 0 0", fontSize: 13, color: "var(--ink-muted)" }}>
                 Anyone with this link can view this receipt. It cannot grant access by itself.
               </p>
             </div>
@@ -1040,6 +1024,9 @@ function EscrowReceiptPage({
 }
 
 export function PublicReceiptPage(props: PublicReceiptPageProps) {
+  if (props.orderId.startsWith(CROSS_CHAIN_PREFIX)) {
+    return <CrossChainReceiptPage {...props} />;
+  }
   if (props.orderId.startsWith("esc_")) {
     return <EscrowReceiptPage {...props} />;
   }
@@ -1130,23 +1117,6 @@ function ApiOrDemoReceiptPage({ orderId, onNavigate }: { orderId: string; onNavi
 
   return (
     <div className="gr-page">
-      <header className="gr-nav-wrap">
-        <nav className="gr-nav" aria-label="Receipt">
-          <Link to="/" onNavigate={onNavigate} className="gr-brand">
-            <BrandMark />
-            Grantis
-          </Link>
-          <span className="gr-eyebrow gr-mono" style={{ justifySelf: "center" }}>
-            /r/{orderId}
-          </span>
-          <div className="gr-nav-actions">
-            <Link to="/app/studio" onNavigate={onNavigate} className="gr-btn-ghost">
-              Studio Queue
-            </Link>
-          </div>
-        </nav>
-      </header>
-
       <main className="gr-surface-narrow">
         <RouteBreadcrumbs
           items={[
@@ -1356,7 +1326,7 @@ function ApiOrDemoReceiptPage({ orderId, onNavigate }: { orderId: string; onNavi
                 </div>
               </details>
 
-              <p style={{ margin: "16px 0 0", fontSize: 12, color: "var(--ink-muted)" }}>
+              <p style={{ margin: "16px 0 0", fontSize: 13, color: "var(--ink-muted)" }}>
                 Anyone with this link can view this receipt. It cannot grant access by itself.
               </p>
             </div>

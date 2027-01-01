@@ -1,0 +1,12 @@
+{
+  "name": "@grantis/examples",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "first-order": "node first-order.mjs"
+  },
+  "dependencies": {
+    "@grantis-stellar/sdk": "workspace:*"
+  }
+}

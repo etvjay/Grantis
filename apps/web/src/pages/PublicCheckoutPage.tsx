@@ -1,24 +1,27 @@
 import { useEffect, useState } from "react";
 import { ArrowRightIcon, WarningCircleIcon, WalletIcon } from "@phosphor-icons/react";
-import { BrandMark, RouteBreadcrumbs } from "../components/AppHeader";
+import { RouteBreadcrumbs } from "../components/AppHeader";
+import { TestMoney } from "../components/TestMoney";
+import type { Wallets } from "../app/useWallets";
 import { Link } from "../routing/router";
+import { SOURCE_CHAINS } from "@grantis-stellar/sdk/escrow";
 import {
-  clearPendingBurnTx,
-  loadPendingBurnTx,
-  persistPendingBurnTx,
-  sendCctpBurnWithHookTx,
-  sendUsdcApproveTx,
+  readUsdcBalance,
+  sendEvmCall,
   waitForEvmReceipt,
-  EVM_TESTNET_CHAINS,
   type EvmChainKey,
 } from "../wallets/evmWallet";
 import {
+  crossChainEscrow,
+  names,
   newOrderKeyHex,
   openEscrowOrder,
   StellarTxConfirmationTimeoutError,
 } from "../wallets/escrowClient";
 import type { FreighterSession } from "../wallets/freighterWallet";
+import { crossChainReceiptPath, saveCrossChainRecord } from "../state/crossChainStore";
 import {
+  STELLAR_ADDRESS_RE,
   formatStellarEscrowError,
   getConfiguredStudioStellarAddress,
   removeLocalEscrowRecord,
@@ -41,22 +44,13 @@ const CHECKOUT_CHAINS: readonly CheckoutChainOption[] = [
   { key: "ethereum-sepolia", label: "Ethereum Sepolia (Chain ID 11155111)", gasAsset: "test ETH", isStellar: false },
 ];
 
-const EVM_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
-
-interface CreateOrderResponse {
-  order?: { id: string };
-  receiptToken?: string;
-  error?: string;
-  depositForBurnWithHook?: {
-    amount: string;
-    destinationDomain: number;
-    mintRecipient: `0x${string}`;
-    burnToken: `0x${string}`;
-    destinationCaller: `0x${string}`;
-    maxFee: string;
-    minFinalityThreshold: number;
-    hookData: `0x${string}`;
-  };
+/**
+ * `/@studio?studio=G…` pays any Stellar wallet instead of the official studio, so one person with
+ * two wallets can try both sides of an order.
+ */
+function readTestStudio(): string | null {
+  const raw = new URLSearchParams(window.location.search).get("studio")?.trim() ?? "";
+  return STELLAR_ADDRESS_RE.test(raw) ? raw : null;
 }
 
 interface PublicCheckoutPageProps {
@@ -67,6 +61,28 @@ interface PublicCheckoutPageProps {
   freighterSession: FreighterSession | null;
   onConnectEvm: () => void;
   onConnectFreighter: () => void;
+  wallets: Wallets;
+}
+
+type Lookup = { state: "checking" | "free" | "unreachable" } | { state: "found"; payTo: string };
+
+/** Finds the wallet behind /@maya. Skipped for @studio, which this site sets itself. */
+function useStudioName(name: string | null): { lookup: Lookup; again: () => void } {
+  const [lookup, setLookup] = useState<Lookup>({ state: "checking" });
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    if (!name) return;
+    let live = true;
+    setLookup({ state: "checking" });
+    names.resolve(name).then(
+      (found) => live && setLookup(found ? { state: "found", payTo: found.payTo } : { state: "free" }),
+      () => live && setLookup({ state: "unreachable" }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [name, turn]);
+  return { lookup, again: () => setTurn((n) => n + 1) };
 }
 
 export function PublicCheckoutPage({
@@ -77,43 +93,23 @@ export function PublicCheckoutPage({
   freighterSession,
   onConnectEvm,
   onConnectFreighter,
+  wallets,
 }: PublicCheckoutPageProps) {
-  const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "").trim().replace(/\/+$/, "");
   const [chainKey, setChainKey] = useState<CheckoutChainKey>("stellar-testnet");
-  const [recipient, setRecipient] = useState(connectedWallet ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [stepMessage, setStepMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const studioConfig = getConfiguredStudioStellarAddress();
-
-  useEffect(() => {
-    if (connectedWallet) setRecipient(connectedWallet);
-  }, [connectedWallet]);
-
-  useEffect(() => {
-    if (!apiBase) return;
-    const pending = loadPendingBurnTx();
-    if (!pending) return;
-    let cancelled = false;
-    void fetch(`${apiBase}/v1/orders/${encodeURIComponent(pending.orderId)}/payment-tx`, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ txHash: pending.txHash }),
-    })
-      .then((res) => {
-        if (!cancelled && res.ok) clearPendingBurnTx();
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [apiBase]);
+  const official = getConfiguredStudioStellarAddress();
+  const named = handle === "studio" ? null : handle;
+  const { lookup, again } = useStudioName(named);
+  const testStudio = named ? (lookup.state === "found" ? lookup.payTo : null) : readTestStudio();
+  const [gift, setGift] = useState(false);
+  const [friend, setFriend] = useState("");
+  const [preparing, setPreparing] = useState(false);
+  const studioConfig = testStudio ? { address: testStudio, reason: null } : official;
 
   const chain = CHECKOUT_CHAINS.find((c) => c.key === chainKey) ?? CHECKOUT_CHAINS[0];
-  const isKnownStudio = handle === "studio" || handle === "pilot";
 
-  const trimmedRecipient = recipient.trim();
-  const isValidRecipient = EVM_ADDRESS_RE.test(trimmedRecipient);
   const isSameAccountAsStudio = Boolean(
     chain.isStellar &&
       freighterAddress &&
@@ -124,113 +120,72 @@ export function PublicCheckoutPage({
     chain.isStellar && freighterSession && !freighterSession.isTestnet,
   );
 
+  const passFor = chain.isStellar && gift ? friend.trim() : null;
+  const friendProblem =
+    passFor === null || passFor === ""
+      ? null
+      : !STELLAR_ADDRESS_RE.test(passFor)
+        ? "That isn’t a Stellar wallet address. It starts with G and has 56 characters."
+        : passFor === studioConfig.address
+          ? "The studio can’t be its own guest. Enter your friend’s wallet."
+          : null;
+  const friendReady = passFor === null || (passFor !== "" && !friendProblem);
+  const usingTestWallet = freighterSession?.kind === "test";
+
   const canPay = chain.isStellar
-    ? Boolean(
+    ? friendReady && Boolean(
         studioConfig.address &&
           freighterSession &&
           freighterAddress &&
           freighterSession.isTestnet &&
           !isSameAccountAsStudio,
       )
-    : Boolean(connectedWallet && isValidRecipient && apiBase);
+    : Boolean(connectedWallet && studioConfig.address);
 
-  const validationError = chain.isStellar
-    ? !studioConfig.address
-      ? studioConfig.reason
+  const validationError = !studioConfig.address
+    ? studioConfig.reason
+    : !chain.isStellar
+      ? null
       : isWrongStellarNetwork
         ? "Switch your Stellar wallet to Testnet, then reconnect before paying."
         : isSameAccountAsStudio
-          ? "Buyer and studio must be different Stellar accounts."
-          : null
-    : trimmedRecipient && !isValidRecipient
-      ? "Enter a valid EVM address (0x followed by 40 hex characters)."
-      : null;
+          ? "This is the studio’s own wallet. Pay from a different one."
+          : null;
 
-  async function handleRealEvmPay() {
+  /** Pay from another chain. The money goes to the escrow on Stellar, not to the studio. */
+  async function handleCrossChainPay() {
     setError(null);
     setStepMessage(null);
+    if (!connectedWallet) return onConnectEvm();
+    const chainKey_ = chainKey as EvmChainKey;
+    const { name } = SOURCE_CHAINS[chainKey_];
+    const buyer = connectedWallet as `0x${string}`;
+    const studio = studioConfig.address;
+    if (!studio) return;
 
-    if (!connectedWallet) {
-      onConnectEvm();
-      return;
-    }
-    if (!isValidRecipient) {
-      setError("Enter a valid EVM address (0x followed by 40 hex characters) before paying.");
-      return;
-    }
-    if (!apiBase) {
-      setError("Live API endpoint is not configured in this build.");
-      return;
-    }
-
-    const evmChainKey = chainKey as EvmChainKey;
     setSubmitting(true);
     try {
-      setStepMessage("Creating order invoice on Grantis API…");
-      const createRes = await fetch(`${apiBase}/v1/orders`, {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({
-          buyerFujiWallet: trimmedRecipient,
-          merchantHandle: `@${handle}`,
-          sourceChain: evmChainKey,
-        }),
-      });
-      const created = (await createRes.json().catch(() => ({}))) as CreateOrderResponse;
-      if (!createRes.ok || !created.order?.id || !created.depositForBurnWithHook) {
-        throw new Error(created.error || `Order creation failed (HTTP ${createRes.status}).`);
+      const payment = crossChainEscrow.preparePayment({ chain: chainKey_, buyer, studio, amount: "10" });
+      setStepMessage(`Checking your USDC on ${name}…`);
+      const balance = await readUsdcBalance(buyer, chainKey_);
+      if (balance < payment.total) {
+        throw new Error(
+          `This wallet has ${Number(balance) / 1e6} test USDC on ${name}, and this needs ${Number(payment.total) / 1e6}. You can get some free at faucet.circle.com.`,
+        );
       }
 
-      const burn = created.depositForBurnWithHook;
-      setStepMessage(`Step 1 of 2: Approve 10 USDC on ${chain.label} in your wallet…`);
-      const usdc = EVM_TESTNET_CHAINS[evmChainKey].usdcAddress;
-      const approveHash = await sendUsdcApproveTx({
-        from: connectedWallet as `0x${string}`,
-        chainKey: evmChainKey,
-        amount: BigInt(burn.amount),
-        tokenAddress: usdc,
-      });
-      setStepMessage("Waiting for the approval to confirm…");
-      await waitForEvmReceipt(approveHash);
+      setStepMessage("Step 1 of 2: allow 10 USDC in your wallet…");
+      const allowed = await sendEvmCall(buyer, chainKey_, payment.approve);
+      setStepMessage("Waiting for that to confirm…");
+      await waitForEvmReceipt(allowed);
 
-      setStepMessage(`Step 2 of 2: Confirm the 10 USDC CCTP V2 transfer in your wallet…`);
-      const txHash = await sendCctpBurnWithHookTx({
-        from: connectedWallet as `0x${string}`,
-        chainKey: evmChainKey,
-        amount: BigInt(burn.amount),
-        destinationDomain: burn.destinationDomain,
-        mintRecipient: burn.mintRecipient,
-        burnToken: usdc,
-        destinationCaller: burn.destinationCaller,
-        maxFee: BigInt(burn.maxFee),
-        minFinalityThreshold: burn.minFinalityThreshold,
-        hookData: burn.hookData,
-      });
-
-      persistPendingBurnTx({
-        orderId: created.order.id,
-        chainKey: evmChainKey,
-        txHash,
-        submittedAt: new Date().toISOString(),
-      });
-
-      setStepMessage("Recording payment transaction on Grantis API…");
-      const recRes = await fetch(
-        `${apiBase}/v1/orders/${encodeURIComponent(created.order.id)}/payment-tx`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json", accept: "application/json" },
-          body: JSON.stringify({ txHash }),
-        },
-      ).catch(() => null);
-
-      if (recRes && recRes.ok) {
-        clearPendingBurnTx();
-      }
-      onNavigate(`/r/${created.order.id}`);
+      setStepMessage("Step 2 of 2: confirm the payment in your wallet…");
+      const payTx = await sendEvmCall(buyer, chainKey_, payment.pay);
+      saveCrossChainRecord({ orderKey: payment.orderKey, chain: chainKey_, payTx, buyer, studio });
+      onNavigate(crossChainReceiptPath(payment.orderKey, chainKey_, payTx));
     } catch (e) {
       setStepMessage(null);
-      setError(e instanceof Error ? e.message : "Payment failed or was rejected in your wallet.");
+      setError(formatStellarEscrowError(e, "payment"));
     } finally {
       setSubmitting(false);
     }
@@ -258,7 +213,7 @@ export function PublicCheckoutPage({
 
     const studioAddress = studioConfig.address;
     setSubmitting(true);
-    setStepMessage("Waiting for wallet…");
+    setStepMessage(usingTestWallet ? "Sending it to Stellar…" : "Waiting for wallet…");
     const orderKeyHex = newOrderKeyHex();
     saveLocalEscrowRecord({
       orderKeyHex,
@@ -271,6 +226,7 @@ export function PublicCheckoutPage({
         buyer: freighterSession.address,
         studio: studioAddress,
         orderKeyHex,
+        passFor: passFor && passFor !== freighterSession.address ? passFor : undefined,
         onSubmitted: (hash) => {
           setStepMessage("Payment sent, confirming on Stellar Testnet…");
           saveLocalEscrowRecord({
@@ -312,23 +268,6 @@ export function PublicCheckoutPage({
 
   return (
     <div className="gr-page">
-      <header className="gr-nav-wrap">
-        <nav className="gr-nav" aria-label="Checkout">
-          <Link to="/" onNavigate={onNavigate} className="gr-brand">
-            <BrandMark />
-            Grantis
-          </Link>
-          <div style={{ justifySelf: "center" }}>
-            <span className="gr-eyebrow">Public checkout · @{handle}</span>
-          </div>
-          <div className="gr-nav-actions">
-            <Link to="/r" onNavigate={onNavigate} className="gr-btn-ghost">
-              Find my receipt
-            </Link>
-          </div>
-        </nav>
-      </header>
-
       <main className="gr-surface-narrow">
         <div
           style={{
@@ -356,18 +295,32 @@ export function PublicCheckoutPage({
           </div>
         </div>
 
-        {!isKnownStudio ? (
+        {named && lookup.state !== "found" ? (
           <div className="gr-plate" data-level="2" style={{ padding: 28 }}>
             <h1 className="gr-display gr-display-md" style={{ marginBottom: 10 }}>
-              No active checkout for @{handle}.
+              {lookup.state === "checking"
+                ? `Looking up @${handle}…`
+                : lookup.state === "free"
+                  ? `Nobody has @${handle} yet`
+                  : "Can’t check right now"}
             </h1>
             <p className="gr-lead" style={{ fontSize: 14.5, marginBottom: 20 }}>
-              This handle is not claimed in the preview registry. Try the studio checkout at{" "}
-              <span className="gr-mono">/@studio</span>.
+              {lookup.state === "checking"
+                ? "Asking Stellar which wallet this name belongs to."
+                : lookup.state === "free"
+                  ? "If someone sent you this link, check the spelling with them. If you’d like the name, it’s yours to claim."
+                  : "Stellar didn’t answer, so we don’t know who would be paid. Nothing has been sent."}
             </p>
-            <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-copper">
-              Open /@studio
-            </Link>
+            {lookup.state === "free" && (
+              <Link to="/app" onNavigate={onNavigate} className="gr-btn-copper">
+                Claim a name
+              </Link>
+            )}
+            {lookup.state === "unreachable" && (
+              <button type="button" className="gr-btn-copper" onClick={again}>
+                Try again
+              </button>
+            )}
           </div>
         ) : (
           <div className="gr-plate" data-level="2" style={{ padding: 28 }}>
@@ -380,12 +333,21 @@ export function PublicCheckoutPage({
                 marginBottom: 6,
               }}
             >
-              <span className="gr-eyebrow">@{handle} · 30-day studio pass</span>
+              <span className="gr-eyebrow">
+                {testStudio && !named ? "Test studio" : `@${handle}`} · 30-day pass
+              </span>
               <span className="gr-state" data-state="waiting">Approval required</span>
             </div>
             <h1 className="gr-display gr-display-md" style={{ marginBottom: 18 }}>
               10 USDC
             </h1>
+            {testStudio && (
+              <p className="gr-lead" style={{ fontSize: 13.5, marginBottom: 18 }}>
+                {named ? `@${named} is` : "This link pays"} the wallet{" "}
+                <span className="gr-mono" style={{ wordBreak: "break-all" }}>{testStudio}</span>
+                {named ? "" : ", not the official @studio"}. That wallet decides whether to approve it.
+              </p>
+            )}
 
             <div className="gr-field">
               <label htmlFor="gr-chain-select">Pay with</label>
@@ -406,7 +368,7 @@ export function PublicCheckoutPage({
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="Other chains (beta)">
+                <optgroup label="Other chains (new)">
                   {CHECKOUT_CHAINS.filter((opt) => !opt.isStellar).map((opt) => (
                     <option key={opt.key} value={opt.key}>
                       {opt.label}
@@ -430,16 +392,59 @@ export function PublicCheckoutPage({
               </div>
             ) : (
               <div className="gr-field">
-                <label htmlFor="gr-recipient">Pass recipient on Avalanche Fuji</label>
+                <label htmlFor="gr-evm-payer">Your wallet on {SOURCE_CHAINS[chainKey as EvmChainKey].name}</label>
                 <input
-                  id="gr-recipient"
+                  id="gr-evm-payer"
                   className="gr-input gr-mono"
-                  value={recipient}
-                  onChange={(e) => setRecipient(e.target.value)}
-                  placeholder="0x..."
+                  value={connectedWallet ?? ""}
+                  readOnly
+                  placeholder="Connect your wallet below"
                   autoComplete="off"
                 />
               </div>
+            )}
+
+            {chain.isStellar && (
+              <div className="gr-field">
+                <span id="gr-for" style={{ display: "block", marginBottom: 8 }}>
+                  Who is it for?
+                </span>
+                <div className="ap-for" role="group" aria-labelledby="gr-for">
+                  <button type="button" aria-pressed={!gift} onClick={() => setGift(false)}>
+                    Me
+                  </button>
+                  <button type="button" aria-pressed={gift} onClick={() => setGift(true)}>
+                    Someone else
+                  </button>
+                </div>
+                {gift && (
+                  <div style={{ marginTop: 12 }}>
+                    <label htmlFor="gr-friend">Their Stellar wallet</label>
+                    <input
+                      id="gr-friend"
+                      className="gr-input gr-mono"
+                      value={friend}
+                      onChange={(e) => setFriend(e.target.value)}
+                      placeholder="G…"
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-invalid={Boolean(friendProblem)}
+                      aria-describedby="gr-friend-note"
+                    />
+                    <p
+                      id="gr-friend-note"
+                      role={friendProblem ? "alert" : undefined}
+                      style={{ margin: "8px 0 0", fontSize: 13.5, color: friendProblem ? "#f4cfc5" : "var(--ink-muted)" }}
+                    >
+                      {friendProblem ?? "They get the pass. If the studio says no, the money comes back to you."}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {chain.isStellar && freighterAddress && freighterSession?.isTestnet && !isSameAccountAsStudio && (
+              <TestMoney key={freighterAddress} address={freighterAddress} needs="to-pay" onBusy={setPreparing} />
             )}
 
             {validationError && (
@@ -471,20 +476,26 @@ export function PublicCheckoutPage({
                 </dd>
               </div>
               <div className="gr-receipt-dl-row">
-                <dt>Merchant receives on</dt>
-                <dd>Stellar Testnet (10 USDC)</dd>
+                <dt>Held by</dt>
+                <dd>The escrow contract on Stellar</dd>
               </div>
               <div className="gr-receipt-dl-row">
-                <dt>Pass delivered on</dt>
-                <dd>{chain.isStellar ? "Stellar Testnet after approval" : "Avalanche Fuji after approval"}</dd>
+                <dt>Your pass</dt>
+                <dd>30 days, for {gift && chain.isStellar ? "their" : "this"} wallet, after approval</dd>
               </div>
             </dl>
 
             <div className="gr-transfer-notice">
               {chain.isStellar
-                ? "Your 10 USDC is held in escrow. If the studio declines, you get it all back. If they don't answer within 24 hours, you can claim it back."
-                : "Beta: payments from this chain are completed by hand and can take a while. Refunds are not automatic."}
+                ? "Your 10 USDC is held in escrow. If the studio declines, you get it all back. If they don't answer within 24 hours, anyone can send it back to you."
+                : `Your 10 USDC is held in escrow on Stellar. If the studio declines or doesn't answer within 24 hours, all of it comes back to this wallet on ${SOURCE_CHAINS[chainKey as EvmChainKey].name}. Moving the payment takes ${SOURCE_CHAINS[chainKey as EvmChainKey].usualWait.fast} and costs up to half a cent more, which goes to Circle.`}
             </div>
+
+            <p className="gr-public-note">
+              This will be public. Anyone who knows your wallet can see what you paid, to which studio, and
+              your pass.{" "}
+              <Link to="/docs/privacy" onNavigate={onNavigate}>What’s public</Link>
+            </p>
 
             {stepMessage && (
               <div
@@ -519,6 +530,16 @@ export function PublicCheckoutPage({
             )}
 
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {chain.isStellar && !freighterAddress && (
+                <button type="button" className="gr-btn-ghost" style={{ order: 1 }} onClick={wallets.takeTestWallet}>
+                  No wallet? Use a test one
+                </button>
+              )}
+              {isSameAccountAsStudio && usingTestWallet && (
+                <button type="button" className="gr-btn-copper" onClick={() => void wallets.switchTestWallet()}>
+                  Pay from your other test wallet
+                </button>
+              )}
               {chain.isStellar ? (
                 <button
                   type="button"
@@ -526,12 +547,15 @@ export function PublicCheckoutPage({
                   onClick={() => void handleStellarPay()}
                   disabled={
                     submitting ||
+                    preparing ||
                     !studioConfig.address ||
                     (Boolean(freighterAddress) && !canPay)
                   }
                 >
                   {submitting
-                    ? "Waiting for wallet…"
+                    ? usingTestWallet
+                      ? "Paying…"
+                      : "Waiting for wallet…"
                     : freighterAddress
                       ? "Pay 10 USDC"
                       : "Connect Stellar wallet"}
@@ -542,7 +566,7 @@ export function PublicCheckoutPage({
                   <button
                     type="button"
                     className="gr-btn-copper gr-btn-copper-lg"
-                    onClick={() => void handleRealEvmPay()}
+                    onClick={() => void handleCrossChainPay()}
                     disabled={
                       submitting ||
                       (Boolean(connectedWallet) && !canPay) ||
@@ -552,24 +576,16 @@ export function PublicCheckoutPage({
                     {submitting
                       ? "Waiting for wallet…"
                       : connectedWallet
-                        ? `Pay 10 USDC on ${chain.label.split(" (")[0]}`
-                        : "Connect EVM wallet to pay 10 USDC"}
+                        ? `Pay 10 USDC from ${chain.label.split(" (")[0]}`
+                        : "Connect your wallet"}
                     <ArrowRightIcon size={16} weight="regular" aria-hidden="true" />
                   </button>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                  {connectedWallet && (
                     <button type="button" className="gr-btn-ghost" onClick={onConnectEvm}>
                       <WalletIcon size={16} weight="regular" aria-hidden="true" />
-                      {connectedWallet
-                        ? `EVM: ${connectedWallet.slice(0, 6)}…${connectedWallet.slice(-4)}`
-                        : "Connect EVM wallet"}
+                      Use another wallet
                     </button>
-                    <button type="button" className="gr-btn-ghost" onClick={onConnectFreighter}>
-                      <WalletIcon size={16} weight="regular" aria-hidden="true" />
-                      {freighterAddress
-                        ? `Stellar: ${freighterAddress.slice(0, 5)}…${freighterAddress.slice(-4)}`
-                        : "Connect Stellar wallet"}
-                    </button>
-                  </div>
+                  )}
                 </>
               )}
             </div>

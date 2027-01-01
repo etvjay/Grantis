@@ -17,4 +17,4 @@ broadcast/
 *.r1cs
 *.sym
 circuits/**/build/
-
+contracts/stellar-crosschain-escrow/test_snapshots/

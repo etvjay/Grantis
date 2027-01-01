@@ -11,12 +11,14 @@ import {
   prepareDepositForBurnWithHookParams,
   createZkVerifierAdapter,
   generateHybridSigningKeyPair,
+  signEscrowReceipt,
   signHybridReceiptAttestation,
   verifyHybridReceiptAttestation,
   type HybridReceiptAttestation,
   type SponsoredEligibilityProof,
 } from "@grantis-stellar/protocol";
 import { SiweAuthService, generateReceiptToken, hashReceiptToken } from "./auth.js";
+import { factsToSign, type ReadEscrowOrder } from "./escrowReceipts.js";
 import { buildStellarToml, resolveFederationName } from "./federation.js";
 import {
   AccessUnavailableError,
@@ -45,6 +47,8 @@ export interface ApiConfig {
   netDueStellarUnits: bigint;
   orderTtlSeconds: number;
   fetchImpl?: typeof fetch;
+  /** Stands in for Stellar in tests. */
+  readEscrowOrder?: ReadEscrowOrder;
 }
 
 export function buildReceipt(order: OrderRecord, config: ApiConfig) {
@@ -1174,6 +1178,17 @@ function resolveAttestationSourceChain(cctpMessageHex: string | null): string {
   }
   return "avalanche-fuji";
 }
+
+      const escrowReceiptMatch = path.match(/^\/v1\/escrow-receipts\/([^/]+)$/);
+      if (req.method === "GET" && escrowReceiptMatch) {
+        const found = await factsToSign(escrowReceiptMatch[1], config.readEscrowOrder);
+        if (found.status !== 200) {
+          sendJson(res, found.status, { error: found.error });
+          return;
+        }
+        sendJson(res, 200, { receipt: signEscrowReceipt(found.facts, pqcKeys) });
+        return;
+      }
 
       const attestationMatch = path.match(/^\/v1\/orders\/([^/]+)\/attestation$/);
       if (req.method === "GET" && attestationMatch) {

@@ -14,13 +14,11 @@ export type AppRoute =
   | { kind: "receipt-lookup" }
   | { kind: "receipt"; orderId: string }
   | { kind: "connect"; returnTo: string | null }
-  | { kind: "app-resolve" }
-  | { kind: "app-tickets" }
-  | { kind: "app-studio"; section?: "queue" | "ticket" | "registry" | "settings" }
+  /** The dashboard. `sample` fills it with made-up orders, so it works with no wallet. */
+  | { kind: "app"; tab: "orders" | "passes"; sample: boolean }
   | { kind: "not-found"; path: string };
 
 const HANDLE_RE = /^[a-z0-9][a-z0-9_-]{1,31}$/;
-const LAST_WORKSPACE_KEY = "grantis_last_workspace";
 let internalNavCount = 0;
 
 export function isSafeReturnTo(raw: string | null): string | null {
@@ -28,23 +26,6 @@ export function isSafeReturnTo(raw: string | null): string | null {
   if (!raw.startsWith("/app")) return null;
   if (raw.startsWith("//")) return null;
   return raw;
-}
-
-export function getLastWorkspace(): "/app/tickets" | "/app/studio" {
-  try {
-    const val = window.localStorage.getItem(LAST_WORKSPACE_KEY);
-    return val === "/app/studio" ? "/app/studio" : "/app/tickets";
-  } catch {
-    return "/app/tickets";
-  }
-}
-
-export function setLastWorkspace(path: "/app/tickets" | "/app/studio") {
-  try {
-    window.localStorage.setItem(LAST_WORKSPACE_KEY, path);
-  } catch {
-    // Ignore storage errors in restricted contexts.
-  }
 }
 
 export function normalizeLegacyPath(pathname: string): string | null {
@@ -57,21 +38,16 @@ export function normalizeLegacyPath(pathname: string): string | null {
     const id = clean.slice("/ticket/".length);
     return id ? `/r/${id}` : "/r";
   }
-  if (clean === "/app/connect") {
-    return "/connect";
-  }
+  if (clean === "/app/connect") return "/connect";
+  if (clean === "/app/tickets") return "/app/passes";
+  if (["/app/studio", "/app/studio/settings", "/app/studio/registry"].includes(clean)) return "/app";
+  if (clean === "/app/studio/ticket") return "/docs/experiments";
   return null;
 }
 
 function resolveCanonicalLocation(pathname: string, search: string) {
   const legacy = normalizeLegacyPath(pathname);
-  const candidate = legacy ?? pathname;
-  const clean = candidate.replace(/\/+$/, "") || "/";
-  if (clean === "/app") {
-    const target = getLastWorkspace();
-    return { pathname: target, search, changed: true };
-  }
-  return { pathname: candidate, search, changed: legacy !== null };
+  return { pathname: legacy ?? pathname, search, changed: legacy !== null };
 }
 
 export function parseRoute(pathname: string, search: string): AppRoute {
@@ -94,12 +70,10 @@ export function parseRoute(pathname: string, search: string): AppRoute {
   if (clean === "/connect") {
     return { kind: "connect", returnTo: isSafeReturnTo(params.get("returnTo")) };
   }
-  if (clean === "/app") return { kind: "app-resolve" };
-  if (clean === "/app/tickets") return { kind: "app-tickets" };
-  if (clean === "/app/studio") return { kind: "app-studio", section: "queue" };
-  if (clean === "/app/studio/ticket") return { kind: "app-studio", section: "ticket" };
-  if (clean === "/app/studio/registry") return { kind: "app-studio", section: "registry" };
-  if (clean === "/app/studio/settings") return { kind: "app-studio", section: "settings" };
+  if (clean === "/app") return { kind: "app", tab: "orders", sample: false };
+  if (clean === "/app/passes") return { kind: "app", tab: "passes", sample: false };
+  if (clean === "/app/sample") return { kind: "app", tab: "orders", sample: true };
+  if (clean === "/app/sample/passes") return { kind: "app", tab: "passes", sample: true };
 
   // Whole-segment handle match (never partial /@:handle).
   if (clean.startsWith("/@") && !clean.slice(2).includes("/")) {
@@ -113,7 +87,7 @@ export function parseRoute(pathname: string, search: string): AppRoute {
 }
 
 export function navigateTo(to: string, replace = false) {
-  if (to === window.location.pathname + window.location.search) {
+  if (to === window.location.pathname + window.location.search + window.location.hash) {
     return;
   }
   if (replace) {
@@ -123,7 +97,8 @@ export function navigateTo(to: string, replace = false) {
     window.history.pushState({}, "", to);
   }
   window.dispatchEvent(new PopStateEvent("popstate"));
-  window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  // A link to a section scrolls there itself.
+  if (!to.includes("#")) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
 }
 
 export function goBack(fallback = "/") {
@@ -191,14 +166,6 @@ export function useAppRoute() {
   }, []);
 
   const route = parseRoute(loc.pathname, loc.search);
-
-  useEffect(() => {
-    if (route.kind === "app-tickets") {
-      setLastWorkspace("/app/tickets");
-    } else if (route.kind === "app-studio") {
-      setLastWorkspace("/app/studio");
-    }
-  }, [route.kind]);
 
   const navigate = useCallback((to: string, replace = false) => {
     navigateTo(to, replace);

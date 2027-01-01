@@ -6,6 +6,28 @@
     <meta name="theme-color" content="#080B0F" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Grantis | Paid is not granted</title>
+    <!-- A warm glow on the homepage while the app itself downloads. The loading drop rises from it. -->
+    <style>
+      .gr-boot,
+      .gr-boot body {
+        background: #0a0a09;
+      }
+      .gr-boot #root:empty::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(120% 60% at 50% 112%, #2a1f10, transparent 70%);
+        animation: gr-boot 1.6s ease-in-out infinite alternate;
+      }
+      @keyframes gr-boot {
+        from {
+          opacity: 0.35;
+        }
+      }
+    </style>
+    <script>
+      if (location.pathname === "/") document.documentElement.classList.add("gr-boot");
+    </script>
   </head>
   <body>
     <div id="root"></div>

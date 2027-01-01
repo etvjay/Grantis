@@ -73,15 +73,18 @@ export interface Eip1193Provider {
   removeListener?: (event: string, listener: (...args: unknown[]) => void) => void;
 }
 
-const ERC20_APPROVE_ABI = parseAbi([
-  "function approve(address spender, uint256 value) returns (bool)",
-]);
+const NO_WALLET = "We couldn’t find a wallet for Base, Avalanche or Ethereum in this browser.";
+const ERC20_BALANCE_ABI = parseAbi(["function balanceOf(address owner) view returns (uint256)"]);
 
-const TOKEN_MESSENGER_V2_ABI = parseAbi([
-  "function depositForBurnWithHook(uint256 amount, uint32 destinationDomain, bytes32 mintRecipient, address burnToken, bytes32 destinationCaller, uint256 maxFee, uint32 minFinalityThreshold, bytes hookData)",
-]);
+let embedded: Eip1193Provider | null = null;
+
+/** A wallet made by signing in with email isn't a browser extension, so it has to be handed over. */
+export function setEmbeddedProvider(provider: Eip1193Provider | null) {
+  embedded = provider;
+}
 
 export function getEthereumProvider(): Eip1193Provider | undefined {
+  if (embedded) return embedded;
   if (typeof window === "undefined") return undefined;
   return (window as unknown as { ethereum?: Eip1193Provider }).ethereum;
 }
@@ -95,7 +98,7 @@ export function findChainByChainId(chainIdHex: string | null): EvmChainConfig | 
 export async function switchEvmChain(chainKey: EvmChainKey): Promise<EvmChainConfig> {
   const eth = getEthereumProvider();
   if (!eth) {
-    throw new Error("No EVM browser wallet detected. You can still browse or paste an address.");
+    throw new Error(NO_WALLET);
   }
   const chain = EVM_TESTNET_CHAINS[chainKey];
   try {
@@ -130,7 +133,7 @@ export async function connectEvmWallet(targetChainKey: EvmChainKey): Promise<{
 }> {
   const eth = getEthereumProvider();
   if (!eth) {
-    throw new Error("No EVM browser wallet detected. Browse mode remains available without a wallet.");
+    throw new Error(NO_WALLET);
   }
   const accounts = (await eth.request({ method: "eth_requestAccounts" })) as string[];
   const address = accounts[0] as `0x${string}` | undefined;
@@ -142,81 +145,38 @@ export async function connectEvmWallet(targetChainKey: EvmChainKey): Promise<{
   return { address, chainIdHex: chainIdHex || chain.chainIdHex };
 }
 
-export async function sendUsdcApproveTx(params: {
-  from: `0x${string}`;
-  chainKey: EvmChainKey;
-  amount: bigint;
-  spender?: `0x${string}`;
-  tokenAddress?: `0x${string}`;
-}): Promise<`0x${string}`> {
+/** Ask the wallet to send a transaction the SDK prepared. */
+export async function sendEvmCall(
+  from: `0x${string}`,
+  chainKey: EvmChainKey,
+  call: { to: `0x${string}`; data: `0x${string}` },
+): Promise<`0x${string}`> {
   const eth = getEthereumProvider();
-  if (!eth) throw new Error("No EVM browser wallet detected.");
-  await switchEvmChain(params.chainKey);
-  const chain = EVM_TESTNET_CHAINS[params.chainKey];
-  const data = encodeFunctionData({
-    abi: ERC20_APPROVE_ABI,
-    functionName: "approve",
-    args: [params.spender ?? chain.tokenMessengerV2, params.amount],
-  });
+  if (!eth) throw new Error(NO_WALLET);
+  await switchEvmChain(chainKey);
   return (await eth.request({
     method: "eth_sendTransaction",
-    params: [
-      {
-        from: params.from,
-        to: params.tokenAddress ?? chain.usdcAddress,
-        data,
-      },
-    ],
+    params: [{ from, to: call.to, data: call.data }],
   })) as `0x${string}`;
 }
 
-export async function sendCctpBurnWithHookTx(params: {
-  from: `0x${string}`;
-  chainKey: EvmChainKey;
-  amount: bigint;
-  destinationDomain: number;
-  mintRecipient: `0x${string}`;
-  burnToken: `0x${string}`;
-  destinationCaller: `0x${string}`;
-  maxFee: bigint;
-  minFinalityThreshold: number;
-  hookData: `0x${string}`;
-  tokenMessengerV2?: `0x${string}`;
-}): Promise<`0x${string}`> {
+/** A wallet's USDC on the chain it is connected to, in six-decimal units. */
+export async function readUsdcBalance(owner: `0x${string}`, chainKey: EvmChainKey): Promise<bigint> {
   const eth = getEthereumProvider();
-  if (!eth) throw new Error("No EVM browser wallet detected.");
-  await switchEvmChain(params.chainKey);
-  const chain = EVM_TESTNET_CHAINS[params.chainKey];
-  const data = encodeFunctionData({
-    abi: TOKEN_MESSENGER_V2_ABI,
-    functionName: "depositForBurnWithHook",
-    args: [
-      params.amount,
-      params.destinationDomain,
-      params.mintRecipient,
-      params.burnToken,
-      params.destinationCaller,
-      params.maxFee,
-      params.minFinalityThreshold,
-      params.hookData,
-    ],
-  });
-  return (await eth.request({
-    method: "eth_sendTransaction",
-    params: [
-      {
-        from: params.from,
-        to: params.tokenMessengerV2 ?? chain.tokenMessengerV2,
-        data,
-      },
-    ],
+  if (!eth) throw new Error(NO_WALLET);
+  await switchEvmChain(chainKey);
+  const data = encodeFunctionData({ abi: ERC20_BALANCE_ABI, args: [owner] });
+  const result = (await eth.request({
+    method: "eth_call",
+    params: [{ to: EVM_TESTNET_CHAINS[chainKey].usdcAddress, data }, "latest"],
   })) as `0x${string}`;
+  return BigInt(result);
 }
 
-/** Wait until a tx is mined. The CCTP burn reverts if the approve is not mined yet. */
+/** Wait until a transaction is mined. Paying fails if the approval before it is not. */
 export async function waitForEvmReceipt(txHash: `0x${string}`, timeoutMs = 180_000): Promise<void> {
   const eth = getEthereumProvider();
-  if (!eth) throw new Error("No EVM browser wallet detected.");
+  if (!eth) throw new Error(NO_WALLET);
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const receipt = (await eth.request({
@@ -225,44 +185,9 @@ export async function waitForEvmReceipt(txHash: `0x${string}`, timeoutMs = 180_0
     })) as { status?: string } | null;
     if (receipt) {
       if (receipt.status === "0x1") return;
-      throw new Error("The transaction failed on-chain. Nothing was paid.");
+      throw new Error("The transaction failed on-chain, so nothing moved.");
     }
     await new Promise((r) => setTimeout(r, 2_000));
   }
-  throw new Error("The approval is still confirming. Wait a minute, then try again.");
-}
-
-const PENDING_BURN_KEY = "grantis_pending_evm_burn_tx";
-
-export interface PersistedBurnTx {
-  orderId: string;
-  chainKey: EvmChainKey;
-  txHash: string;
-  submittedAt: string;
-}
-
-export function persistPendingBurnTx(entry: PersistedBurnTx): void {
-  try {
-    localStorage.setItem(PENDING_BURN_KEY, JSON.stringify(entry));
-  } catch {
-    // ignore quota / SSR errors
-  }
-}
-
-export function loadPendingBurnTx(): PersistedBurnTx | null {
-  try {
-    const raw = localStorage.getItem(PENDING_BURN_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as PersistedBurnTx;
-  } catch {
-    return null;
-  }
-}
-
-export function clearPendingBurnTx(): void {
-  try {
-    localStorage.removeItem(PENDING_BURN_KEY);
-  } catch {
-    // ignore
-  }
+  throw new Error("It’s still confirming. Wait a minute, then try again.");
 }

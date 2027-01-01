@@ -34,6 +34,7 @@ export {
   STELLAR_USDC_SAC,
   TEN_USDC,
   formatStellarEscrowError,
+  isPaidInFull,
   isValidStudioEscrowOrder,
   isWalletCancellationError,
   resolveStudioStellarAddress,

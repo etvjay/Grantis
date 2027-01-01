@@ -27,7 +27,8 @@ test("validateStudioEscrowOrder accepts only exact studio, USDC SAC, and 10 USDC
 
   assert.equal(
     validateStudioEscrowOrder({ ...valid, studio: OTHER_STUDIO }, STUDIO),
-    "invalid",
+    "test",
+    "a paid order for another wallet is a test order, never an official one",
   );
   assert.equal(
     isValidStudioEscrowOrder({ ...valid, studio: OTHER_STUDIO }, STUDIO),

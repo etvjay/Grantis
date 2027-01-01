@@ -4,10 +4,11 @@
 
 1. **Public Testnet Route (Current Deployed Demo):**
    - Does **not** provide confidential payments or a private membership roster.
-   - Visible on public ledgers: the `10 USDC` Fuji burn, merchant destination and amount in the Stellar `CctpForwarder` event, Axelar GMP payload, and the beneficiary address + `30-day` expiry on Avalanche Fuji.
+   - Escrow orders are public on Stellar: the buyer's wallet, the studio, the amount, the decision, and the pass with its end date.
+   - For the older non-escrow orders, visible on public ledgers: the `10 USDC` Fuji burn, merchant destination and amount in the Stellar `CctpForwarder` event, Axelar GMP payload, and the beneficiary address + `30-day` expiry on Avalanche Fuji.
    - A Stellar `M`-address contains the underlying `G`-account plus an invoice tag — it separates invoices, it does **not** anonymize them.
-   - **Pre-wallet notice shown in Checkout:** *"Payment and pass activity is visible on public test networks. Someone who knows your wallet may infer this purchase or membership. Use a dedicated test wallet; do not enter personal information."*
-2. **Private Membership Track (`services/api/src/privateCredential.ts`):**
+   - **Notice shown in the checkout, above the pay button:** *"This will be public. Anyone who knows your wallet can see what you paid, to which studio, and your pass."* The connect screen says the same about connecting. Both link to [What's public](https://usegrantis.vercel.app/docs/privacy).
+2. **Private Membership Track (`services/api/src/privateCredential.ts`): built and tested, but not connected to any page or API route.**
    - Uses off-chain **Ed25519 holder-bound credentials** instead of publishing a wallet-to-pass mapping on-chain.
    - Credential embeds only `{ version, credentialId, merchantHandle, holderPublicKeyPem, issuedAt, expiresAt }` — zero payment wallet, email, or invoice tag.
    - Resource access verifies a fresh single-use server nonce signature (anti-replay), merchant signature, exact `merchantHandle`, expiry, and revocation list.
