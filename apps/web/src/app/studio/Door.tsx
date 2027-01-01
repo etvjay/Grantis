@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CameraIcon, CheckCircleIcon, WarningIcon, XCircleIcon } from "@phosphor-icons/react";
 import { makeEntryCode, readEntryCode, type EntryCode, type StudioBook, type StudioOrder } from "@grantis-stellar/sdk/studio";
 import { play } from "../../landing/sound";
@@ -65,7 +65,15 @@ export function StudioDoor({ book }: { book: StudioBook }) {
     [read, at, express, letIn],
   );
 
-  const camera = useCamera(on && (!result || result.step === "in"), (text) => void look(text));
+  // The picture is only on the page while there's no answer, and a camera with nowhere to show it never opens.
+  const camera = useCamera(on && !result, (text) => void look(text));
+  // With a queue, go back to the camera by itself. The code just used is remembered, so it isn't read twice.
+  const queueMoves = express && result?.step === "in";
+  useEffect(() => {
+    if (!queueMoves) return;
+    const timer = window.setTimeout(() => setResult(null), 2_500);
+    return () => window.clearTimeout(timer);
+  }, [queueMoves]);
   const next = () => {
     last.current = "";
     setResult(null);
