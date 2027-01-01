@@ -1,7 +1,7 @@
 # Grantis — Unified Concept, Story & Current State
 
 **Last saved:** 2026-12-31
-**Repo:** [`etvjay/Grantis`](https://github.com/etvjay/Grantis) (**main**; must be public before the Jan 1, 2027 17:00 UTC submission deadline)
+**Repo:** [`etvjay/Grantis`](https://github.com/etvjay/Grantis)
 **Hackathon:** Stellar Hacks: Full Orbit — *The '26 Mixtape* ("Stellar got connected": Circle CCTP V2 + Axelar GMP)
 **Core invariant:** **Paid is not granted.** Payment completion and fulfillment completion are separate facts tied to one order and one reopenable receipt.
 
