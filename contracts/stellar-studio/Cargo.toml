@@ -1,0 +1,26 @@
+[package]
+name = "grantis-studio"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "A studio sells passes, decides who gets in, pays its team their cut and checks people in at the door. Payments from Stellar and other chains wait here until the studio answers."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = { version = "25", features = ["hazmat-address"] }
+
+[dev-dependencies]
+soroban-sdk = { version = "25", features = ["testutils", "hazmat-address"] }
+ed25519-dalek = "2"
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
