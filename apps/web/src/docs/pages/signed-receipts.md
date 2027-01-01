@@ -23,6 +23,8 @@ Then choose **Try a changed copy**. It sends the same receipt with a different a
 
 Both are free dry runs. They need no wallet and record nothing. The contract says the signatures are good, and this page checks the keys are [ours](#the-keys-to-trust).
 
+Your code [can do the same](#ask-stellar-from-code).
+
 ## Check one in code
 
 ```ts run=signedReceipt
@@ -53,6 +55,19 @@ import { readFile } from "node:fs/promises";
 const saved = JSON.parse(await readFile("grantis-receipt.json", "utf8"));
 console.log(verifyEscrowReceipt(saved).valid);
 ```
+
+### Ask Stellar from code
+
+From version 0.2.1 of the SDK:
+
+```ts run=receiptOnStellar
+import { verifyReceiptOnStellar } from "@grantis-stellar/sdk/escrow";
+
+const signed = await getSignedReceipt("order_9NQFZNRD");
+if (signed) await verifyReceiptOnStellar(signed); // true
+```
+
+It answers `false` for a bad signature or a key that isn't ours, and throws if Stellar can't be reached.
 
 ## What's in it
 

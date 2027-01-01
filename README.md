@@ -26,6 +26,8 @@ Buyers can pay from Stellar, Base, Avalanche or Ethereum. They need USDC and not
 
 **Start here:** [Try it in two minutes](#try-it-in-two-minutes-on-a-phone-or-a-computer) · [For judges](#for-judges) · [The problem](#the-problem) · [What's new here](#whats-new-here-and-what-isnt) · [Why now](#why-now-everyone-is-teaching-ai)
 
+**When it goes wrong:** [Every way an order can end](#where-the-money-goes) · [A refund across chains, step by step](#how-it-works) · [Declined orders you can open](#verify-it-on-stellar-testnet) · [What's unfinished](#whats-unfinished-test-only-or-mocked)
+
 **Use it:** [Who it's for](#who-its-for) · [What you could run](#what-you-could-run-and-how-to-set-it-up) · [One course, start to finish](#one-course-start-to-finish) · [How to use Grantis](#how-to-use-grantis) · [New to Stellar?](#new-to-stellar) · [Everything it does](#everything-it-does) · [Where the money goes](#where-the-money-goes)
 
 **Build on it:** [Build on Grantis](#build-on-grantis) · [Gate a course](#gate-a-course-a-community-or-a-download) · [Payments from other chains](#take-payment-from-another-chain) · [HTTP API](#http-api) · [Ideas](#things-you-could-build)
@@ -42,6 +44,7 @@ Nothing to install, no wallet and no sign-up:
 2. Name your studio, choose **Open the studio**, then **Add example passes**.
 3. Choose **Buy from myself**. The page switches you to a second test wallet, filled with test money. Pick a pass and pay.
 4. Choose **Answer it as the studio**, then **Approve**. You see who got paid.
+5. **Now try a no.** Buy from yourself again, and choose **Decline** this time. The full amount goes back to the buyer, no pass starts, and the receipt says both.
 
 These are real transactions on Stellar testnet. The receipt links to each one.
 
@@ -421,6 +424,7 @@ The contract checks the signature, so a turnstile, a kiosk or your own scanner a
 | Return overdue money | `refund`. Anyone can call it, so a small script could look after every studio |
 | Pay your buyers' Stellar fees | `feeSponsor`. Use `grantisPaysFees()` or your own function |
 | Check a signed receipt, even offline | `getSignedReceipt`, `verifyEscrowReceipt` |
+| Have Stellar check it instead | `verifyReceiptOnStellar`, from version 0.2.1 |
 
 Every write is tried out first. If the contract would refuse, you get an error with a code, a reason such as `SoldOut` and a sentence you can show someone, before a wallet opens. [The full reference](https://usegrantis.vercel.app/docs/studio-sdk).
 
