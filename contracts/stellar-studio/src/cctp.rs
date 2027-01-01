@@ -2,7 +2,9 @@
 //!
 //! Interfaces and offsets follow github.com/circlefin/stellar-cctp and Circle's message reference.
 
-use soroban_sdk::{address_payload::AddressPayload, contractclient, Address, Bytes, BytesN, Env};
+use soroban_sdk::{
+    address_payload::AddressPayload, contractclient, Address, Bytes, BytesN, Env, Map,
+};
 
 /// CCTP finality threshold for a standard, fee-free transfer.
 pub const FINALIZED: u32 = 2000;
@@ -13,6 +15,8 @@ const BODY: u32 = 148;
 const HOOK: u32 = BODY + 228;
 const REQUEST_VERSION: u8 = 2;
 const REQUEST_LENGTH: u32 = 42;
+const TILL_VERSION: u8 = 3;
+const TILL_LENGTH: u32 = REQUEST_LENGTH + 32;
 
 #[allow(dead_code)]
 #[contractclient(name = "MessageTransmitterClient")]
@@ -40,11 +44,14 @@ pub trait TokenMessenger {
 
 /// What the buyer asked for, carried in the burn's hook data: version (1 byte), pass number (4),
 /// terms version (4), holder kind (1: 0 the paying wallet, 1 a Stellar account), holder (32).
+/// Version 3 adds who is paying (32), for payments a `GrantisTill` sends on a buyer's behalf.
 pub struct Request {
     pub pass_id: u32,
     pub terms: u32,
     /// Stellar account that gets the pass. None means the wallet that paid.
     pub holder: Option<Address>,
+    /// Who the sender says is paying. Only worth anything from a till.
+    buyer: Option<BytesN<32>>,
 }
 
 pub struct BurnMessage {
@@ -56,6 +63,19 @@ pub struct BurnMessage {
 }
 
 impl BurnMessage {
+    /// Whose money this is, and what they asked for. It's the wallet that sent it, unless that was
+    /// the till we know on that chain, which names the buyer who signed. A refund goes to them.
+    /// Anyone else naming a buyer is ignored, so their money goes back to where it came from.
+    pub fn payer(self, tills: &Map<u32, BytesN<32>>) -> (BytesN<32>, Option<Request>) {
+        let from_till = tills.get(self.source_domain).as_ref() == Some(&self.sender);
+        let named = self.request.as_ref().and_then(|r| r.buyer.clone());
+        match named {
+            Some(buyer) if from_till => (buyer, self.request),
+            Some(_) => (self.sender, None),
+            None => (self.sender, self.request),
+        }
+    }
+
     /// Returns None unless this is a burn handled by Circle's token messenger and minted to `me`.
     /// Circle's own contracts check the signatures, the nonce and the token.
     pub fn read(env: &Env, message: &Bytes, me: &Address, messenger: &Address) -> Option<Self> {
@@ -76,9 +96,11 @@ impl BurnMessage {
 
 impl Request {
     fn read(env: &Env, hook: &Bytes) -> Option<Self> {
-        if hook.len() != REQUEST_LENGTH || hook.get_unchecked(0) != REQUEST_VERSION {
-            return None;
-        }
+        let buyer = match (hook.get(0), hook.len()) {
+            (Some(REQUEST_VERSION), REQUEST_LENGTH) => None,
+            (Some(TILL_VERSION), TILL_LENGTH) => Some(word(hook, REQUEST_LENGTH)),
+            _ => return None,
+        };
         let holder = match hook.get_unchecked(9) {
             0 => None,
             1 => Some(Address::from_payload(
@@ -91,6 +113,7 @@ impl Request {
             pass_id: number(hook, 1),
             terms: number(hook, 5),
             holder,
+            buyer,
         })
     }
 }

@@ -22,6 +22,8 @@ export interface SourceChainInfo {
   /** Circle's number for this chain. */
   domain: number;
   usdc: Hex;
+  /** What USDC calls itself here. Part of what a wallet signs. */
+  usdcName: string;
   rpcUrl: string;
   explorer: string;
   /** How long Circle usually takes to attest a payment from here. */
@@ -35,6 +37,7 @@ export const SOURCE_CHAINS: Readonly<Record<SourceChain, SourceChainInfo>> = {
     chainId: 43113,
     domain: 1,
     usdc: "0x5425890298aed601595a70AB815c96711a31Bc65",
+    usdcName: "USD Coin",
     rpcUrl: "https://api.avax-test.network/ext/bc/C/rpc",
     explorer: "https://testnet.snowtrace.io",
     usualWait: { fast: "a few seconds", standard: "a few seconds" },
@@ -45,6 +48,7 @@ export const SOURCE_CHAINS: Readonly<Record<SourceChain, SourceChainInfo>> = {
     chainId: 84532,
     domain: 6,
     usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    usdcName: "USDC",
     rpcUrl: "https://sepolia.base.org",
     explorer: "https://sepolia.basescan.org",
     usualWait: { fast: "under a minute", standard: "about 25 minutes" },
@@ -55,6 +59,7 @@ export const SOURCE_CHAINS: Readonly<Record<SourceChain, SourceChainInfo>> = {
     chainId: 11155111,
     domain: 0,
     usdc: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    usdcName: "USDC",
     rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com",
     explorer: "https://sepolia.etherscan.io",
     usualWait: { fast: "under a minute", standard: "about 25 minutes" },
@@ -98,6 +103,16 @@ export function evmWord(address: string): string {
   return address.slice(2).toLowerCase().padStart(64, "0");
 }
 
+/** What to send so that the full amount arrives, whichever lane it takes. In six decimals. */
+export function burnAmounts(amount: string, speed: "fast" | "standard" = "fast") {
+  const units = usdcUnits(amount);
+  if (units <= 0n || units % 10n) throw new Error("USDC has six decimals on this chain.");
+  const value = units / 10n;
+  // Rounded up, so a small payment can still afford the fast lane.
+  const fee = speed === "fast" ? (value * FAST_FEE_CAP + 9_999n) / 10_000n : 0n;
+  return { value, fee, total: value + fee, finality: THRESHOLD[speed] };
+}
+
 /**
  * The two transactions that send USDC from another chain to one of our contracts on Stellar. The
  * contract is both the recipient and the only caller allowed to receive, and `hook` tells it what
@@ -117,12 +132,7 @@ export function buildBurn(input: {
 }): { total: bigint; approve: EvmCall; pay: EvmCall } {
   const { chain, amount, speed = "fast", recipient, hook } = input;
   const { chainId, usdc } = SOURCE_CHAINS[chain];
-  const units = usdcUnits(amount);
-  if (units <= 0n || units % 10n) throw new Error("USDC has six decimals on this chain.");
-  const value = units / 10n;
-  // Rounded up, so a small payment can still afford the fast lane.
-  const fee = speed === "fast" ? (value * FAST_FEE_CAP + 9_999n) / 10_000n : 0n;
-  const total = value + fee;
+  const { fee, total, finality } = burnAmounts(amount, speed);
   const contract: Hex = `0x${toHex(StrKey.decodeContract(recipient))}`;
   return {
     total,
@@ -136,7 +146,7 @@ export function buildBurn(input: {
       to: CCTP_TOKEN_MESSENGER,
       data: encodeFunctionData({
         abi: MESSENGER,
-        args: [total, STELLAR_DOMAIN, contract, usdc, contract, fee, THRESHOLD[speed], hook],
+        args: [total, STELLAR_DOMAIN, contract, usdc, contract, fee, finality, hook],
       }),
     },
   };

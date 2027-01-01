@@ -11,7 +11,8 @@ export {
 } from "../escrow/soroban.js";
 export { SOURCE_CHAINS, type SourceChain, type SourceChainInfo, type EvmCall, type RefundDelivery } from "../escrow/circle.js";
 export { createTestWallet } from "../escrow/testnet.js";
-export { STUDIO_CONTRACT_ID } from "./address.js";
+export { STUDIO_CONTRACT_ID, TILLS } from "./address.js";
+export * from "./till.js";
 export {
   STUDIO_ERRORS,
   createStudioClient,

@@ -21,7 +21,7 @@ use cctp::{BurnMessage, MessageTransmitterClient, Request, TokenMessengerClient}
 use names::NamesClient;
 use soroban_sdk::{
     address_payload::AddressPayload, contract, contractimpl, token, vec, xdr::ToXdr, Address,
-    Bytes, BytesN, Env, IntoVal, String, TryFromVal, Val, Vec,
+    Bytes, BytesN, Env, IntoVal, Map, String, TryFromVal, Val, Vec,
 };
 pub use types::*;
 
@@ -59,6 +59,7 @@ impl GrantisStudio {
         names: Address,
         token_messenger: Address,
         message_transmitter: Address,
+        tills: Map<u32, BytesN<32>>,
     ) {
         env.storage().instance().set(
             &Key::Config,
@@ -67,6 +68,7 @@ impl GrantisStudio {
                 names,
                 token_messenger,
                 message_transmitter,
+                tills,
             },
         );
         env.storage().instance().set(&Key::TotalHeld, &0i128);
@@ -355,22 +357,24 @@ impl GrantisStudio {
         }
         change_total(&env, paid);
 
-        let payer = Payer::Chain(burn.source_domain, burn.sender.clone());
-        let holder = match &burn.request {
+        let (domain, nonce) = (burn.source_domain, burn.nonce.clone());
+        let (wallet, request) = burn.payer(&config.tills);
+        let payer = Payer::Chain(domain, wallet.clone());
+        let holder = match &request {
             Some(Request {
                 holder: Some(account),
                 ..
             }) => Wallet::Stellar(account.clone()),
-            _ => Wallet::Evm(burn.sender),
+            _ => Wallet::Evm(wallet),
         };
-        let mut seed = Bytes::from_array(&env, &burn.source_domain.to_be_bytes());
-        seed.append(&burn.nonce.clone().into());
+        let mut seed = Bytes::from_array(&env, &domain.to_be_bytes());
+        seed.append(&nonce.clone().into());
         let id = new_id(&env, seed, 5, |id| has(&env, &Key::Order(id)));
 
         // Studio, pass and version to put on a payment that has to go back.
         let mut about = (me, 0, 0);
         let mut problem = Some(Reason::Unreadable);
-        if let Some(request) = burn.request {
+        if let Some(request) = request {
             if let Some(mut pass) = get::<Pass>(&env, &Key::Pass(request.pass_id)) {
                 let deal = terms(&env, request.pass_id, pass.terms);
                 about = (pass.studio.clone(), request.pass_id, pass.terms);
@@ -394,7 +398,7 @@ impl GrantisStudio {
             list_for_buyer(&env, &order, id);
             send_back(&env, id, order, reason);
         }
-        set(&env, &Key::Payment(burn.source_domain, burn.nonce), &id);
+        set(&env, &Key::Payment(domain, nonce), &id);
         Ok(id)
     }
 
