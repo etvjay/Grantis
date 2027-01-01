@@ -50,7 +50,7 @@ console.log(verifyEscrowReceipt(saved).valid);
 |---|---|
 | `receiptId` | The order, as it appears in its receipt link |
 | `contract`, `network` | Where the money was held |
-| `paidFrom`, `buyer`, `studio` | Who paid whom, and from which chain |
+| `buyer`, `studio`, `paidFrom` | Who the pass is for, who was paid, and from which chain |
 | `token`, `amount` | What was paid, in seven decimals |
 | `status` | `held`, `approved` or `refunded` |
 | `openedAt`, `deadline`, `resolvedAt` | When, in Unix seconds |

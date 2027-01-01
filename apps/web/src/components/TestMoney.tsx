@@ -1,13 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fundTestWallet, getTestBalances, type TestBalances } from "@grantis-stellar/sdk/escrow";
 import { formatStellarEscrowError } from "../state/escrowStore";
 import { browserWalletSigner } from "../wallets/escrowClient";
+import { readyTestWallet, testWalletSecret } from "../wallets/testWallet";
 
 /**
  * Offers to get a Stellar test wallet ready, in one signature: it adds USDC and, for a buyer,
- * swaps some free test XLM for it. Shows nothing once the wallet has what it needs.
+ * swaps some free test XLM for it. Shows nothing once the wallet has what it needs. A test wallet in
+ * this browser has nobody to ask, so it gets ready by itself.
  */
-export function TestMoney({ address, needs }: { address: string; needs: "to-pay" | "to-receive" }) {
+export function TestMoney({
+  address,
+  needs,
+  onBusy,
+}: {
+  address: string;
+  needs: "to-pay" | "to-receive";
+  onBusy?: (busy: boolean) => void;
+}) {
   const [balances, setBalances] = useState<TestBalances | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -25,19 +35,37 @@ export function TestMoney({ address, needs }: { address: string; needs: "to-pay"
     void check();
   }, [check]);
 
+  const automatic = testWalletSecret(address) !== null;
   const ready = needs === "to-pay" ? Number(balances?.usdc) >= 10 : balances?.acceptsUsdc;
-  if (!balances || ready) return null;
+  const tried = useRef("");
+  useEffect(() => {
+    if (!automatic || !balances || ready || tried.current === address) return;
+    tried.current = address; // Once. After a failure, the button is there to try again.
+    void prepare();
+  });
 
   async function prepare() {
     setBusy(true);
+    onBusy?.(true);
     setProblem(null);
     try {
-      setBalances(await fundTestWallet(browserWalletSigner(address), needs === "to-pay" ? "20" : "0"));
+      const usdc = needs === "to-pay" ? "20" : "0";
+      setBalances(await (automatic ? readyTestWallet(address, usdc) : fundTestWallet(browserWalletSigner(address), usdc)));
     } catch (error) {
       setProblem(formatStellarEscrowError(error, "action"));
     } finally {
       setBusy(false);
+      onBusy?.(false);
     }
+  }
+
+  if (!balances || ready) return null;
+  if (automatic && busy) {
+    return (
+      <div className="gr-transfer-notice" role="status">
+        {needs === "to-pay" ? "Getting your test wallet 20 USDC. This takes about 10 seconds…" : "Getting your test wallet ready to be paid…"}
+      </div>
+    );
   }
 
   return (

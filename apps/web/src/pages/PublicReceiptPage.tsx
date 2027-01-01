@@ -16,6 +16,8 @@ import {
   type DemoOrderStatus,
 } from "../state/demoOrders";
 import { RouteBreadcrumbs } from "../components/AppHeader";
+import type { Wallets } from "../app/useWallets";
+import { AnswerAsStudio } from "../components/AnswerAsStudio";
 import { SignatureCheck } from "../components/SignatureCheck";
 import { QrPassCard, type LiveAccessState } from "../components/QrPassCard";
 import { Link } from "../routing/router";
@@ -216,11 +218,13 @@ export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps
 interface PublicReceiptPageProps {
   orderId: string;
   onNavigate: (to: string) => void;
+  wallets: Wallets;
 }
 
 function EscrowReceiptPage({
   orderId,
   onNavigate,
+  wallets,
 }: PublicReceiptPageProps) {
   const escrowKeyHex = orderId.slice(4);
   const isValidKey = ESCROW_KEY_HEX_RE.test(escrowKeyHex);
@@ -834,6 +838,18 @@ function EscrowReceiptPage({
                   <dt>Access</dt>
                   <dd>{accessText}</dd>
                 </div>
+                {escrowOrder.payer !== escrowOrder.beneficiary && (
+                  <>
+                    <div className="gr-receipt-dl-row">
+                      <dt>Pass for</dt>
+                      <dd className="gr-mono" style={{ wordBreak: "break-all", fontSize: 13 }}>{escrowOrder.beneficiary}</dd>
+                    </div>
+                    <div className="gr-receipt-dl-row">
+                      <dt>Paid by</dt>
+                      <dd className="gr-mono" style={{ wordBreak: "break-all", fontSize: 13 }}>{escrowOrder.payer}</dd>
+                    </div>
+                  </>
+                )}
                 <div className="gr-receipt-dl-row">
                   <dt>Approval deadline</dt>
                   <dd style={{ fontSize: 13 }}>
@@ -875,6 +891,9 @@ function EscrowReceiptPage({
               )}
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 20 }}>
+                {escrowOrder.status === "escrowed" && !isPastDeadline && (
+                  <AnswerAsStudio studio={escrowOrder.studio} wallets={wallets} onNavigate={onNavigate} />
+                )}
                 {isPastDeadline && (
                   <button
                     type="button"
@@ -1006,7 +1025,7 @@ function EscrowReceiptPage({
 
 export function PublicReceiptPage(props: PublicReceiptPageProps) {
   if (props.orderId.startsWith(CROSS_CHAIN_PREFIX)) {
-    return <CrossChainReceiptPage orderId={props.orderId} onNavigate={props.onNavigate} />;
+    return <CrossChainReceiptPage {...props} />;
   }
   if (props.orderId.startsWith("esc_")) {
     return <EscrowReceiptPage {...props} />;

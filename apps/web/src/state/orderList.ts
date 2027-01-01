@@ -9,7 +9,10 @@ export interface OrderRow {
   orderKey: string;
   kind: "stellar" | "crosschain";
   status: "held" | "approved" | "refunded";
+  /** Wallet that gets the pass. */
   buyer: string;
+  /** Wallet that paid, which is usually the same one. Any refund goes here. */
+  payer: string;
   studio: string;
   /** USDC in escrow, for showing. */
   amount: string;
@@ -44,6 +47,7 @@ async function stellarRow(orderKey: string): Promise<OrderRow | null> {
     kind: "stellar",
     status: o.status === "escrowed" ? "held" : o.status,
     buyer: o.beneficiary,
+    payer: o.payer,
     studio: o.studio,
     amount: "10",
     short: false,
@@ -63,6 +67,7 @@ async function crossChainRow(orderKey: string): Promise<OrderRow | null> {
     kind: "crosschain",
     status: o.status,
     buyer: o.buyer,
+    payer: o.buyer,
     studio: o.studio,
     amount: String(Math.floor(Number(o.amount) / 1e5) / 100 || Number(o.amount) / 1e7),
     short: o.amount < TEN_USDC,
@@ -104,7 +109,7 @@ async function load(
 export const loadStudioOrders = (studio: string) =>
   load([escrow.listOrders(studio), crossChainEscrow.listOrders(studio)], (o) => o.studio === studio);
 
-/** What these wallets have paid for, at any studio, with the pass each approved order gave. */
+/** What these wallets have paid for, or been given, at any studio, with the pass each approved order gave. */
 export async function loadPurchases({ stellar, evm }: BuyerWallets): Promise<OrderList> {
   const wallets = [stellar, evm?.toLowerCase()];
   const list = await load(
@@ -112,19 +117,21 @@ export async function loadPurchases({ stellar, evm }: BuyerWallets): Promise<Ord
       stellar ? escrow.listPurchases(stellar) : Promise.resolve([]),
       evm ? crossChainEscrow.listPurchases(evm) : Promise.resolve([]),
     ],
-    (o) => wallets.includes(o.buyer),
+    (o) => wallets.includes(o.buyer) || wallets.includes(o.payer),
   );
   // The Stellar escrow keeps one pass for a wallet, so one look covers all of its orders.
-  const stellarPass = list.orders.some((o) => o.kind === "stellar" && o.status === "approved")
-    ? escrow.getPass(stellar as string)
-    : null;
+  const stellarPasses = new Map<string, ReturnType<typeof escrow.getPass>>();
+  const stellarPass = (wallet: string) => {
+    if (!stellarPasses.has(wallet)) stellarPasses.set(wallet, escrow.getPass(wallet));
+    return stellarPasses.get(wallet);
+  };
   let unread = false;
   const orders = await Promise.all(
     list.orders.map(async (order) => {
       if (order.status !== "approved") return order;
       try {
         const pass = await (order.kind === "stellar"
-          ? stellarPass
+          ? stellarPass(order.buyer)
           : crossChainEscrow.getPass(order.studio, order.buyer));
         return { ...order, pass: pass ?? undefined };
       } catch {

@@ -67,11 +67,13 @@ export interface OrderTransactions {
 
 export interface EscrowClient {
   readonly contractId: string;
-  /** Lock a payment. The signer is the buyer, the wallet that gets the pass, and the refund address. */
+  /** Lock a payment. The signer pays, gets any refund, and gets the pass unless `passFor` says who does. */
   pay(input: {
     studio: string;
     /** In USDC, such as "10". */
     amount: string;
+    /** Pay for someone else: this wallet gets the pass. Any refund still comes back to the signer. */
+    passFor?: string;
     /** Choose the key yourself to know the receipt link before paying. */
     orderKey?: string;
     /** How long the studio has to answer. 24 hours unless you say otherwise. */
@@ -91,7 +93,7 @@ export interface EscrowClient {
   getTransactions(orderKey: string): Promise<OrderTransactions>;
   /** Keys of a studio's recent orders, newest first, about the last day. */
   listOrders(studio: string): Promise<string[]>;
-  /** Keys of the orders this wallet recently paid for, at any studio, newest first. */
+  /** Keys of recent orders this wallet paid for, or gets the pass from, at any studio. Newest first. */
   listPurchases(buyer: string): Promise<string[]>;
 }
 
@@ -107,7 +109,7 @@ export function createEscrowClient(options: EscrowClientOptions = {}): EscrowCli
   return {
     contractId: contract.id,
 
-    async pay({ studio, amount, orderKey = randomKey(), deadlineSeconds = DAY, onSubmitted }) {
+    async pay({ studio, amount, passFor, orderKey = randomKey(), deadlineSeconds = DAY, onSubmitted }) {
       const buyer = caller();
       const deadline = BigInt(Math.floor(Date.now() / 1000) + deadlineSeconds);
       const { txHash } = await contract.write(
@@ -117,7 +119,7 @@ export function createEscrowClient(options: EscrowClientOptions = {}): EscrowCli
           arg.address(TESTNET_USDC_CONTRACT_ID),
           buyer, // payer
           buyer, // refund address
-          buyer, // who gets the pass
+          passFor ? arg.address(passFor) : buyer, // who gets the pass
           arg.address(studio),
           arg.address(studio), // instructor: no split
           arg.i128(usdcUnits(amount)),
@@ -190,7 +192,7 @@ export function createEscrowClient(options: EscrowClientOptions = {}): EscrowCli
 
     async listPurchases(buyer) {
       const found = await contract.events([[topic("order_escrowed"), "*", "*"]]);
-      const mine = found.filter((e) => e.data.beneficiary === buyer);
+      const mine = found.filter((e) => e.data.beneficiary === buyer || e.data.refund_address === buyer);
       return [...new Set(mine.map((e) => toHex(e.topics[0] as Uint8Array)))].reverse();
     },
   };

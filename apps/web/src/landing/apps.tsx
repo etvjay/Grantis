@@ -171,8 +171,8 @@ function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
       return (
         <>
           <p className="lg-window-lead">
-            Where a studio sees paid orders and decides. Any test wallet can be a studio: connect
-            one, share its checkout link, and pay it from another.
+            Where a studio sees paid orders and decides. No wallet? The app makes you a
+            test one, and a second to pay it with.
           </p>
           <Gate ending="held" />
           <div className="lg-row">
@@ -196,7 +196,7 @@ function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
             onNavigate={onNavigate}
             items={[
               { to: "/docs/quickstart", title: "Run your first order", body: "One short script, about 2 minutes." },
-              { to: "/docs/try-it", title: "Try both sides", body: "Two wallets and no code, about 5 minutes." },
+              { to: "/docs/try-it", title: "Try both sides", body: "On your phone if you like, in about a minute." },
               { to: "/docs/sdk", title: "SDK reference", body: "Every function, with examples you can run." },
             ]}
           />

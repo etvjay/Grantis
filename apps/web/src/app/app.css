@@ -683,13 +683,91 @@
   margin-top: 16px;
 }
 
-.ap-tool {
-  max-width: 70rem;
-  margin-inline: auto;
-  padding: 116px clamp(16px, 4vw, 40px) 60px;
+.ap-claim {
+  width: 100%;
+  max-width: 30rem;
+  margin: 2px 0 14px;
 }
 
-.ap-root .gr-eyebrow.gr-mono {
+.ap-claim label {
+  font: 500 14px/1.4 var(--gr-sans);
+  color: var(--gr-ink);
+}
+
+.ap-claim > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 4px 4px 4px 16px;
+  border-radius: 999px;
+  background: rgba(8, 8, 7, 0.6);
+  box-shadow: inset 0 0 0 1px var(--gr-control-edge);
+}
+
+.ap-claim > div:focus-within {
+  box-shadow: inset 0 0 0 2px var(--gr-display-ink);
+}
+
+.ap-claim span,
+.ap-claim input {
+  font: 400 16px/1.4 var(--gr-mono);
+  color: var(--gr-ink);
+}
+
+.ap-claim input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  border: 0;
+  outline: none;
+  background: none;
+}
+
+.ap-root .ap-claim .lg-btn {
+  min-height: 42px;
+  font: 500 14.5px/1 var(--gr-sans);
+  color: var(--gr-ink);
+  text-decoration: none;
+  background: rgba(244, 239, 230, 0.09);
+}
+
+.ap-claim p {
+  margin: 8px 0 0;
+  font: 400 13.5px/1.5 var(--gr-sans);
+  color: var(--lg-soft);
+}
+
+.ap-claim p[data-problem] {
+  color: #f4cfc5;
+}
+
+.ap-for {
+  display: flex;
+  gap: 8px;
+}
+
+.ap-for button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(244, 239, 230, 0.06);
+  box-shadow: inset 0 0 0 1px var(--gr-control-edge);
+  font: 500 14.5px/1 var(--gr-sans);
+  color: var(--gr-ink);
+  cursor: pointer;
+}
+
+.ap-for button[aria-pressed="true"] {
+  background: rgba(240, 207, 160, 0.14);
+  box-shadow: inset 0 0 0 1.5px var(--gr-display-ink);
+  color: var(--gr-display-ink);
+}
+
+/* Names and receipt numbers mean something different in capitals. */
+.ap-root .gr-eyebrow {
+  letter-spacing: 0.01em;
   text-transform: none;
 }
 
@@ -721,6 +799,25 @@
 }
 
 @media (max-width: 520px) {
+  /* The decision comes right after the door, clear of the dock on short phones. */
+  .ap-card {
+    display: flex;
+    flex-direction: column;
+  }
+  .ap-card > * {
+    order: 2;
+  }
+  .ap-card > :is(.lg-receipt-head, .lg-gate) {
+    order: 0;
+  }
+  .ap-card > .ap-decide {
+    order: 1;
+    margin: 4px 0 12px;
+  }
+  /* The dock has the checkout link too. */
+  .ap-cols-head {
+    display: none;
+  }
   .ap-gate {
     padding-top: 92px;
   }

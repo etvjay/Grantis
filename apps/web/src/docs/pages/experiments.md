@@ -18,7 +18,7 @@ The `GrantisSponsoredSeatZk` contract checks these on Stellar. [See an accepted 
 
 ## Places paid for by two people
 
-A student pays part, and a sponsor pays the rest. If too few people sign up, each gets their own share back. [See a cancelled test place](https://stellar.expert/explorer/testnet/tx/6711ecafd705184af1313ddbb321d0cc058047bae08de554e0d87c7070c9d91a), where both were refunded and the contract ended at zero.
+You can already [pay for someone else](/docs/buy-a-place#pay-for-someone-else). This goes further and splits the price. A student pays part, and a sponsor pays the rest. If too few people sign up, each gets their own share back. [See a cancelled test place](https://stellar.expert/explorer/testnet/tx/6711ecafd705184af1313ddbb321d0cc058047bae08de554e0d87c7070c9d91a), where both were refunded and the contract ended at zero.
 
 ## Passes on other chains
 

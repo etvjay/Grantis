@@ -60,6 +60,7 @@ const { orderKey, receiptId, txHash } = await escrow.pay({
 | `amount` | `string` | Required. In USDC |
 | `orderKey` | `string` | 64 hex characters. Random unless you choose it |
 | `deadlineSeconds` | `number` | How long the studio has. 86400, a day, unless you change it |
+| `passFor` | `string` | Stellar address that gets the pass, if it isn't the signer. Refunds still go to the signer |
 | `onSubmitted` | `(txHash) => void` | Called once it's sent, before it's confirmed |
 
 Returns the `orderKey`, a `receiptId` for the receipt link, and the `txHash`. Only on the Stellar client.
@@ -133,7 +134,7 @@ It covers about the last 25 hours, a little longer than an order can stay open.
 
 ### `listPurchases`
 
-The same, for one buyer at every studio.
+The same, for one wallet at every studio. It includes places bought for it and places it bought for others.
 
 ```ts
 const bought = await reader.listPurchases("GCH7KUFSFA7FA4UR5NW7LYMEIL4BCZ46CJFLSLODVBZZGHAK3GBDSXJC");
@@ -150,6 +151,17 @@ const { pay, approve, refund } = await reader.getTransactions(orderKey);
 ```
 
 It covers the same period as `listOrders`. Any of the three can be missing.
+
+## Names
+
+`createNamesClient({ signer })` turns a name such as `maya` into the wallet it pays. [Claim a name](/docs/names) has an example.
+
+| Function | What it does | Signer |
+|---|---|---|
+| `resolve(name)` | Returns `{ name, owner, payTo, updatedAt }`, or `null` if nobody has it | None |
+| `claim(name, payTo?)` | Takes a free name. Pays the signer unless you say otherwise | Anyone |
+| `update(name, payTo)` | Points the name at another wallet | Its owner |
+| `listRecent(owner)` | Names a wallet claimed in about the last day | None |
 
 ## Signed receipts
 

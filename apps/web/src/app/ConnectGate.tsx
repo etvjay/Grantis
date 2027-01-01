@@ -72,7 +72,20 @@ export function ConnectGate({
       setBusy(null);
     }
   };
+  // Phones have no wallet extensions, so there the test wallet is the way in.
+  const phone = window.matchMedia("(pointer: coarse)").matches;
+  const test = wallets.stellar?.kind === "test";
   const missing = wallets.problem?.includes("couldn’t find a Stellar wallet");
+
+  const makeOne = (
+    <Option
+      gold={!stellar && phone}
+      title={wallets.testWallets.length ? "Your test wallet" : "Make me a test wallet"}
+      body="Nothing to install. Lives in this browser, for test money only"
+      address={test ? stellar : null}
+      onClick={wallets.takeTestWallet}
+    />
+  );
 
   return (
     <main className="ap-gate">
@@ -81,14 +94,16 @@ export function ConnectGate({
         <p>We’ll show the orders you’ve been sent and the passes you hold. One wallet can have both.</p>
 
         <DropGroup className="ap-options">
+          {phone && makeOne}
           <Option
-            gold={!stellar}
+            gold={!stellar && !phone}
             title="Stellar wallet"
             body="Run a studio, or pay from Stellar"
-            address={stellar}
+            address={test ? null : stellar}
             busy={busy === "stellar"}
             onClick={() => void connect("stellar")}
           />
+          {!phone && makeOne}
           <Option
             title="Base, Avalanche or Ethereum wallet"
             body="See what you’ve paid for"
@@ -97,7 +112,7 @@ export function ConnectGate({
             onClick={() => void connect("evm")}
           />
           {wallets.signIn && !evm && (
-            <Option title="Email or passkey" body="Makes a wallet for you" onClick={wallets.signIn} />
+            <Option title="Email or passkey" body="Makes a wallet you can use on any device" onClick={wallets.signIn} />
           )}
         </DropGroup>
 

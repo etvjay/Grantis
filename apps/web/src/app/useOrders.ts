@@ -82,6 +82,7 @@ function sampleRow(o: DemoOrder, index: number, start: number): OrderRow {
     kind: "crosschain",
     status: active ? "approved" : refunded ? "refunded" : "held",
     buyer: o.buyerWallet.replace("...", "…").toLowerCase(),
+    payer: o.buyerWallet.replace("...", "…").toLowerCase(),
     studio: "@studio",
     amount: "10",
     short: false,

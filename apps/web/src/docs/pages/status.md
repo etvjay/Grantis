@@ -13,7 +13,9 @@ Last updated December 31, 2026.
 | Sign receipts for escrow orders | [Check one yourself](/docs/signed-receipts#check-one-in-your-browser) |
 | Pay from Base Sepolia, then approve | [A real order you can open](/r/xesc_85b4f5618e9ffe89c2609f46c65ff48b303b5c4931bd9b9328be70750b55bb65) |
 | Pay from Base Sepolia, get refunded there | [A real order you can open](/r/xesc_af91776853bb2d1c820a85729f9aec4b23866942c2d116f4820942d2dede612a) |
-| Be a test studio with any wallet | [Try it](/docs/try-it) |
+| Be a test studio with any wallet, or one the page makes for you | [Try it](/docs/try-it) |
+| Claim a name such as /@maya | [How](/docs/names) |
+| Pay for someone else | [How](/docs/buy-a-place#pay-for-someone-else) |
 | The SDK | Every example in these docs is type-checked against it |
 
 ## New, so use it with care

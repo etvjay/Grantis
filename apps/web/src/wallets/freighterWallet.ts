@@ -15,7 +15,18 @@ export interface FreighterSession {
   network: string;
   networkPassphrase: string;
   isTestnet: boolean;
+  /** Where it signs: a browser extension unless this says otherwise. */
+  kind?: "test" | "email";
 }
+
+/** Wallets we hold or reach ourselves are always on testnet. */
+export const testnetSession = (address: string, kind: "test" | "email"): FreighterSession => ({
+  address,
+  network: "TESTNET",
+  networkPassphrase: STELLAR_TESTNET_PASSPHRASE,
+  isTestnet: true,
+  kind,
+});
 
 export async function connectFreighterWallet(): Promise<FreighterSession> {
   const conn = await isConnected();

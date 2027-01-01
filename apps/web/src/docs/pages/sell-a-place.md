@@ -7,16 +7,16 @@ This page is for the studio: whoever is running the workshop, cohort or communit
 
 ## What you need
 
-A Stellar wallet, such as the [Varial extension](https://varialwallet.com), set to the test network. The wallet is your identity here. Orders are addressed to it, and payments land in it.
+A Stellar wallet, such as the [Varial extension](https://varialwallet.com), set to the test network. To try it first, the app can make you a test wallet. The wallet is your identity here. Orders are addressed to it, and payments land in it.
 
 It must have USDC added before it can be paid. Your orders page offers to do that for you.
 
 ## Share your checkout
 
-Open [your orders](/app), connect your wallet and choose **Copy checkout link**. A test studio's link looks like this, with your own address at the end:
+Open [your orders](/app), connect your wallet and choose **Copy checkout link**. To start with, it ends in your wallet address. [Claim a name](/docs/names) and it becomes something like this:
 
 ```text
-https://usegrantis.vercel.app/@studio?studio=GDJ2MSOL24APNRV2GL5DEGSTREWD5BODDLK7E35D6HGTKOSBKFTS7GAJ
+https://usegrantis.vercel.app/@maya
 ```
 
 Every order costs 10 test USDC for a 30-day pass. Setting your own price isn't in the website yet, but [the SDK](/docs/sdk) takes any amount.

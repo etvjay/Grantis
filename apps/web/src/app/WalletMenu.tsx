@@ -115,7 +115,7 @@ export function WalletMenu({ wallets, onNavigate }: { wallets: Wallets; onNaviga
             transition={{ type: "spring", stiffness: 380, damping: 30 }}
           >
             <WalletRow
-              name="Stellar"
+              name={wallets.stellar?.kind === "test" ? "Stellar, test wallet in this browser" : "Stellar"}
               address={wallets.stellar?.address ?? null}
               onConnect={() => void wallets.connectStellar()}
               onForget={wallets.forgetStellar}
@@ -126,6 +126,20 @@ export function WalletMenu({ wallets, onNavigate }: { wallets: Wallets; onNaviga
               onConnect={() => void wallets.connectEvm()}
               onForget={wallets.forgetEvm}
             />
+            {wallets.testWallets
+              .filter((address) => address !== wallets.stellar?.address)
+              .map((address) => (
+                <button
+                  key={address}
+                  type="button"
+                  onClick={() => {
+                    wallets.switchTestWallet(address);
+                    setOpen(false);
+                  }}
+                >
+                  Switch to test wallet {shortAddress(address)}
+                </button>
+              ))}
             {wallets.stellar && !wallets.stellar.isTestnet && (
               <p className="ap-wallet-warn">Your Stellar wallet isn’t on Testnet. Switch it before you pay or approve.</p>
             )}

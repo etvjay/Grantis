@@ -9,5 +9,6 @@ export {
 } from "./soroban.js";
 export * from "./stellar.js";
 export * from "./crosschain.js";
+export * from "./names.js";
 export * from "./receipts.js";
 export * from "./testnet.js";

@@ -2,12 +2,15 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CheckIcon, CopyIcon, LinkIcon, ReceiptIcon, ShieldCheckIcon, TrayIcon } from "@phosphor-icons/react";
 import type { DockApp } from "../landing/Dock";
 import { Link } from "../routing/router";
+import { ClaimName } from "./ClaimName";
 import { checkoutPath, useCopy } from "./Dashboard";
+import { useMyName } from "./useMyName";
 
 type Go = { onNavigate: (to: string) => void };
 
 function CheckoutLink({ studio, onNavigate }: Go & { studio: string | null }) {
-  const path = checkoutPath(studio);
+  const { name, claim } = useMyName(studio);
+  const path = checkoutPath(studio, name);
   const url = `${window.location.origin}${path}`;
   const { copied, copy } = useCopy(url);
   const [code, setCode] = useState("");
@@ -33,6 +36,7 @@ function CheckoutLink({ studio, onNavigate }: Go & { studio: string | null }) {
         {code && <div role="img" aria-label="QR code for this checkout link" dangerouslySetInnerHTML={{ __html: code }} />}
         <code>{url}</code>
       </div>
+      {studio && !name && <ClaimName onClaim={claim} />}
       <div className="lg-row">
         <button type="button" className="lg-btn lg-btn-gold ap-with-icon" onClick={() => void copy()}>
           {copied ? <CheckIcon size={15} aria-hidden="true" /> : <CopyIcon size={15} aria-hidden="true" />}

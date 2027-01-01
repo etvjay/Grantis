@@ -79,6 +79,6 @@ await desk.decline(orderKey);
 ## Next
 
 ```cards
-Do it with real wallets | The same order, clicked through in your browser. | /docs/try-it | About 5 minutes
+Do it with real wallets | The same order, clicked through in your browser. | /docs/try-it | About a minute, works on a phone
 Put it in your app | Use your visitor's own wallet instead of a test one. | /docs/add-to-your-app | About 20 minutes
 ```

@@ -55,10 +55,10 @@ Full deployment & live on-chain V4 proof details: [`docs/v2-contract-deployments
 ## 3. Repository Code Checkpoint (`main` at `97ee075`+)
 
 - `packages/protocol`: **21/21** tests passed (unit math, `M`-address, CCTP V2 codec, ABI grant payload, outbound helper, `SUPPORT_MATRIX` with Fuji, Sepolia, and Base Sepolia all `live_testnet`).
-- `packages/sdk`: **13/13** tests passed, including the escrow clients.
+- `packages/sdk`: **14/14** tests passed, including the escrow clients.
 - `services/api`: **13/13** tests passed (signed escrow receipts, orders, unpaid guard, live Fuji access `503` guard, SIWE auth, `OPERATOR_API_TOKEN` guard, members-only SIWE gate, delegation policy evaluator, SEP-2 federation, Ed25519 private membership credentials).
 - `services/workers`: **6/6** tests passed (two-track E2E, strict SAC/deadline verifier, real ledger `6425048` XDR map decoder, Iris poller).
-- `apps/web`: **25/25** tests passed, and the production build passed. Every TypeScript example in the docs is type-checked against the SDK.
+- `apps/web`: **28/28** tests passed, and the production build passed. Every TypeScript example in the docs is type-checked against the SDK.
 - `contracts/stellar-crosschain-escrow`: **14/14** tests passed.
 - `contracts/avalanche-pass`: **11/11** Forge tests passed (`PaidGrantedPass` v2 verified `exact_match` on Sourcify — source match, not a security audit).
 - `contracts` (Soroban Cargo suites): **13/13** tests passed across router, payout policy, workshop escrow, sponsored seat, sponsored cohort, and handle registry.

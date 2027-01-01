@@ -7,9 +7,9 @@ time: ~3 min
 
 Check three things on the checkout page:
 
-- **Who you're paying.** If the page says "Test studio", it shows the full wallet address. That isn't the official @studio.
+- **Who you're paying.** The page shows the full wallet address, unless it's the official @studio. Anyone can claim a free name, so if you don't know the studio, check that address with them.
 - **The amount.** It should say 10 USDC.
-- **Which wallet you're using.** The pass goes to the wallet that pays, and so does any refund.
+- **Which wallet you're using.** The pass goes to the wallet that pays, unless you say otherwise. Any refund does too.
 
 ## After you pay
 
@@ -24,6 +24,16 @@ The receipt always answers two questions separately.
 | Refunded | No pass was issued | The studio said no, or ran out of time |
 
 If the receipt says **still confirming**, don't pay again. The page keeps checking by itself.
+
+## Pay for someone else
+
+A company can sponsor a student, or a friend can buy a gift. On the checkout, under **Who is it for?**, choose **Someone else** and enter their Stellar wallet.
+
+- They get the pass if the studio approves.
+- You get the money back if it doesn't.
+- The receipt shows both wallets, and the order appears under **My passes** for each of you.
+
+Their wallet doesn't need any money in it. This works when you pay from Stellar.
 
 ## Getting your money back
 

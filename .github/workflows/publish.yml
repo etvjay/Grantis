@@ -1,0 +1,36 @@
+# Publishes both packages to npm. Nothing here runs by itself: start it from the Actions tab.
+# npm trusts this workflow directly, so there is no token to store, leak or rotate.
+name: Publish to npm
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # Proves to npm that this run is this workflow in this repository.
+
+concurrency: publish
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@11
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:protocol
+      - run: pnpm test:sdk
+      # pnpm turns "workspace:*" into the real version. Plain npm would publish it as is, and break.
+      - run: |
+          mkdir packed
+          pnpm --filter @grantis-stellar/protocol pack --pack-destination "$PWD/packed"
+          pnpm --filter @grantis-stellar/sdk pack --pack-destination "$PWD/packed"
+      # The SDK needs the protocol, so that goes first.
+      - run: npm publish packed/grantis-stellar-protocol-*.tgz --access public
+      - run: npm publish packed/grantis-stellar-sdk-*.tgz --access public

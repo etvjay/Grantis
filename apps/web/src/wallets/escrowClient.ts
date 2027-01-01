@@ -4,9 +4,12 @@ import {
   TransactionPendingError,
   createCrossChainEscrowClient,
   createEscrowClient,
+  createNamesClient,
+  keypairSigner,
   type StellarSigner,
 } from "@grantis-stellar/sdk/escrow";
 import { signStellarTransactionXdr } from "./freighterWallet";
+import { testWalletSecret } from "./testWallet";
 
 export { ESCROW_CONTRACT_ID, TESTNET_USDC_CONTRACT_ID as STELLAR_USDC_SAC };
 
@@ -31,8 +34,19 @@ export interface EscrowOrderTxHashes {
   refundTxHash?: string;
 }
 
-/** Signs with the visitor's own Stellar wallet, which asks them each time. */
+type Sign = StellarSigner["signTransaction"];
+let emailWallet: { address: string; sign: Sign } | null = null;
+
+/** A wallet made by an email sign-in can only be reached through the service that made it. */
+export function setEmailSigner(wallet: { address: string; sign: Sign } | null) {
+  emailWallet = wallet;
+}
+
+/** Signs with whichever Stellar wallet has this address. An extension asks the visitor each time. */
 export function browserWalletSigner(address: string): StellarSigner {
+  const secret = testWalletSecret(address);
+  if (secret) return keypairSigner(secret);
+  if (emailWallet?.address === address) return { address, signTransaction: emailWallet.sign };
   return {
     address,
     signTransaction: async (xdr) => (await signStellarTransactionXdr(xdr, address)).signedTxXdr,
@@ -42,6 +56,8 @@ export function browserWalletSigner(address: string): StellarSigner {
 /** Reading needs no wallet. */
 export const escrow = createEscrowClient();
 export const crossChainEscrow = createCrossChainEscrowClient();
+export const names = createNamesClient();
+export const namesSignedBy = (address: string) => createNamesClient({ signer: browserWalletSigner(address) });
 
 const signedBy = (address: string) => createEscrowClient({ signer: browserWalletSigner(address) });
 export const crossChainSignedBy = (address: string) =>
@@ -59,12 +75,15 @@ export async function openEscrowOrder(p: {
   buyer: string;
   studio: string;
   orderKeyHex: string;
+  /** Wallet that gets the pass, when it isn't the one paying. */
+  passFor?: string;
   onSubmitted?: (txHash: string) => void;
 }) {
   const { txHash } = await signedBy(p.buyer).pay({
     studio: p.studio,
     amount: "10",
     orderKey: p.orderKeyHex,
+    passFor: p.passFor,
     onSubmitted: p.onSubmitted,
   });
   return { orderKeyHex: p.orderKeyHex, txHash };

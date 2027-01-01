@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { usePrivy, useWallets as usePrivyWallets } from "@privy-io/react-auth";
+import { useCreateWallet, useSignRawHash } from "@privy-io/react-auth/extended-chains";
 import { AnimatePresence, motion } from "motion/react";
 import { XIcon } from "@phosphor-icons/react";
 import { OverviewLanding } from "./OverviewLanding";
@@ -8,11 +9,11 @@ import { ConnectGate } from "./app/ConnectGate";
 import { BuyerPasses, SampleOrders, StudioOrders } from "./app/Dashboard";
 import { dashboardApps } from "./app/dockApps";
 import { useWallets, type PrivyBridge } from "./app/useWallets";
-import { RegistryTab } from "./RegistryTab";
-import { SplitTicket } from "./SplitTicket";
 import { PublicCheckoutPage } from "./pages/PublicCheckoutPage";
 import { PublicReceiptLookupPage, PublicReceiptPage } from "./pages/PublicReceiptPage";
 import { Link, useAppRoute } from "./routing/router";
+import { setEmailSigner } from "./wallets/escrowClient";
+import { signWithHash } from "./wallets/hashSigner";
 import { setEmbeddedProvider, type Eip1193Provider } from "./wallets/evmWallet";
 import { getPrivyOnboardingConfig } from "./wallets/privyOnboarding";
 
@@ -20,13 +21,46 @@ import { getPrivyOnboardingConfig } from "./wallets/privyOnboarding";
 const DocsPage = lazy(() => import("./pages/DocsPage").then((m) => ({ default: m.DocsPage })));
 
 function PrivyAppBridge() {
-  const { ready, authenticated, login, connectWallet, logout } = usePrivy();
+  const { ready, authenticated, user, login, connectWallet, logout } = usePrivy();
+  const { createWallet } = useCreateWallet();
+  const { signRawHash } = useSignRawHash();
   const { wallets } = usePrivyWallets();
   const wallet = wallets[0];
   const address = wallet?.address.startsWith("0x") ? (wallet.address as `0x${string}`) : null;
   const rawChain = wallet?.chainId ?? null;
   const chainIdHex = rawChain?.startsWith("eip155:") ? `0x${Number(rawChain.slice(7)).toString(16)}` : rawChain;
   const isEmbedded = wallet?.walletClientType === "privy";
+
+  // Someone who signs in with email gets a Stellar wallet, so they can buy and sell with nothing to
+  // install. Signing in again finds the same one.
+  const stellarAddress =
+    user?.linkedAccounts
+      .map((account) => account as { type: string; chainType?: string; address?: string })
+      .find((account) => account.type === "wallet" && account.chainType === "stellar")?.address ?? null;
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!ready || !authenticated) asked.current = false;
+    else if (!stellarAddress && !asked.current) {
+      asked.current = true;
+      // If this fails, the Ethereum-style wallet Privy makes still works for paying from other chains.
+      void createWallet({ chainType: "stellar" }).catch(() => {});
+    }
+  }, [ready, authenticated, stellarAddress, createWallet]);
+
+  const signer = useRef(signRawHash);
+  signer.current = signRawHash;
+  useEffect(() => {
+    if (!stellarAddress) return;
+    setEmailSigner({
+      address: stellarAddress,
+      sign: (xdr, passphrase) =>
+        signWithHash(xdr, passphrase, stellarAddress, async (hash) => {
+          const { signature } = await signer.current({ address: stellarAddress, chainType: "stellar", hash });
+          return signature;
+        }),
+    });
+    return () => setEmailSigner(null);
+  }, [stellarAddress]);
 
   // Wallets made by email sign-in can only be reached through Privy.
   useEffect(() => {
@@ -49,11 +83,12 @@ function PrivyAppBridge() {
       authenticated,
       walletAddress: address,
       chainIdHex,
+      stellarAddress,
       login: () => login(),
       connectWallet: () => connectWallet(),
       logout: () => void logout(),
     }),
-    [ready, authenticated, address, chainIdHex, login, connectWallet, logout],
+    [ready, authenticated, address, chainIdHex, stellarAddress, login, connectWallet, logout],
   );
   return <AppContent privy={bridge} />;
 }
@@ -114,7 +149,7 @@ function AppContent({ privy }: { privy: PrivyBridge | null }) {
     );
   }
 
-  const inApp = route.kind === "app" || route.kind === "connect" || route.kind === "tool";
+  const inApp = route.kind === "app" || route.kind === "connect";
   const tab = route.kind === "app" && !atGate ? route.tab : null;
 
   let page: ReactNode;
@@ -142,13 +177,6 @@ function AppContent({ privy }: { privy: PrivyBridge | null }) {
         />
       );
       break;
-    case "tool":
-      page = (
-        <main className="ap-tool">
-          {route.tool === "registry" ? <RegistryTab /> : <SplitTicket />}
-        </main>
-      );
-      break;
     case "checkout":
       page = (
         <PublicCheckoutPage
@@ -159,6 +187,7 @@ function AppContent({ privy }: { privy: PrivyBridge | null }) {
           freighterSession={wallets.stellar}
           onConnectEvm={() => void wallets.connectEvm()}
           onConnectFreighter={() => void wallets.connectStellar()}
+          wallets={wallets}
         />
       );
       break;
@@ -166,7 +195,7 @@ function AppContent({ privy }: { privy: PrivyBridge | null }) {
       page = <PublicReceiptLookupPage onNavigate={navigate} />;
       break;
     case "receipt":
-      page = <PublicReceiptPage orderId={route.orderId} onNavigate={navigate} />;
+      page = <PublicReceiptPage orderId={route.orderId} onNavigate={navigate} wallets={wallets} />;
       break;
     default:
       page = <NotFound navigate={navigate} />;

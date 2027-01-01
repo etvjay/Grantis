@@ -17,7 +17,7 @@ With Grantis, the buyer's USDC goes into a contract on Stellar and stays there. 
 
 ```cards
 See a whole order run | One short script makes two wallets, pays, approves and shows you the pass. | /docs/quickstart | First result in about 2 minutes
-Try both sides in your browser | Be the buyer in one wallet and the studio in another. No code. | /docs/try-it | About 5 minutes
+Try both sides in your browser | Be the buyer and the studio, with test wallets the page makes for you. No code. | /docs/try-it | About a minute, works on a phone
 Sell places with a link | Share a checkout link, then approve or decline from a queue. | /docs/sell-a-place | About 5 minutes
 Add it to your own app | Take the payment, answer it and check passes from your own code. | /docs/add-to-your-app | About 20 minutes
 Take payment from another chain | Buyers pay from Avalanche, Base or Ethereum, and refunds go back there. | /docs/other-chains | About 20 minutes

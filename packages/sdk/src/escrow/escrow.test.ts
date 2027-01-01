@@ -8,6 +8,7 @@ import {
   CROSS_CHAIN_ESCROW_CONTRACT_ID,
   SOURCE_CHAINS,
   TESTNET_USDC_CONTRACT_ID,
+  cleanName,
   createCrossChainEscrowClient,
   createEscrowClient,
   crossChainOrderKey,
@@ -177,4 +178,11 @@ test("a receipt matches its order until anything about the order changes", () =>
   assert.equal(facts.paidFrom, "base-sepolia");
   assert.equal(facts.buyer, BUYER);
   assert.equal(facts.contract, CROSS_CHAIN_ESCROW_CONTRACT_ID);
+});
+
+test("names are tidied up, and anything that can't be a link is refused", () => {
+  assert.equal(cleanName(" @Maya-Studio "), "maya-studio");
+  for (const bad of ["", "@", "a", "-maya", "maya studio", "mäya", "a/b", "x".repeat(33)]) {
+    assert.throws(() => cleanName(bad), /A name is/, bad);
+  }
 });

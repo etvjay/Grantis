@@ -101,6 +101,7 @@ export const arg = {
   i128: (value: bigint) => nativeToScVal(value, { type: "i128" }),
   u64: (value: bigint) => nativeToScVal(value, { type: "u64" }),
   u32: (value: number) => nativeToScVal(value, { type: "u32" }),
+  string: (value: string) => nativeToScVal(value, { type: "string" }),
 };
 
 export function toHex(bytes: Uint8Array): string {

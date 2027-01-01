@@ -25,7 +25,9 @@ Someone who already knows your address can put these together. None of it can be
 
 It tells this site your address. It can't move money. Paying, approving and declining each ask you again, in your own wallet.
 
-Your browser remembers which kind of wallet you used, so you don't have to connect every time. **Disconnect** in the wallet menu makes it forget. It also remembers the orders you made here, so they stay in your list.
+Your browser remembers which kind of wallet you used, so you don't have to connect every time. **Disconnect** in the wallet menu makes it forget. It also remembers the orders you made here, so they stay in your list. If the page made you a test wallet, its key is kept in this browser as well, which is fine only because it holds test money.
+
+A [name](/docs/names) you claim is public too, along with the wallet it points to.
 
 ## What we don't have
 

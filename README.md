@@ -100,7 +100,7 @@ Requires **Node.js 22+** and **pnpm 12.30.1** (pinned in `package.json`).
    ```
    Starts the web app at `http://localhost:5173` and the API at `http://localhost:4000` (with local SQLite). When `VITE_STUDIO_STELLAR_ADDRESS` is empty, the checkout defaults to the public testnet studio address `GDSDPL5YMTERBMFQIPU5RO77N3A4TYAKUSW75WX4GVUXHQ4TZEKHRHMW`.
 
-   **To try both sides yourself**, you don't need any setup: open `/app` with one testnet wallet, copy its checkout link, and pay it from a second wallet. The pages offer free test USDC when a wallet needs it. The steps are in [Try both sides](https://usegrantis.vercel.app/docs/try-it).
+   **To try both sides yourself**, on a phone or a computer, with nothing installed: open `/app`, choose **Make me a test wallet**, then **Pay it as a test buyer**. The page makes both wallets and fills them with test money. The steps are in [Try both sides](https://usegrantis.vercel.app/docs/try-it).
 
    **To run a whole order from the terminal**, with no wallet app at all:
    ```bash
@@ -121,7 +121,7 @@ Requires **Node.js 22+** and **pnpm 12.30.1** (pinned in `package.json`).
 
 4. **Run automated test suites:**
    ```bash
-   pnpm test:all   # protocol (21) + sdk (13) + api (13) + workers (6) + web (25) + web build
+   pnpm test:all   # protocol (21) + sdk (14) + api (13) + workers (6) + web (28) + web build
    cd contracts/avalanche-pass && forge test -vv
    for dir in stellar-escrow-router stellar-crosschain-escrow stellar-multichain-router stellar-router \
               stellar-payout-policy stellar-workshop-escrow stellar-sponsored-seat \
@@ -148,7 +148,7 @@ Requires **Node.js 22+** and **pnpm 12.30.1** (pinned in `package.json`).
 | Real Circom 2.2.2 BN254 Groth16 ZK proof | Soroban Testnet | Verified ([tx `f76bb22a…91f4`](https://stellar.expert/explorer/testnet/tx/f76bb22a5bd70d8bfaf3ad73baaac6f9ddf275dc8ff88470e6031e5581bd91f4)); replay `#4` & bad root `#3` revert |
 | Sponsored-seat & cohort cancellation (`2 + 2 = 4`) | Stellar Testnet only | `2` student + `2` sponsor restored, contract balance `0` ([tx `6711ecaf…d91a`](https://stellar.expert/explorer/testnet/tx/6711ecafd705184af1313ddbb321d0cc058047bae08de554e0d87c7070c9d91a)) |
 | Fail-closed access reads & operator auth | API | `HTTP 503 access_unavailable` on RPC failure; operator routes reject by default without `OPERATOR_API_TOKEN` |
-| Automated tests (`pnpm test:all`) | Local CI | **protocol 21/21 · sdk 13/13 · api 13/13 · workers 6/6 · web 25/25 · web build passed** |
+| Automated tests (`pnpm test:all`) | Local CI | **protocol 21/21 · sdk 14/14 · api 13/13 · workers 6/6 · web 28/28 · web build passed** |
 
 ---
 

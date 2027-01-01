@@ -50,7 +50,10 @@ export async function fundTestWallet(signer: StellarSigner, usdc = "20"): Promis
   if (missing > 0) {
     const amount = missing.toFixed(7);
     const { records } = await server.strictReceivePaths([Asset.native()], USDC, amount).call();
-    const cost = Math.min(...records.map((r) => Number(r.source_amount))) * 1.1;
+    // A price only holds for the route it was quoted on. Going straight from XLM to USDC is rarely the
+    // cheapest, but it is the deepest, and the XLM is free. The margin covers prices moving meanwhile.
+    const direct = records.filter((r) => r.path.length === 0).map((r) => Number(r.source_amount));
+    const cost = Math.min(...direct) * 1.5;
     if (!(cost <= MOST_XLM)) {
       throw new Error("Test USDC is scarce right now. Get some at https://faucet.circle.com instead.");
     }

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRightIcon, WarningCircleIcon, WalletIcon } from "@phosphor-icons/react";
 import { RouteBreadcrumbs } from "../components/AppHeader";
 import { TestMoney } from "../components/TestMoney";
+import type { Wallets } from "../app/useWallets";
 import { Link } from "../routing/router";
 import { SOURCE_CHAINS } from "@grantis-stellar/sdk/escrow";
 import {
@@ -12,6 +13,7 @@ import {
 } from "../wallets/evmWallet";
 import {
   crossChainEscrow,
+  names,
   newOrderKeyHex,
   openEscrowOrder,
   StellarTxConfirmationTimeoutError,
@@ -59,6 +61,28 @@ interface PublicCheckoutPageProps {
   freighterSession: FreighterSession | null;
   onConnectEvm: () => void;
   onConnectFreighter: () => void;
+  wallets: Wallets;
+}
+
+type Lookup = { state: "checking" | "free" | "unreachable" } | { state: "found"; payTo: string };
+
+/** Finds the wallet behind /@maya. Skipped for @studio, which this site sets itself. */
+function useStudioName(name: string | null): { lookup: Lookup; again: () => void } {
+  const [lookup, setLookup] = useState<Lookup>({ state: "checking" });
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    if (!name) return;
+    let live = true;
+    setLookup({ state: "checking" });
+    names.resolve(name).then(
+      (found) => live && setLookup(found ? { state: "found", payTo: found.payTo } : { state: "free" }),
+      () => live && setLookup({ state: "unreachable" }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [name, turn]);
+  return { lookup, again: () => setTurn((n) => n + 1) };
 }
 
 export function PublicCheckoutPage({
@@ -69,17 +93,22 @@ export function PublicCheckoutPage({
   freighterSession,
   onConnectEvm,
   onConnectFreighter,
+  wallets,
 }: PublicCheckoutPageProps) {
   const [chainKey, setChainKey] = useState<CheckoutChainKey>("stellar-testnet");
   const [submitting, setSubmitting] = useState(false);
   const [stepMessage, setStepMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const official = getConfiguredStudioStellarAddress();
-  const testStudio = readTestStudio();
+  const named = handle === "studio" ? null : handle;
+  const { lookup, again } = useStudioName(named);
+  const testStudio = named ? (lookup.state === "found" ? lookup.payTo : null) : readTestStudio();
+  const [gift, setGift] = useState(false);
+  const [friend, setFriend] = useState("");
+  const [preparing, setPreparing] = useState(false);
   const studioConfig = testStudio ? { address: testStudio, reason: null } : official;
 
   const chain = CHECKOUT_CHAINS.find((c) => c.key === chainKey) ?? CHECKOUT_CHAINS[0];
-  const isKnownStudio = handle === "studio" || handle === "pilot";
 
   const isSameAccountAsStudio = Boolean(
     chain.isStellar &&
@@ -91,8 +120,20 @@ export function PublicCheckoutPage({
     chain.isStellar && freighterSession && !freighterSession.isTestnet,
   );
 
+  const passFor = chain.isStellar && gift ? friend.trim() : null;
+  const friendProblem =
+    passFor === null || passFor === ""
+      ? null
+      : !STELLAR_ADDRESS_RE.test(passFor)
+        ? "That isn’t a Stellar wallet address. It starts with G and has 56 characters."
+        : passFor === studioConfig.address
+          ? "The studio can’t be its own guest. Enter your friend’s wallet."
+          : null;
+  const friendReady = passFor === null || (passFor !== "" && !friendProblem);
+  const usingTestWallet = freighterSession?.kind === "test";
+
   const canPay = chain.isStellar
-    ? Boolean(
+    ? friendReady && Boolean(
         studioConfig.address &&
           freighterSession &&
           freighterAddress &&
@@ -108,7 +149,7 @@ export function PublicCheckoutPage({
       : isWrongStellarNetwork
         ? "Switch your Stellar wallet to Testnet, then reconnect before paying."
         : isSameAccountAsStudio
-          ? "Buyer and studio must be different Stellar accounts."
+          ? "This is the studio’s own wallet. Pay from a different one."
           : null;
 
   /** Pay from another chain. The money goes to the escrow on Stellar, not to the studio. */
@@ -172,7 +213,7 @@ export function PublicCheckoutPage({
 
     const studioAddress = studioConfig.address;
     setSubmitting(true);
-    setStepMessage("Waiting for wallet…");
+    setStepMessage(usingTestWallet ? "Sending it to Stellar…" : "Waiting for wallet…");
     const orderKeyHex = newOrderKeyHex();
     saveLocalEscrowRecord({
       orderKeyHex,
@@ -185,6 +226,7 @@ export function PublicCheckoutPage({
         buyer: freighterSession.address,
         studio: studioAddress,
         orderKeyHex,
+        passFor: passFor && passFor !== freighterSession.address ? passFor : undefined,
         onSubmitted: (hash) => {
           setStepMessage("Payment sent, confirming on Stellar Testnet…");
           saveLocalEscrowRecord({
@@ -253,18 +295,32 @@ export function PublicCheckoutPage({
           </div>
         </div>
 
-        {!isKnownStudio ? (
+        {named && lookup.state !== "found" ? (
           <div className="gr-plate" data-level="2" style={{ padding: 28 }}>
             <h1 className="gr-display gr-display-md" style={{ marginBottom: 10 }}>
-              No active checkout for @{handle}.
+              {lookup.state === "checking"
+                ? `Looking up @${handle}…`
+                : lookup.state === "free"
+                  ? `Nobody has @${handle} yet`
+                  : "Can’t check right now"}
             </h1>
             <p className="gr-lead" style={{ fontSize: 14.5, marginBottom: 20 }}>
-              This handle is not claimed in the preview registry. Try the studio checkout at{" "}
-              <span className="gr-mono">/@studio</span>.
+              {lookup.state === "checking"
+                ? "Asking Stellar which wallet this name belongs to."
+                : lookup.state === "free"
+                  ? "If someone sent you this link, check the spelling with them. If you’d like the name, it’s yours to claim."
+                  : "Stellar didn’t answer, so we don’t know who would be paid. Nothing has been sent."}
             </p>
-            <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-copper">
-              Open /@studio
-            </Link>
+            {lookup.state === "free" && (
+              <Link to="/app" onNavigate={onNavigate} className="gr-btn-copper">
+                Claim a name
+              </Link>
+            )}
+            {lookup.state === "unreachable" && (
+              <button type="button" className="gr-btn-copper" onClick={again}>
+                Try again
+              </button>
+            )}
           </div>
         ) : (
           <div className="gr-plate" data-level="2" style={{ padding: 28 }}>
@@ -278,7 +334,7 @@ export function PublicCheckoutPage({
               }}
             >
               <span className="gr-eyebrow">
-                {testStudio ? "Test studio" : `@${handle}`} · 30-day pass
+                {testStudio && !named ? "Test studio" : `@${handle}`} · 30-day pass
               </span>
               <span className="gr-state" data-state="waiting">Approval required</span>
             </div>
@@ -287,9 +343,9 @@ export function PublicCheckoutPage({
             </h1>
             {testStudio && (
               <p className="gr-lead" style={{ fontSize: 13.5, marginBottom: 18 }}>
-                This link pays the wallet{" "}
-                <span className="gr-mono" style={{ wordBreak: "break-all" }}>{testStudio}</span>, not
-                the official @studio. That wallet decides whether to approve it.
+                {named ? `@${named} is` : "This link pays"} the wallet{" "}
+                <span className="gr-mono" style={{ wordBreak: "break-all" }}>{testStudio}</span>
+                {named ? "" : ", not the official @studio"}. That wallet decides whether to approve it.
               </p>
             )}
 
@@ -348,8 +404,47 @@ export function PublicCheckoutPage({
               </div>
             )}
 
+            {chain.isStellar && (
+              <div className="gr-field">
+                <span id="gr-for" style={{ display: "block", marginBottom: 8 }}>
+                  Who is it for?
+                </span>
+                <div className="ap-for" role="group" aria-labelledby="gr-for">
+                  <button type="button" aria-pressed={!gift} onClick={() => setGift(false)}>
+                    Me
+                  </button>
+                  <button type="button" aria-pressed={gift} onClick={() => setGift(true)}>
+                    Someone else
+                  </button>
+                </div>
+                {gift && (
+                  <div style={{ marginTop: 12 }}>
+                    <label htmlFor="gr-friend">Their Stellar wallet</label>
+                    <input
+                      id="gr-friend"
+                      className="gr-input gr-mono"
+                      value={friend}
+                      onChange={(e) => setFriend(e.target.value)}
+                      placeholder="G…"
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-invalid={Boolean(friendProblem)}
+                      aria-describedby="gr-friend-note"
+                    />
+                    <p
+                      id="gr-friend-note"
+                      role={friendProblem ? "alert" : undefined}
+                      style={{ margin: "8px 0 0", fontSize: 13.5, color: friendProblem ? "#f4cfc5" : "var(--ink-muted)" }}
+                    >
+                      {friendProblem ?? "They get the pass. If the studio says no, the money comes back to you."}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
             {chain.isStellar && freighterAddress && freighterSession?.isTestnet && !isSameAccountAsStudio && (
-              <TestMoney address={freighterAddress} needs="to-pay" />
+              <TestMoney key={freighterAddress} address={freighterAddress} needs="to-pay" onBusy={setPreparing} />
             )}
 
             {validationError && (
@@ -386,7 +481,7 @@ export function PublicCheckoutPage({
               </div>
               <div className="gr-receipt-dl-row">
                 <dt>Your pass</dt>
-                <dd>30 days, for this wallet, after approval</dd>
+                <dd>30 days, for {gift && chain.isStellar ? "their" : "this"} wallet, after approval</dd>
               </div>
             </dl>
 
@@ -435,6 +530,16 @@ export function PublicCheckoutPage({
             )}
 
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {chain.isStellar && !freighterAddress && (
+                <button type="button" className="gr-btn-ghost" style={{ order: 1 }} onClick={wallets.takeTestWallet}>
+                  No wallet? Use a test one
+                </button>
+              )}
+              {isSameAccountAsStudio && usingTestWallet && (
+                <button type="button" className="gr-btn-copper" onClick={() => void wallets.switchTestWallet()}>
+                  Pay from your other test wallet
+                </button>
+              )}
               {chain.isStellar ? (
                 <button
                   type="button"
@@ -442,12 +547,15 @@ export function PublicCheckoutPage({
                   onClick={() => void handleStellarPay()}
                   disabled={
                     submitting ||
+                    preparing ||
                     !studioConfig.address ||
                     (Boolean(freighterAddress) && !canPay)
                   }
                 >
                   {submitting
-                    ? "Waiting for wallet…"
+                    ? usingTestWallet
+                      ? "Paying…"
+                      : "Waiting for wallet…"
                     : freighterAddress
                       ? "Pay 10 USDC"
                       : "Connect Stellar wallet"}

@@ -16,8 +16,6 @@ export type AppRoute =
   | { kind: "connect"; returnTo: string | null }
   /** The dashboard. `sample` fills it with made-up orders, so it works with no wallet. */
   | { kind: "app"; tab: "orders" | "passes"; sample: boolean }
-  /** Two older tools, kept at their addresses but out of the menus. */
-  | { kind: "tool"; tool: "split-ticket" | "registry" }
   | { kind: "not-found"; path: string };
 
 const HANDLE_RE = /^[a-z0-9][a-z0-9_-]{1,31}$/;
@@ -42,7 +40,8 @@ export function normalizeLegacyPath(pathname: string): string | null {
   }
   if (clean === "/app/connect") return "/connect";
   if (clean === "/app/tickets") return "/app/passes";
-  if (clean === "/app/studio" || clean === "/app/studio/settings") return "/app";
+  if (["/app/studio", "/app/studio/settings", "/app/studio/registry"].includes(clean)) return "/app";
+  if (clean === "/app/studio/ticket") return "/docs/experiments";
   return null;
 }
 
@@ -75,8 +74,6 @@ export function parseRoute(pathname: string, search: string): AppRoute {
   if (clean === "/app/passes") return { kind: "app", tab: "passes", sample: false };
   if (clean === "/app/sample") return { kind: "app", tab: "orders", sample: true };
   if (clean === "/app/sample/passes") return { kind: "app", tab: "passes", sample: true };
-  if (clean === "/app/studio/ticket") return { kind: "tool", tool: "split-ticket" };
-  if (clean === "/app/studio/registry") return { kind: "tool", tool: "registry" };
 
   // Whole-segment handle match (never partial /@:handle).
   if (clean.startsWith("/@") && !clean.slice(2).includes("/")) {

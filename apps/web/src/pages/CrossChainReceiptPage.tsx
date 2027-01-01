@@ -17,6 +17,8 @@ import {
   type SourceChain,
 } from "@grantis-stellar/sdk/escrow";
 import { RouteBreadcrumbs } from "../components/AppHeader";
+import type { Wallets } from "../app/useWallets";
+import { AnswerAsStudio } from "../components/AnswerAsStudio";
 import { SignatureCheck } from "../components/SignatureCheck";
 import { Link } from "../routing/router";
 import {
@@ -119,9 +121,11 @@ function describe(view: Extract<View, { stage: "order" }>, now: number, official
 export function CrossChainReceiptPage({
   orderId,
   onNavigate,
+  wallets,
 }: {
   orderId: string;
   onNavigate: (to: string) => void;
+  wallets: Wallets;
 }) {
   const orderKey = orderId.slice(CROSS_CHAIN_PREFIX.length);
   const studio = getConfiguredStudioStellarAddress().address;
@@ -338,6 +342,9 @@ export function CrossChainReceiptPage({
           )}
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 20 }}>
+            {view.stage === "order" && view.order.status === "held" && !late && (
+              <AnswerAsStudio studio={view.order.studio} wallets={wallets} onNavigate={onNavigate} />
+            )}
             {late && (
               <button type="button" className="gr-btn-copper" disabled={Boolean(busy)} onClick={() => void sendBack()}>
                 Send the refund

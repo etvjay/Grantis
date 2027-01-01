@@ -5,7 +5,7 @@ import { Swap } from "../landing/Swap";
 import { Link } from "../routing/router";
 import type { OrderRow } from "../state/orderList";
 import { shortAddress } from "./WalletMenu";
-import { canApprove, facts, isOverdue, isWaiting, mayNeedCollecting, type Side } from "./orderText";
+import { canApprove, facts, isFromMe, isGift, isOverdue, isWaiting, mayNeedCollecting, type Side } from "./orderText";
 
 export type Decision = "approve" | "decline" | "send-back";
 
@@ -20,6 +20,8 @@ export function OrderCard({
   order,
   side,
   now,
+  mine,
+  silent,
   sample,
   busy,
   problem,
@@ -29,6 +31,10 @@ export function OrderCard({
   order: OrderRow;
   side: Side;
   now: number;
+  /** The visitor's own wallets. */
+  mine: string[];
+  /** This wallet signs without asking, so don't promise a prompt. */
+  silent: boolean;
   sample: boolean;
   /** What we're waiting for, if anything. */
   busy: string | null;
@@ -48,7 +54,7 @@ export function OrderCard({
       </div>
       <Gate ending={ending(order)} amount={order.amount} />
       <dl className="lg-receipt-rows" aria-live="polite">
-        {facts(order, side, now).map(([label, value]) => (
+        {facts(order, side, now, mine).map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>
             <dd data-granted={(order.status === "approved" && label === "Access") || undefined}>
@@ -56,6 +62,12 @@ export function OrderCard({
             </dd>
           </div>
         ))}
+        {isGift(order) && (
+          <div>
+            <dt>{isFromMe(order, mine) ? "Pass for" : "Paid by"}</dt>
+            <dd>{shortAddress(isFromMe(order, mine) ? order.buyer : order.payer)}</dd>
+          </div>
+        )}
       </dl>
 
       {deciding && (
@@ -84,7 +96,9 @@ export function OrderCard({
           (sample
             ? "A sample order. No money moves."
             : deciding
-              ? "Your wallet will ask you to confirm."
+              ? silent
+                ? "Signed by your test wallet, straight away."
+                : "Your wallet will ask you to confirm."
               : overdue
                 ? "Anyone can do this, and it needs no wallet."
                 : mayNeedCollecting(order, side)
