@@ -216,8 +216,19 @@ impl World {
         self.app.save_pass(&self.studio, &0, &terms)
     }
 
-    fn buy(&self, pass: u32) -> u32 {
-        self.app.buy(&self.buyer, &self.buyer, &pass, &1, &false)
+    fn buy(&self, pass: u32) -> u64 {
+        self.app
+            .buy(&self.buyer, &self.buyer, &pass, &1, &false, &self.salt())
+    }
+
+    /// A number nobody has used in this test.
+    fn salt(&self) -> u64 {
+        let key = soroban_sdk::symbol_short!("salt");
+        self.env.as_contract(&self.app.address, || {
+            let next: u64 = self.env.storage().temporary().get(&key).unwrap_or(0) + 1;
+            self.env.storage().temporary().set(&key, &next);
+            next
+        })
     }
 
     fn join(&self, name: &str, approvals: u32, checks_in: bool) -> Address {
@@ -292,13 +303,13 @@ impl World {
         hook
     }
 
-    fn open(&self, nonce: u8, dollars: u128, hook: &Bytes) -> u32 {
+    fn open(&self, nonce: u8, dollars: u128, hook: &Bytes) -> u64 {
         let message = self.message(nonce, dollars * 1_000_000, hook);
         self.app
             .open(&message, &Bytes::from_slice(&self.env, b"attested"))
     }
 
-    fn code(&self, device: &ed25519_dalek::SigningKey, order: u32, at: u64) -> BytesN<64> {
+    fn code(&self, device: &ed25519_dalek::SigningKey, order: u64, at: u64) -> BytesN<64> {
         let message = self
             .env
             .as_contract(&self.app.address, || entry_message(&self.env, order, at));
@@ -347,7 +358,8 @@ fn declining_returns_everything_and_frees_the_place() {
     let pass = w.pass(|t| t.places = 1);
     let order = w.buy(pass);
     assert_eq!(
-        w.app.try_buy(&w.buyer, &w.buyer, &pass, &1, &false),
+        w.app
+            .try_buy(&w.buyer, &w.buyer, &pass, &1, &false, &w.salt()),
         Err(Ok(Error::SoldOut))
     );
     w.app.decline(&order, &w.studio);
@@ -386,8 +398,8 @@ fn the_refund_goes_to_the_payer_and_the_pass_to_the_holder() {
     let w = world();
     let friend = Address::generate(&w.env);
     let pass = w.pass(|_| {});
-    let first = w.app.buy(&w.buyer, &friend, &pass, &1, &false);
-    let second = w.app.buy(&w.buyer, &friend, &pass, &1, &false);
+    let first = w.app.buy(&w.buyer, &friend, &pass, &1, &false, &w.salt());
+    let second = w.app.buy(&w.buyer, &friend, &pass, &1, &false, &w.salt());
     w.app.approve(&first, &w.studio);
     w.app.decline(&second, &w.studio);
     assert!(w.app.get_access(&pass, &Wallet::Stellar(friend)).active);
@@ -426,7 +438,8 @@ fn a_buyer_gets_the_deal_they_saw() {
 
     // Someone still looking at the old price isn't charged the new one.
     assert_eq!(
-        w.app.try_buy(&w.buyer, &w.buyer, &pass, &1, &false),
+        w.app
+            .try_buy(&w.buyer, &w.buyer, &pass, &1, &false, &w.salt()),
         Err(Ok(Error::TermsChanged))
     );
     // Someone who had already paid keeps what they paid for.
@@ -439,7 +452,8 @@ fn a_pass_taken_off_sale_cannot_be_bought() {
     let pass = w.pass(|_| {});
     w.app.set_on_sale(&w.studio, &pass, &false);
     assert_eq!(
-        w.app.try_buy(&w.buyer, &w.buyer, &pass, &1, &false),
+        w.app
+            .try_buy(&w.buyer, &w.buyer, &pass, &1, &false, &w.salt()),
         Err(Ok(Error::NotOnSale))
     );
     w.app.set_on_sale(&w.studio, &pass, &true);
@@ -512,7 +526,7 @@ fn nobody_can_act_as_someone_else() {
     assert!(w.app.try_decline(&order, &w.studio).is_err());
     assert!(w
         .app
-        .try_buy(&w.buyer, &w.buyer, &pass, &1, &false)
+        .try_buy(&w.buyer, &w.buyer, &pass, &1, &false, &w.salt())
         .is_err());
     w.env.mock_auths(&[MockAuth {
         address: &w.buyer,
@@ -673,7 +687,7 @@ fn a_helper_can_approve_up_to_their_limit_each_day() {
     let w = world();
     let (helper, teacher) = (w.join("Hana", 2, false), w.join("Ada", 0, true));
     let pass = w.pass(|_| {});
-    let orders: std::vec::Vec<u32> = (0..4).map(|_| w.buy(pass)).collect();
+    let orders: std::vec::Vec<u64> = (0..4).map(|_| w.buy(pass)).collect();
     assert_eq!(
         w.app.try_approve(&orders[0], &teacher),
         Err(Ok(Error::NotAllowed))
@@ -732,7 +746,8 @@ fn everyone_gets_their_money_back_when_too_few_join() {
     let orders = [w.buy(pass), w.buy(pass)];
     w.later(3 * DAY + 1);
     assert_eq!(
-        w.app.try_buy(&w.buyer, &w.buyer, &pass, &1, &false),
+        w.app
+            .try_buy(&w.buyer, &w.buyer, &pass, &1, &false, &w.salt()),
         Err(Ok(Error::JoiningClosed))
     );
     for order in orders {
@@ -770,11 +785,12 @@ fn a_sponsor_covers_part_of_the_price() {
     w.app.sponsor(&sponsor, &pass, &(6 * USDC), &(12 * USDC));
     w.check_books();
 
-    let order = w.app.buy(&w.buyer, &w.buyer, &pass, &1, &true);
+    let order = w.app.buy(&w.buyer, &w.buyer, &pass, &1, &true, &w.salt());
     assert_eq!(w.balance(&w.buyer), 96 * USDC);
     // One sponsored place each.
     assert_eq!(
-        w.app.try_buy(&w.buyer, &w.buyer, &pass, &1, &true),
+        w.app
+            .try_buy(&w.buyer, &w.buyer, &pass, &1, &true, &w.salt()),
         Err(Ok(Error::AlreadyHelped))
     );
     w.app.approve(&order, &w.studio);
@@ -784,9 +800,9 @@ fn a_sponsor_covers_part_of_the_price() {
     let (two, three) = (Address::generate(&w.env), Address::generate(&w.env));
     w.fund(&two, 10);
     w.fund(&three, 10);
-    let second = w.app.buy(&two, &two, &pass, &1, &true);
+    let second = w.app.buy(&two, &two, &pass, &1, &true, &w.salt());
     assert_eq!(
-        w.app.try_buy(&three, &three, &pass, &1, &true),
+        w.app.try_buy(&three, &three, &pass, &1, &true, &w.salt()),
         Err(Ok(Error::NoSponsorMoney))
     );
     assert_eq!(
@@ -797,28 +813,13 @@ fn a_sponsor_covers_part_of_the_price() {
     // Turned away: each gets their own part back, and the place can help someone else.
     w.app.decline(&second, &w.studio);
     assert_eq!(w.balance(&two), 10 * USDC);
-    w.app.buy(&two, &two, &pass, &1, &true);
-    w.app.refund_all_after_deadline(&w);
+    let third = w.app.buy(&two, &two, &pass, &1, &true, &w.salt());
+    w.later(ANSWER_WINDOW + 1);
+    w.app.refund(&third);
     assert_eq!(w.app.take_back_sponsorship(&pass), 6 * USDC);
     assert_eq!(w.balance(&sponsor), 94 * USDC);
     w.check_books();
     assert_eq!(w.app.get_total_held(), 0);
-}
-
-trait Settle {
-    fn refund_all_after_deadline(&self, w: &World);
-}
-impl Settle for GrantisStudioClient<'_> {
-    fn refund_all_after_deadline(&self, w: &World) {
-        w.later(ANSWER_WINDOW + 1);
-        for order in 1.. {
-            match self.get_order(&order) {
-                Some(o) if o.status == Status::Held => self.refund(&order),
-                Some(_) => {}
-                None => break,
-            }
-        }
-    }
 }
 
 #[test]
@@ -849,7 +850,7 @@ fn a_studio_can_give_a_pass_without_a_payment() {
     let w = world();
     let friend = Address::generate(&w.env);
     let pass = w.pass(|t| t.places = 1);
-    let order = w.app.give(&w.studio, &pass, &friend);
+    let order = w.app.give(&w.studio, &pass, &friend, &w.salt());
     assert!(
         w.app
             .get_access(&pass, &Wallet::Stellar(friend.clone()))
@@ -857,11 +858,11 @@ fn a_studio_can_give_a_pass_without_a_payment() {
     );
     assert_eq!(w.app.get_order(&order).unwrap().paid, 0);
     assert_eq!(
-        w.app.try_give(&w.studio, &pass, &friend),
+        w.app.try_give(&w.studio, &pass, &friend, &w.salt()),
         Err(Ok(Error::SoldOut))
     );
     assert_eq!(
-        w.app.try_give(&friend, &pass, &friend),
+        w.app.try_give(&friend, &pass, &friend, &w.salt()),
         Err(Ok(Error::NotAllowed))
     );
     w.app.cancel(&order);
@@ -885,7 +886,7 @@ fn cancelling_pays_everyone_back_from_the_studio() {
         ]
     });
     w.app.sponsor(&sponsor, &pass, &(4 * USDC), &(4 * USDC));
-    let order = w.app.buy(&w.buyer, &w.buyer, &pass, &1, &true);
+    let order = w.app.buy(&w.buyer, &w.buyer, &pass, &1, &true, &w.salt());
     assert_eq!(w.app.try_cancel(&order), Err(Ok(Error::NotApproved)));
     w.app.approve(&order, &w.studio);
     w.app.cancel(&order);
@@ -986,7 +987,7 @@ fn a_payment_from_base_can_be_for_a_grantis_id() {
 fn a_payment_that_cannot_become_an_order_goes_straight_back() {
     let w = world();
     let pass = w.pass(|t| t.places = 1);
-    let reason = |order: u32| w.app.get_order(&order).unwrap().reason;
+    let reason = |order: u64| w.app.get_order(&order).unwrap().reason;
     assert_eq!(
         reason(w.open(1, 10, &Bytes::new(&w.env))),
         Reason::Unreadable
@@ -1281,6 +1282,39 @@ fn a_linked_wallets_pass_opens_with_the_ids_device() {
     );
 }
 
+// ---- Storage
+
+#[test]
+fn a_long_pass_outlives_the_usual_storage_time() {
+    use soroban_sdk::testutils::storage::{Instance, Persistent};
+    let w = world();
+    let pass = w.pass(|t| t.days = 90);
+    let order = w.buy(pass);
+    let left = |key: Key| {
+        w.env.as_contract(&w.app.address, || {
+            w.env.storage().persistent().get_ttl(&key) / LEDGERS_PER_DAY
+        })
+    };
+    assert_eq!(left(Key::Order(order)), 45);
+    w.app.approve(&order, &w.studio);
+    let holder = Wallet::Stellar(w.buyer.clone());
+    for key in [
+        Key::Order(order),
+        Key::Terms(pass, 1),
+        Key::Access(pass, holder),
+    ] {
+        assert_eq!(left(key), 97);
+    }
+    // Nobody paid to keep the contract itself until someone chose to.
+    let contract = || {
+        w.env
+            .as_contract(&w.app.address, || w.env.storage().instance().get_ttl())
+    };
+    let before = contract();
+    w.app.keep_contract(&60);
+    assert!(before < LEDGERS_PER_DAY && contract() == 60 * LEDGERS_PER_DAY);
+}
+
 // ---- Lists
 
 #[test]
@@ -1288,17 +1322,30 @@ fn lists_keep_going_past_one_page() {
     let w = world();
     w.fund(&w.buyer, 1_000);
     let pass = w.pass(|_| {});
+    let mut last = 0;
     for _ in 0..(PAGE + 3) {
-        w.buy(pass);
+        last = w.buy(pass);
         w.env.cost_estimate().budget().reset_default();
     }
     let list = List::StudioOrders(w.studio.clone());
     w.env.as_contract(&w.app.address, || {
         assert_eq!(count(&w.env, &list), PAGE + 3);
-        let page = |n| get::<Vec<u32>>(&w.env, &Key::Page(list.clone(), n)).unwrap();
+        let page = |n| get::<Vec<u64>>(&w.env, &Key::Page(list.clone(), n)).unwrap();
         assert_eq!((page(0).len(), page(1).len()), (PAGE, 3));
-        assert_eq!(page(1).last(), Some(PAGE + 3));
+        assert_eq!(page(1).last(), Some(last));
     });
+}
+
+#[test]
+fn numbers_are_short_and_never_reused() {
+    let w = world();
+    let pass = w.pass(|_| {});
+    let salt = 7u64;
+    let first = w.app.buy(&w.buyer, &w.buyer, &pass, &1, &false, &salt);
+    let second = w.app.buy(&w.buyer, &w.buyer, &pass, &1, &false, &salt);
+    assert_ne!(first, second);
+    assert!(first > 0 && first < 1 << 40);
+    assert_ne!(w.pass(|_| {}), pass);
 }
 
 mod linked {

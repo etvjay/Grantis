@@ -20,8 +20,8 @@ mod types;
 use cctp::{BurnMessage, MessageTransmitterClient, Request, TokenMessengerClient};
 use names::NamesClient;
 use soroban_sdk::{
-    address_payload::AddressPayload, contract, contractimpl, token, vec, Address, Bytes, BytesN,
-    Env, IntoVal, String, TryFromVal, Val, Vec,
+    address_payload::AddressPayload, contract, contractimpl, token, vec, xdr::ToXdr, Address,
+    Bytes, BytesN, Env, IntoVal, String, TryFromVal, Val, Vec,
 };
 pub use types::*;
 
@@ -41,9 +41,12 @@ pub const PAGE: u32 = 50;
 const MAX_AHEAD: u64 = 60 * DAY;
 const WHOLE: i128 = 10_000;
 
-/// About 115 and 173 days. Long enough that nothing in use is archived.
-const KEEP_BELOW: u32 = 2_000_000;
-const KEEP_FOR: u32 = 3_000_000;
+/// Stellar charges rent for storage, paid by whoever writes. Records are kept for 45 days and
+/// topped up when they have under 20 left, and an approved order for as long as its pass lasts.
+/// After that Stellar archives them, and brings them back when someone uses them.
+const LEDGERS_PER_DAY: u32 = 17_280;
+const KEEP_BELOW: u32 = 20 * LEDGERS_PER_DAY;
+const KEEP_FOR: u32 = 45 * LEDGERS_PER_DAY;
 
 #[contract]
 pub struct GrantisStudio;
@@ -66,6 +69,15 @@ impl GrantisStudio {
                 message_transmitter,
             },
         );
+        env.storage().instance().set(&Key::TotalHeld, &0i128);
+    }
+
+    /// Pay to keep the contract itself from being archived. Anyone can. It's separate because its
+    /// code is large, and nobody should find that bill inside their own purchase.
+    pub fn keep_contract(env: Env, days: u32) {
+        let most = env.storage().max_ttl();
+        let ledgers = days.saturating_mul(LEDGERS_PER_DAY).min(most);
+        env.storage().instance().extend_ttl(ledgers, ledgers);
     }
 
     // ---- The studio
@@ -106,10 +118,13 @@ impl GrantisStudio {
         check_terms(&env, &studio, &terms)?;
 
         let (id, pass) = if pass_id == 0 {
-            let id = next_number(&env, Key::LastPass);
-            push(&env, List::StudioPasses(studio.clone()), id);
+            let list = List::StudioPasses(studio.clone());
+            let mut seed = studio.clone().to_xdr(&env);
+            seed.extend_from_array(&count(&env, &list).to_be_bytes());
+            let id = new_id(&env, seed, 4, |id| has(&env, &Key::Pass(id as u32))) as u32;
+            push(&env, list, id);
             let pass = Pass {
-                studio,
+                studio: studio.clone(),
                 terms: 1,
                 on_sale: true,
                 taken: 0,
@@ -259,7 +274,9 @@ impl GrantisStudio {
     // ---- Buying
 
     /// Pay for a pass from a Stellar wallet. `holder` gets the pass, and any refund goes to `payer`.
-    /// `seen_terms` is the version the buyer was shown, so the deal can't change under them.
+    /// `seen_terms` is the version the buyer was shown, so the deal can't change under them. `salt` is
+    /// any number this wallet hasn't used, and decides the order's number.
+    #[allow(clippy::too_many_arguments)]
     pub fn buy(
         env: Env,
         payer: Address,
@@ -267,7 +284,8 @@ impl GrantisStudio {
         pass_id: u32,
         seen_terms: u32,
         with_help: bool,
-    ) -> Result<u32, Error> {
+        salt: u64,
+    ) -> Result<u64, Error> {
         payer.require_auth();
         let holder = Wallet::Stellar(holder);
         let mut pass: Pass = get(&env, &Key::Pass(pass_id)).ok_or(Error::NoPass)?;
@@ -293,8 +311,10 @@ impl GrantisStudio {
         }
 
         let paid = deal.price - sponsored;
-        let id = hold(
+        let id = order_number(&env, &payer, salt);
+        hold(
             &env,
+            id,
             pass_id,
             &mut pass,
             &deal,
@@ -315,7 +335,7 @@ impl GrantisStudio {
     ///
     /// A payment that can't become an order, because the pass sold out or changed on the way, is
     /// sent straight back instead of being left stuck.
-    pub fn open(env: Env, message: Bytes, attestation: Bytes) -> Result<u32, Error> {
+    pub fn open(env: Env, message: Bytes, attestation: Bytes) -> Result<u64, Error> {
         let config = config(&env);
         let me = env.current_contract_address();
         let burn = BurnMessage::read(&env, &message, &me, &config.token_messenger)
@@ -343,43 +363,37 @@ impl GrantisStudio {
             }) => Wallet::Stellar(account.clone()),
             _ => Wallet::Evm(burn.sender),
         };
+        let mut seed = Bytes::from_array(&env, &burn.source_domain.to_be_bytes());
+        seed.append(&burn.nonce.clone().into());
+        let id = new_id(&env, seed, 5, |id| has(&env, &Key::Order(id)));
+
         // Studio, pass and version to put on a payment that has to go back.
         let mut about = (me, 0, 0);
-        let mut problem = Reason::Unreadable;
-        let mut id = None;
+        let mut problem = Some(Reason::Unreadable);
         if let Some(request) = burn.request {
             if let Some(mut pass) = get::<Pass>(&env, &Key::Pass(request.pass_id)) {
                 let deal = terms(&env, request.pass_id, pass.terms);
                 about = (pass.studio.clone(), request.pass_id, pass.terms);
-                match can_join(&env, &pass, &deal, request.terms) {
-                    Ok(()) if paid < deal.price => problem = Reason::Underpaid,
+                problem = match can_join(&env, &pass, &deal, request.terms) {
+                    Ok(()) if paid < deal.price => Some(Reason::Underpaid),
                     Ok(()) => {
                         let (payer, holder) = (payer.clone(), holder.clone());
-                        id = Some(hold(
-                            &env,
-                            request.pass_id,
-                            &mut pass,
-                            &deal,
-                            payer,
-                            holder,
-                            paid,
-                            0,
-                        ));
+                        let pass_id = request.pass_id;
+                        hold(&env, id, pass_id, &mut pass, &deal, payer, holder, paid, 0);
+                        None
                     }
-                    Err(Error::SoldOut) => problem = Reason::SoldOut,
-                    Err(Error::TermsChanged) => problem = Reason::TermsChanged,
-                    Err(_) => problem = Reason::NotOnSale,
-                }
+                    Err(Error::SoldOut) => Some(Reason::SoldOut),
+                    Err(Error::TermsChanged) => Some(Reason::TermsChanged),
+                    Err(_) => Some(Reason::NotOnSale),
+                };
             }
         }
-        let id = id.unwrap_or_else(|| {
-            let id = next_number(&env, Key::LastOrder);
+        if let Some(reason) = problem {
             let (studio, pass_id, version) = about;
             let order = new_order(&env, pass_id, version, studio, payer, holder, paid, 0);
             list_for_buyer(&env, &order, id);
-            send_back(&env, id, order, problem);
-            id
-        });
+            send_back(&env, id, order, reason);
+        }
         set(&env, &Key::Payment(burn.source_domain, burn.nonce), &id);
         Ok(id)
     }
@@ -388,7 +402,7 @@ impl GrantisStudio {
 
     /// Say yes. The team gets its cuts, the studio gets the rest and the pass starts, together.
     /// `by` is the studio, or a team member with approvals left today.
-    pub fn approve(env: Env, order_id: u32, by: Address) -> Result<u64, Error> {
+    pub fn approve(env: Env, order_id: u64, by: Address) -> Result<u64, Error> {
         by.require_auth();
         let mut order = held_order(&env, order_id)?;
         if by != order.studio {
@@ -428,6 +442,7 @@ impl GrantisStudio {
             order.cuts.set(i as u32, cut);
         }
         set(&env, &Key::Order(order_id), &order);
+        keep_past(&env, &Key::Order(order_id), order.expires_at);
         if total > to_team {
             usdc.transfer(&me, &order.studio, &(total - to_team));
         }
@@ -443,7 +458,13 @@ impl GrantisStudio {
     }
 
     /// Give someone a pass without a payment.
-    pub fn give(env: Env, studio: Address, pass_id: u32, holder: Address) -> Result<u32, Error> {
+    pub fn give(
+        env: Env,
+        studio: Address,
+        pass_id: u32,
+        holder: Address,
+        salt: u64,
+    ) -> Result<u64, Error> {
         studio.require_auth();
         let mut pass = studio_pass(&env, &studio, pass_id)?;
         let deal = terms(&env, pass_id, pass.terms);
@@ -451,10 +472,12 @@ impl GrantisStudio {
             return Err(Error::SoldOut);
         }
         let (payer, holder) = (Payer::Stellar(studio.clone()), Wallet::Stellar(holder));
-        let id = hold(&env, pass_id, &mut pass, &deal, payer, holder, 0, 0);
+        let id = order_number(&env, &studio, salt);
+        hold(&env, id, pass_id, &mut pass, &deal, payer, holder, 0, 0);
         let mut order = order(&env, id)?;
         start_pass(&env, &mut order, &deal, studio);
         set(&env, &Key::Order(id), &order);
+        keep_past(&env, &Key::Order(id), order.expires_at);
         OrderApproved {
             order_id: id,
             studio: order.studio,
@@ -468,7 +491,7 @@ impl GrantisStudio {
 
     /// End a pass that was approved and give all the money back, such as when a class is called
     /// off. The studio pays from its own wallet, the team's cuts included.
-    pub fn cancel(env: Env, order_id: u32) -> Result<(), Error> {
+    pub fn cancel(env: Env, order_id: u64) -> Result<(), Error> {
         let order = order(&env, order_id)?;
         order.studio.require_auth();
         if order.status != Status::Approved {
@@ -499,7 +522,7 @@ impl GrantisStudio {
     }
 
     /// Say no. The full payment goes back to the wallet that paid, on the chain it came from.
-    pub fn decline(env: Env, order_id: u32, by: Address) -> Result<(), Error> {
+    pub fn decline(env: Env, order_id: u64, by: Address) -> Result<(), Error> {
         by.require_auth();
         let mut order = held_order(&env, order_id)?;
         if by != order.studio {
@@ -515,7 +538,7 @@ impl GrantisStudio {
 
     /// Send the money back when the studio never answered, or when too few people joined in time.
     /// Anyone can do this, and it can only go to the wallet that paid.
-    pub fn refund(env: Env, order_id: u32) -> Result<(), Error> {
+    pub fn refund(env: Env, order_id: u64) -> Result<(), Error> {
         let order = held_order(&env, order_id)?;
         let now = now(&env);
         let deal = terms(&env, order.pass_id, order.terms);
@@ -636,7 +659,7 @@ impl GrantisStudio {
     /// studio, or a team member who checks people in.
     pub fn check_in(
         env: Env,
-        order_id: u32,
+        order_id: u64,
         by: Address,
         code_time: u64,
         signature: BytesN<64>,
@@ -672,6 +695,7 @@ impl GrantisStudio {
             (None, Wallet::Evm(_)) => return Err(Error::NoId),
         };
         let key = person_record(&env, &holder)?.entry_key;
+        keep(&env, &Key::Person(holder));
         env.crypto()
             .ed25519_verify(&key, &entry_message(&env, order_id, code_time), &signature);
 
@@ -703,12 +727,12 @@ impl GrantisStudio {
         get(&env, &Key::Terms(pass_id, version))
     }
 
-    pub fn get_order(env: Env, order_id: u32) -> Option<Order> {
+    pub fn get_order(env: Env, order_id: u64) -> Option<Order> {
         get(&env, &Key::Order(order_id))
     }
 
     /// The order a payment from another chain became, or None if it hasn't arrived.
-    pub fn get_payment(env: Env, domain: u32, nonce: BytesN<32>) -> Option<u32> {
+    pub fn get_payment(env: Env, domain: u32, nonce: BytesN<32>) -> Option<u64> {
         get(&env, &Key::Payment(domain, nonce))
     }
 
@@ -749,10 +773,6 @@ fn now(env: &Env) -> u64 {
 }
 
 fn config(env: &Env) -> Config {
-    let most = env.storage().max_ttl();
-    env.storage()
-        .instance()
-        .extend_ttl(KEEP_BELOW.min(most / 2), KEEP_FOR.min(most));
     env.storage().instance().get(&Key::Config).unwrap()
 }
 
@@ -891,6 +911,7 @@ fn new_order(
 #[allow(clippy::too_many_arguments)]
 fn hold(
     env: &Env,
+    id: u64,
     pass_id: u32,
     pass: &mut Pass,
     deal: &Terms,
@@ -898,8 +919,7 @@ fn hold(
     holder: Wallet,
     paid: i128,
     sponsored: i128,
-) -> u32 {
-    let id = next_number(env, Key::LastOrder);
+) {
     let studio = pass.studio.clone();
     let mut order = new_order(
         env,
@@ -926,6 +946,7 @@ fn hold(
         }
     }
     keep(env, &Key::Terms(pass_id, pass.terms));
+    keep(env, &Key::Studio(studio.clone()));
     pass.taken += 1;
     pass.most_taken = pass.most_taken.max(pass.taken);
     set(env, &Key::Pass(pass_id), pass);
@@ -940,7 +961,6 @@ fn hold(
         sponsored,
     }
     .publish(env);
-    id
 }
 
 fn start_pass(env: &Env, order: &mut Order, deal: &Terms, by: Address) {
@@ -958,10 +978,16 @@ fn start_pass(env: &Env, order: &mut Order, deal: &Terms, by: Address) {
     order.closed_at = now;
     order.closed_by = Some(by);
     set(env, &access, &order.expires_at.max(current));
+    keep_past(env, &access, order.expires_at);
+    keep_past(
+        env,
+        &Key::Terms(order.pass_id, order.terms),
+        order.expires_at,
+    );
 }
 
 /// Listed for whoever holds the pass, and for whoever paid if that's someone else.
-fn list_for_buyer(env: &Env, order: &Order, id: u32) {
+fn list_for_buyer(env: &Env, order: &Order, id: u64) {
     let payer = match &order.payer {
         Payer::Stellar(account) => Wallet::Stellar(account.clone()),
         Payer::Chain(_, wallet) => Wallet::Evm(wallet.clone()),
@@ -972,11 +998,11 @@ fn list_for_buyer(env: &Env, order: &Order, id: u32) {
     push(env, List::WalletOrders(order.holder.clone()), id);
 }
 
-fn order(env: &Env, id: u32) -> Result<Order, Error> {
+fn order(env: &Env, id: u64) -> Result<Order, Error> {
     get(env, &Key::Order(id)).ok_or(Error::NoOrder)
 }
 
-fn held_order(env: &Env, id: u32) -> Result<Order, Error> {
+fn held_order(env: &Env, id: u64) -> Result<Order, Error> {
     let order = order(env, id)?;
     if order.status == Status::Held {
         Ok(order)
@@ -987,7 +1013,7 @@ fn held_order(env: &Env, id: u32) -> Result<Order, Error> {
 
 /// Returns a payment to where it came from. Everything is written down before any money moves, so
 /// a payment can only leave once.
-fn send_back(env: &Env, id: u32, mut order: Order, reason: Reason) {
+fn send_back(env: &Env, id: u64, mut order: Order, reason: Reason) {
     order.status = Status::Refunded;
     order.reason = reason;
     order.closed_at = now(env);
@@ -1125,7 +1151,7 @@ fn forget_wallet(env: &Env, person: &Address, wallet: &Wallet) {
 
 /// What a device signs to make an entry code. Names this contract, so a code can't be reused on
 /// another one.
-fn entry_message(env: &Env, order_id: u32, code_time: u64) -> Bytes {
+fn entry_message(env: &Env, order_id: u64, code_time: u64) -> Bytes {
     let mut message = Bytes::from_slice(env, b"grantis entry");
     if let Some(AddressPayload::ContractIdHash(id)) = env.current_contract_address().to_payload() {
         message.append(&id.into());
@@ -1151,17 +1177,37 @@ fn set<T: IntoVal<Env, Val>>(env: &Env, key: &Key, value: &T) {
 }
 
 fn keep(env: &Env, key: &Key) {
-    let most = env.storage().max_ttl();
     env.storage()
         .persistent()
-        .extend_ttl(key, KEEP_BELOW.min(most / 2), KEEP_FOR.min(most));
+        .extend_ttl(key, KEEP_BELOW, KEEP_FOR);
 }
 
-/// Numbers start at 1, so 0 can mean "none".
-fn next_number(env: &Env, key: Key) -> u32 {
-    let next = env.storage().instance().get(&key).unwrap_or(0u32) + 1;
-    env.storage().instance().set(&key, &next);
-    next
+/// Keeps a record until a week after `time`, if that's longer than usual.
+fn keep_past(env: &Env, key: &Key, time: u64) {
+    let days = (time.saturating_sub(now(env)) / DAY) as u32 + 7;
+    let ledgers = (days * LEDGERS_PER_DAY).min(env.storage().max_ttl());
+    if ledgers > KEEP_FOR {
+        env.storage().persistent().extend_ttl(key, ledgers, ledgers);
+    }
+}
+
+/// Picks a number for something new out of `size` bytes of a hash. Counting up instead would make
+/// everyone who buys at the same moment want the same number, and all but one would fail.
+fn new_id(env: &Env, mut seed: Bytes, size: usize, is_taken: impl Fn(u64) -> bool) -> u64 {
+    loop {
+        let hash = env.crypto().sha256(&seed).to_array();
+        let id = hash[..size].iter().fold(0, |id, b| id << 8 | *b as u64);
+        if id != 0 && !is_taken(id) {
+            return id;
+        }
+        seed = Bytes::from_array(env, &hash);
+    }
+}
+
+fn order_number(env: &Env, payer: &Address, salt: u64) -> u64 {
+    let mut seed = payer.clone().to_xdr(env);
+    seed.extend_from_array(&salt.to_be_bytes());
+    new_id(env, seed, 5, |id| has(env, &Key::Order(id)))
 }
 
 fn count(env: &Env, list: &List) -> u32 {

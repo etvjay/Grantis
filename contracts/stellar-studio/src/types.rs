@@ -213,12 +213,10 @@ pub enum List {
 pub enum Key {
     Config,
     TotalHeld,
-    LastPass,
-    LastOrder,
     Studio(Address),
     Pass(u32),
     Terms(u32, u32),
-    Order(u32),
+    Order(u64),
     /// Order made by a payment from another chain: its domain and Circle's nonce.
     Payment(u32, BytesN<32>),
     /// When a wallet's time on a pass runs out.
@@ -294,7 +292,7 @@ pub enum Error {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PaymentHeld {
     #[topic]
-    pub order_id: u32,
+    pub order_id: u64,
     #[topic]
     pub studio: Address,
     pub pass_id: u32,
@@ -306,7 +304,7 @@ pub struct PaymentHeld {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct OrderApproved {
     #[topic]
-    pub order_id: u32,
+    pub order_id: u64,
     #[topic]
     pub studio: Address,
     pub to_studio: i128,
@@ -318,7 +316,7 @@ pub struct OrderApproved {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct OrderRefunded {
     #[topic]
-    pub order_id: u32,
+    pub order_id: u64,
     #[topic]
     pub studio: Address,
     pub paid: i128,
@@ -329,7 +327,7 @@ pub struct OrderRefunded {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CheckedIn {
     #[topic]
-    pub order_id: u32,
+    pub order_id: u64,
     #[topic]
     pub studio: Address,
     pub by: Address,

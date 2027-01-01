@@ -2,12 +2,8 @@ import {
   type EscrowReceiptFacts,
   type SignedEscrowReceipt,
 } from "@grantis-stellar/protocol/escrow-receipt";
-import {
-  CROSS_CHAIN_ESCROW_CONTRACT_ID,
-  SOURCE_CHAINS,
-  type CrossChainOrder,
-  type SourceChain,
-} from "./crosschain.js";
+import { SOURCE_CHAINS, type SourceChain } from "./circle.js";
+import { CROSS_CHAIN_ESCROW_CONTRACT_ID, type CrossChainOrder } from "./crosschain.js";
 import { ESCROW_CONTRACT_ID, TESTNET_USDC_CONTRACT_ID, type EscrowOrder } from "./stellar.js";
 
 export {
