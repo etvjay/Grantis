@@ -429,6 +429,11 @@
   line-height: 1.45;
 }
 
+.ws-dim a {
+  color: var(--gr-gold, #e3cb9a);
+  text-underline-offset: 3px;
+}
+
 .ws-num {
   font-variant-numeric: tabular-nums;
   text-align: right;

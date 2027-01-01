@@ -214,6 +214,14 @@ function Pay({ pass, handle, studio, onChanged }: { pass: StudioPass; handle: st
                 : "The pass goes to the wallet that pays. You can link it to a Grantis ID later to get your entry code."}
             </p>
           )}
+          {!own && (
+            <p className="ws-dim">
+              This will be public. Anyone who knows your wallet can see {free ? "that you asked this studio" : "what you paid, to which studio"}, and your pass.{" "}
+              <Link to="/docs/privacy" onNavigate={go}>
+                What’s public
+              </Link>
+            </p>
+          )}
           {own ? (
             <p className="ws-dim">
               This is your own studio. {wallets.stellar?.kind === "test" ? "Switch to your other test wallet to buy from yourself." : "Use another wallet to try buying from it."}

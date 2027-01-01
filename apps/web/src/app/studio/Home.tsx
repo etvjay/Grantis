@@ -212,7 +212,7 @@ export function StudioHome({ book }: { book: StudioBook }) {
               ]}
             />
           </Card>
-          {book.passes.length === 0 ? (
+          {book.passes.length === 0 || desk.busy === "examples" ? (
             <Empty title="Just looking around?">
               <p>Start with three example passes: a monthly cohort, a five-class pack and an evening that needs enough people. Change or remove them whenever you like.</p>
               <ActButton id="examples" kind="plain" doing="Creating them…" onClick={() => void act("examples", (c) => addExamples(c), { sound: "approve" })}>

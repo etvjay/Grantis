@@ -147,11 +147,16 @@ export function usdcUnits(amount: string): bigint {
 }
 
 /**
- * The newest ledger any of our transactions landed in, for each RPC address. Public RPC is many
+ * The newest ledger any of our transactions landed in, on each network. Public RPC is many
  * servers behind one address, and some run a few seconds late. Without this, the step after a
  * transaction can land on a server that hasn't seen it.
  */
 const newestSeen = new Map<string, number>();
+
+/** Reads on this network wait for a server that has reached this ledger. */
+export function sawLedger(passphrase: string, ledger: number) {
+  newestSeen.set(passphrase, Math.max(ledger, newestSeen.get(passphrase) ?? 0));
+}
 
 /** The last thing each wallet was asked to send. Stellar takes an account's transactions in order. */
 const lastTurn = new Map<string, Promise<unknown>>();
@@ -176,6 +181,14 @@ export async function inTurn<T>(wallet: string, work: () => Promise<T>, longest 
     if (lastTurn.get(wallet) === mine) lastTurn.delete(wallet);
   }
 }
+/** The public server is full for a moment. It says so with a plain object, not an Error. */
+export function isBusy(error: unknown): boolean {
+  const { code, response } = (error ?? {}) as { code?: unknown; response?: { status?: number } };
+  return code === -32004 || [429, 502, 503, 504].includes(response?.status ?? 0);
+}
+
+const RESEND_TRIES = 6;
+const CONFIRM_TRIES = 30;
 const CATCH_UP_TRIES = 12;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -201,8 +214,16 @@ export class SorobanContract {
   /** Asks again until the answer comes from a server that has seen our last transaction. */
   private async caughtUp<T extends { latestLedger: number }>(ask: () => Promise<T>): Promise<T> {
     for (let tries = 1; ; tries++) {
-      const answer = await ask();
-      if (answer.latestLedger >= (newestSeen.get(this.rpcUrl) ?? 0) || tries === CATCH_UP_TRIES) return answer;
+      let answer: T;
+      try {
+        answer = await ask();
+      } catch (error) {
+        if (!isBusy(error)) throw error;
+        if (tries === CATCH_UP_TRIES) throw new Error("Stellar's server is busy. Try again in a moment.");
+        await pause(1_000);
+        continue;
+      }
+      if (answer.latestLedger >= (newestSeen.get(this.passphrase) ?? 0) || tries === CATCH_UP_TRIES) return answer;
       await pause(500);
     }
   }
@@ -236,6 +257,31 @@ export class SorobanContract {
     return inTurn(`${this.passphrase} ${signer.address}`, () => this.send(signer, method, args, onSubmitted, 2));
   }
 
+  /**
+   * Waits for a transaction's result. An account's transactions are numbered, so if its number has
+   * been used and ours isn't on the ledger, another one took its place and ours can never happen.
+   */
+  private async settled(txHash: string, address: string, sequence: bigint) {
+    const look = () => this.server.getTransaction(txHash).catch(() => null);
+    for (let tries = 1; tries <= CONFIRM_TRIES; tries++) {
+      await pause(1_000);
+      const found = await look();
+      if (found && found.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) return found;
+      if (tries % 5) continue;
+      const key = xdr.LedgerKey.account(
+        new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(address).xdrAccountId() }),
+      );
+      const account = await this.server.getLedgerEntries(key).catch(() => null);
+      const used = account?.entries[0]?.val.account().seqNum().toString();
+      if (!account || used === undefined || BigInt(used) < sequence) continue;
+      // Only a server that has seen that much of the ledger can say ours isn't there.
+      const again = await look();
+      if (!again || again.latestLedger < account.latestLedger) continue;
+      return again.status === rpc.Api.GetTransactionStatus.NOT_FOUND ? "replaced" : again;
+    }
+    throw new TransactionPendingError(txHash);
+  }
+
   private async send(
     signer: StellarSigner,
     method: string,
@@ -250,18 +296,29 @@ export class SorobanContract {
     const ready = rpc.assembleTransaction(unsigned, withRoomToSpare(simulated)).build();
 
     const signed = await signer.signTransaction(ready.toXDR(), this.passphrase);
-    const sent = await server.sendTransaction(TransactionBuilder.fromXDR(signed, this.passphrase));
-    if (sent.status === "ERROR") throw new Error("Stellar rejected the transaction.");
+    const envelope = TransactionBuilder.fromXDR(signed, this.passphrase);
+    let sent = await server.sendTransaction(envelope);
+    // "Try again later" means it wasn't taken, usually because this wallet has one on its way already.
+    for (let tries = 1; sent.status === "TRY_AGAIN_LATER" && tries < RESEND_TRIES; tries++) {
+      await pause(2_000);
+      sent = await server.sendTransaction(envelope);
+    }
+    if (sent.status === "TRY_AGAIN_LATER") throw new Error("Stellar is busy, so nothing was sent. Try again in a minute.");
+    if (sent.status === "ERROR") {
+      const why = sent.errorResult?.result().switch().name ?? "unknown";
+      // Another transaction from this wallet got in first. Nothing of ours happened, so build a new one.
+      if (why === "txBadSeq" && triesLeft > 0) {
+        await pause(1_500);
+        return this.send(signer, method, args, onSubmitted, triesLeft - 1);
+      }
+      throw new Error(`Stellar didn't accept the transaction (${why}), so nothing happened.`);
+    }
     onSubmitted?.(sent.hash);
 
-    let done: rpc.Api.GetTransactionResponse;
-    try {
-      done = await server.pollTransaction(sent.hash, { attempts: 30 });
-    } catch {
-      throw new TransactionPendingError(sent.hash);
-    }
-    if (done.status === rpc.Api.GetTransactionStatus.NOT_FOUND) {
-      throw new TransactionPendingError(sent.hash);
+    const done = await this.settled(sent.hash, signer.address, BigInt(ready.sequence));
+    if (done === "replaced") {
+      if (triesLeft > 0) return this.send(signer, method, args, onSubmitted, triesLeft - 1);
+      throw new Error("This wallet is sending something else. Nothing happened here. Try again in a moment.");
     }
     if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
       // A failed transaction changes nothing. Usually someone else's landed in between and changed
@@ -269,7 +326,7 @@ export class SorobanContract {
       if (triesLeft > 0) return this.send(signer, method, args, onSubmitted, triesLeft - 1);
       throw new Error(`Transaction ${sent.hash} did not succeed (${done.status}).`);
     }
-    newestSeen.set(this.rpcUrl, Math.max(done.ledger, newestSeen.get(this.rpcUrl) ?? 0));
+    sawLedger(this.passphrase, done.ledger);
     return { txHash: sent.hash, value: done.returnValue ? scValToNative(done.returnValue) : null };
   }
 

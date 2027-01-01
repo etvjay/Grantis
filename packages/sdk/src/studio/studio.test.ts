@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { StrKey } from "@stellar/stellar-sdk";
-import { inTurn } from "../escrow/soroban.js";
+import { inTurn, isBusy } from "../escrow/soroban.js";
 import {
   STUDIO_CONTRACT_ID,
   createEntryKey,
@@ -100,4 +100,12 @@ test("one wallet's transactions take turns, and different wallets don't wait for
   // A wallet window someone walked away from doesn't block them for good.
   void inTurn("stuck", () => new Promise(() => {}), 10);
   assert.equal(await inTurn("stuck", job("after", 1), 10), "after");
+});
+
+test("a full server is worth asking again, and a refusal isn't", () => {
+  assert.equal(isBusy({ code: -32004, message: "preflight queue full; retry later" }), true);
+  assert.equal(isBusy({ response: { status: 503 } }), true);
+  for (const no of [{ code: -32602, message: "invalid" }, { response: { status: 400 } }, new Error("no"), null]) {
+    assert.equal(isBusy(no), false);
+  }
 });

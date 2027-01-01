@@ -1,4 +1,5 @@
 import { createStudioClient, TransactionPendingError, type StudioClient } from "@grantis-stellar/sdk/studio";
+import { isWalletCancellationError } from "../../state/escrowRules";
 import { browserWalletSigner } from "../../wallets/escrowClient";
 import { readyTestWallet, testWalletSecret } from "../../wallets/testWallet";
 
@@ -27,7 +28,7 @@ export function problemText(error: unknown): string {
     return "It was sent, but Stellar hasn’t confirmed it yet. Wait a moment and check again before you retry.";
   }
   const text = error instanceof Error ? error.message : String(error);
-  if (/reject|denied|declined|cancel/i.test(text)) return "You closed the wallet without signing, so nothing happened.";
+  if (isWalletCancellationError(error)) return "You closed the wallet without signing, so nothing happened.";
   if (/failed to fetch|network|load failed|timeout/i.test(text)) return "Couldn’t reach Stellar. Nothing was sent. Try again in a moment.";
   if (/Account not found|AccountMissing|doesn't exist yet/i.test(text)) {
     return "This wallet is empty. Get free test XLM from Stellar’s Friendbot first.";
