@@ -11,6 +11,7 @@ import { readUsdcBalance, sendEvmCall, signEvmPayment, waitForEvmReceipt } from 
 import { problemText, reader } from "../desk/client";
 import { sendForBuyer, useGasCover } from "../desk/gasless";
 import { useDesk } from "../desk/Desk";
+import { isWalletCancellationError } from "../../state/escrowRules";
 import { closedBecause, condition, count, isActive, money, passFromSlug, placesLeft, priceText, promise, shortWallet, usdc } from "../desk/text";
 import { ActButton, Field, Problem, Sheet, Toggle } from "../ui/bits";
 import { PassArt } from "../ui/PassArt";
@@ -113,7 +114,12 @@ function Pay({ pass, handle, studio, onChanged }: { pass: StudioPass; handle: st
     if (sent?.answer.state !== "sent") {
       const payment = prepareSignedPayment({ chain, buyer, pass, holder });
       setStep("Sign in your wallet. It’s free, and nothing moves until you do…");
-      const signature = await signEvmPayment(buyer, chain, paymentToSign(payment));
+      const signature = await signEvmPayment(buyer, chain, paymentToSign(payment)).catch((error: unknown) => {
+        if (isWalletCancellationError(error)) throw error;
+        // Some wallets can't sign this kind of message. They can still pay the way they always have.
+        setOwnGas(true);
+        throw new Error("This wallet couldn’t sign that, and nothing has left it. Press Pay again to pay from the wallet itself.");
+      });
       setStep(`Sending it on ${name} for you…`);
       sent = await send({ payment, signature });
     }
