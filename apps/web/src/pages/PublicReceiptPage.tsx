@@ -17,6 +17,7 @@ import {
 } from "../state/demoOrders";
 import { RouteBreadcrumbs } from "../components/AppHeader";
 import type { Wallets } from "../app/useWallets";
+import { formatCardAmountUsdc } from "../state/escrowRules";
 import { AnswerAsStudio } from "../components/AnswerAsStudio";
 import { SignatureCheck } from "../components/SignatureCheck";
 import { QrPassCard, type LiveAccessState } from "../components/QrPassCard";
@@ -140,9 +141,7 @@ interface PublicReceiptLookupProps {
 }
 
 export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps) {
-  const [input, setInput] = useState(
-    "esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e",
-  );
+  const [input, setInput] = useState("");
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -168,18 +167,20 @@ export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps
             Open a receipt
           </h1>
           <p className="gr-lead" style={{ fontSize: 14, marginBottom: 20 }}>
-            Paste a receipt link or order ID. No account or wallet required.
+            Type an order code such as NCYW-FGDS, or paste a receipt link. You don’t need a wallet.
           </p>
 
           <form onSubmit={handleSubmit}>
             <div className="gr-field">
-              <label htmlFor="gr-receipt-id">Receipt URL or order ID</label>
+              <label htmlFor="gr-receipt-id">Order code or receipt link</label>
               <input
                 id="gr-receipt-id"
                 className="gr-input gr-mono"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="esc_..."
+                placeholder="NCYW-FGDS"
+                autoComplete="off"
+                autoCapitalize="characters"
               />
             </div>
             <button type="submit" className="gr-btn-copper" style={{ width: "100%" }}>
@@ -190,22 +191,14 @@ export function PublicReceiptLookupPage({ onNavigate }: PublicReceiptLookupProps
           <div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--rule)" }}>
             <div className="gr-eyebrow" style={{ marginBottom: 10 }}>Examples</div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Link
-                to="/r/esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e"
-                onNavigate={onNavigate}
-                className="gr-btn-ghost"
-              >
-                Approved escrow receipt
+              <Link to="/r/NCYWFGDS" onNavigate={onNavigate} className="gr-btn-ghost">
+                Approved
               </Link>
-              <Link
-                to="/r/esc_de556577c355182427eb2cbd71456e4f8af8d4abbd345405e6f769fc578387f6"
-                onNavigate={onNavigate}
-                className="gr-btn-ghost"
-              >
-                Declined escrow receipt (refunded)
+              <Link to="/r/P3HQAF74" onNavigate={onNavigate} className="gr-btn-ghost">
+                Declined and refunded
               </Link>
-              <Link to="/r/gr_pending_01" onNavigate={onNavigate} className="gr-btn-ghost">
-                Sample pending receipt
+              <Link to="/r/8MFCFMG4" onNavigate={onNavigate} className="gr-btn-ghost">
+                Paid from Base
               </Link>
             </div>
           </div>
@@ -550,12 +543,13 @@ function EscrowReceiptPage({
           : "Declined, money returned"
     : "";
 
+  const paid = escrowOrder ? `${formatCardAmountUsdc(formatUnits(escrowOrder.amountUnits.toString(), 7))} USDC` : "";
   const paymentText = escrowOrder
     ? escrowOrder.status === "escrowed"
-      ? "10 USDC held in escrow"
+      ? `${paid} held in escrow`
       : escrowOrder.status === "approved"
-        ? "10 USDC paid to the studio"
-        : "10 USDC refunded"
+        ? `${paid} paid to the studio`
+        : `${paid} refunded`
     : "";
 
   const accessText = escrowOrder
@@ -679,12 +673,12 @@ function EscrowReceiptPage({
               This isn&rsquo;t a Grantis pass order
             </h1>
             <p className="gr-lead" style={{ fontSize: 14, marginBottom: 18 }}>
-              Order <span className="gr-mono">{shortId}</span> wasn&rsquo;t paid with exactly 10
-              Circle test USDC, so we don&rsquo;t show it as a studio pass.
+              Order <span className="gr-mono">{shortId}</span> wasn&rsquo;t paid in full
+              with Circle&rsquo;s test USDC, so we don&rsquo;t show it as a pass.
             </p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-              <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-copper">
-                Open /@studio
+              <Link to="/@northstar" onNavigate={onNavigate} className="gr-btn-copper">
+                Visit Northstar
               </Link>
               <a
                 href={STELLAR_EXPERT_CONTRACT_URL}
@@ -748,8 +742,8 @@ function EscrowReceiptPage({
               contract.
             </p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-              <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-copper">
-                Open /@studio
+              <Link to="/@northstar" onNavigate={onNavigate} className="gr-btn-copper">
+                Visit Northstar
               </Link>
               <a
                 href={STELLAR_EXPERT_CONTRACT_URL}
@@ -779,7 +773,7 @@ function EscrowReceiptPage({
                   : undefined
               }
               sourceChainLabel="Stellar Testnet"
-              amountUsdc="10"
+              amountUsdc={formatUnits(escrowOrder.amountUnits.toString(), 7)}
               isDemo={false}
               passExpiresAt={
                 escrowPass?.expiresAt
@@ -820,13 +814,13 @@ function EscrowReceiptPage({
               <p className="gr-lead" style={{ fontSize: 14.5, marginBottom: 20 }}>
                 {escrowOrder.status === "escrowed"
                   ? isPastDeadline
-                    ? "The 24-hour approval deadline has passed. Anyone can claim the full 10 USDC refund back to the buyer wallet."
-                    : "Your 10 USDC is held in escrow on Stellar Testnet. The pass stays locked until the studio approves. Refreshing automatically every 5 seconds."
+                    ? `The approval deadline has passed. Anyone can send the full ${paid} back to the buyer’s wallet.`
+                    : `Your ${paid} is held in escrow on Stellar testnet. The pass stays locked until the studio approves. This page refreshes every 5 seconds.`
                   : escrowOrder.status === "approved"
-                    ? "The studio approved this order. The 10 USDC was released to the studio and your 30-day pass is recorded on Stellar Testnet."
+                    ? `The studio approved this order. The ${paid} went to the studio and the pass is recorded on Stellar testnet.`
                     : isExpiredRefund
-                      ? "The approval deadline passed without studio approval. The full 10 USDC was returned to the buyer wallet and no pass was granted."
-                      : "The studio declined this order. The full 10 USDC was returned to the buyer wallet and no pass was granted."}
+                      ? `The deadline passed without a yes. The full ${paid} went back to the buyer’s wallet, and there’s no pass.`
+                      : `The studio said no. The full ${paid} went back to the buyer’s wallet, and there’s no pass.`}
               </p>
 
               <dl className="gr-receipt-dl">
@@ -892,7 +886,13 @@ function EscrowReceiptPage({
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 20 }}>
                 {escrowOrder.status === "escrowed" && !isPastDeadline && (
-                  <AnswerAsStudio studio={escrowOrder.studio} wallets={wallets} onNavigate={onNavigate} />
+                  <AnswerAsStudio
+                    studio={escrowOrder.studio}
+                    orderKey={escrowOrder.orderKeyHex}
+                    kind="stellar"
+                    wallets={wallets}
+                    onDone={() => void loadEscrowOrder(true)}
+                  />
                 )}
                 {isPastDeadline && (
                   <button
@@ -1152,8 +1152,8 @@ function ApiOrDemoReceiptPage({ orderId, onNavigate }: { orderId: string; onNavi
               <Link to="/r/gr_pending_01" onNavigate={onNavigate} className="gr-btn-copper">
                 View seeded pending receipt
               </Link>
-              <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-ghost">
-                Open /@studio
+              <Link to="/@northstar" onNavigate={onNavigate} className="gr-btn-ghost">
+                Visit Northstar
               </Link>
             </div>
           </div>

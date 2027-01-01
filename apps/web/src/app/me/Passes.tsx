@@ -6,6 +6,7 @@ import { ago, canSendBack, condition, count, dayAndTime, isActive, needsPeople, 
 import { courierClient } from "../desk/courier";
 import { ActButton, Card, Empty, Freshness, Head, Note, OrderTag, Problem } from "../ui/bits";
 import { PassArt } from "../ui/PassArt";
+import { travels } from "../front/travels";
 import { EntryPass } from "./EntryPass";
 
 const studioName = (book: BuyerBook, order: StudioOrder) => book.studios[order.studio]?.title ?? shortWallet(order.studio);
@@ -41,6 +42,7 @@ export function MyPasses({ book }: { book: BuyerBook }) {
   const active = mine.filter((o) => isActive(o, now));
   const waiting = mine.filter((o) => o.status === "held");
   const before = mine.filter((o) => !active.includes(o) && !waiting.includes(o));
+  const onTheWay = sample ? [] : travels();
   const row = (o: StudioOrder) => (
     <li key={o.id}>
       <span className="ws-thumb">
@@ -77,6 +79,23 @@ export function MyPasses({ book }: { book: BuyerBook }) {
           Find a studio
         </Link>
       </Head>
+      {onTheWay.length > 0 && (
+        <Card title="On its way">
+          <ul className="ws-rows">
+            {onTheWay.map((t) => (
+              <li key={t.hash}>
+                <span className="ws-grow">
+                  <strong>{t.title}</strong>
+                  <small>Your payment from another chain hasn’t arrived yet. It’s safe.</small>
+                </span>
+                <Link to={`/pay/${t.chain}/${t.hash}`} onNavigate={go} className="lg-btn lg-btn-sm">
+                  Follow it
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       {active.length > 0 && (
         <div className="ws-tickets">
           {active.map((o) => (

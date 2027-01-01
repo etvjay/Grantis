@@ -1084,6 +1084,7 @@
 }
 
 .ws-toggle {
+  position: relative;
   display: flex;
   align-items: start;
   gap: 12px;
@@ -1092,6 +1093,9 @@
 
 .ws-toggle input {
   position: absolute;
+  width: 46px;
+  height: 28px;
+  margin: 0;
   opacity: 0;
 }
 

@@ -152,6 +152,30 @@ export function usdcUnits(amount: string): bigint {
  * transaction can land on a server that hasn't seen it.
  */
 const newestSeen = new Map<string, number>();
+
+/** The last thing each wallet was asked to send. Stellar takes an account's transactions in order. */
+const lastTurn = new Map<string, Promise<unknown>>();
+/** A wallet that never answers shouldn't block its owner for good. */
+const LONGEST_TURN_MS = 90_000;
+
+/** Runs work for the same wallet one at a time, so approving two orders at once can't collide. */
+export async function inTurn<T>(wallet: string, work: () => Promise<T>, longest = LONGEST_TURN_MS): Promise<T> {
+  const before = lastTurn.get(wallet);
+  const mine = (async () => {
+    if (before) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([before.catch(() => {}), new Promise((done) => (timer = setTimeout(done, longest)))]);
+      clearTimeout(timer);
+    }
+    return work();
+  })();
+  lastTurn.set(wallet, mine);
+  try {
+    return await mine;
+  } finally {
+    if (lastTurn.get(wallet) === mine) lastTurn.delete(wallet);
+  }
+}
 const CATCH_UP_TRIES = 12;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -206,10 +230,20 @@ export class SorobanContract {
     method: string,
     args: xdr.ScVal[],
     onSubmitted?: (txHash: string) => void,
-    triesLeft = 2,
   ): Promise<{ txHash: string; value: unknown }> {
-    const { signer, server } = this;
+    const { signer } = this;
     if (!signer) throw new Error(`Pass a signer to the client to call ${method}.`);
+    return inTurn(`${this.passphrase} ${signer.address}`, () => this.send(signer, method, args, onSubmitted, 2));
+  }
+
+  private async send(
+    signer: StellarSigner,
+    method: string,
+    args: xdr.ScVal[],
+    onSubmitted: ((txHash: string) => void) | undefined,
+    triesLeft: number,
+  ): Promise<{ txHash: string; value: unknown }> {
+    const { server } = this;
     const unsigned = this.build(await this.account(signer.address), method, args);
     const simulated = await this.caughtUp(() => server.simulateTransaction(unsigned));
     if (rpc.Api.isSimulationError(simulated)) throw this.explain(simulated);
@@ -232,7 +266,7 @@ export class SorobanContract {
     if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
       // A failed transaction changes nothing. Usually someone else's landed in between and changed
       // what ours had to touch, so look again and send a new one.
-      if (triesLeft > 0) return this.write(method, args, onSubmitted, triesLeft - 1);
+      if (triesLeft > 0) return this.send(signer, method, args, onSubmitted, triesLeft - 1);
       throw new Error(`Transaction ${sent.hash} did not succeed (${done.status}).`);
     }
     newestSeen.set(this.rpcUrl, Math.max(done.ledger, newestSeen.get(this.rpcUrl) ?? 0));

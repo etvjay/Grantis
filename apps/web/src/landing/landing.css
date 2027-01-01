@@ -1667,3 +1667,15 @@ html.lg-locked {
   color: var(--lg-soft);
   font: 400 15.5px/1.55 var(--gr-sans);
 }
+
+.lg-inside-shot picture {
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .lg-inside-shot {
+    width: min(100%, 340px);
+    aspect-ratio: 780 / 1280;
+    border-radius: 30px;
+  }
+}

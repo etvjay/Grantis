@@ -292,19 +292,16 @@ function Inside({ onNavigate }: OverviewLandingProps) {
           <Segmented label="Part of the app" options={INSIDE.map((x) => ({ id: x.id, label: x.tab }))} value={id} onChange={setId} />
           <div className="lg-inside-shot">
             <AnimatePresence mode="popLayout" initial={false}>
-              <motion.img
+              <motion.picture
                 key={side.id}
-                src={side.image}
-                alt={side.alt}
-                width={1920}
-                height={1200}
-                loading="lazy"
-                decoding="async"
                 initial={{ opacity: 0, scale: 1.02 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.45, ease: EASE }}
-              />
+              >
+                <source media="(max-width: 640px)" srcSet={side.image.replace(".webp", "-phone.webp")} width={780} height={1280} />
+                <img src={side.image} alt={side.alt} width={1920} height={1200} loading="lazy" decoding="async" />
+              </motion.picture>
             </AnimatePresence>
           </div>
           <div className="lg-inside-copy">

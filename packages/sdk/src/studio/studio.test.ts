@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { StrKey } from "@stellar/stellar-sdk";
+import { inTurn } from "../escrow/soroban.js";
 import {
   STUDIO_CONTRACT_ID,
   createEntryKey,
@@ -76,4 +77,27 @@ test("amounts are written without losing anything", () => {
 test("the linking message is the length the contract expects", () => {
   // The contract writes this length into what it checks. 35 + 56 + 34.
   assert.equal(new TextEncoder().encode(linkMessage(PERSON)).length, 125);
+});
+
+test("one wallet's transactions take turns, and different wallets don't wait for each other", async () => {
+  const log: string[] = [];
+  const job = (name: string, ms: number, fail = false) => async () => {
+    log.push(`${name} starts`);
+    await new Promise((done) => setTimeout(done, ms));
+    log.push(`${name} ends`);
+    if (fail) throw new Error(name);
+    return name;
+  };
+  const results = await Promise.allSettled([
+    inTurn("studio", job("first", 30, true)),
+    inTurn("studio", job("second", 5)),
+    inTurn("buyer", job("other", 1)),
+  ]);
+  assert.deepEqual(results.map((r) => r.status), ["rejected", "fulfilled", "fulfilled"]);
+  assert.ok(log.indexOf("second starts") > log.indexOf("first ends"));
+  assert.ok(log.indexOf("other ends") < log.indexOf("first ends"));
+
+  // A wallet window someone walked away from doesn't block them for good.
+  void inTurn("stuck", () => new Promise(() => {}), 10);
+  assert.equal(await inTurn("stuck", job("after", 1), 10), "after");
 });

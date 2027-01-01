@@ -61,7 +61,7 @@ function Pay({ pass, handle, studio, onChanged }: { pass: StudioPass; handle: st
   const [other, setOther] = useState(false);
   const [friend, setFriend] = useState("");
   const [help, setHelp] = useState(false);
-  const [topping, setTopping] = useState(false);
+  const [topping, setTopping] = useState(() => wallets.stellar?.kind === "test" && Number(pass.terms.price) > 0);
   const [step, setStep] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 

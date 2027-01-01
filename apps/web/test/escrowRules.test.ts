@@ -57,6 +57,13 @@ test("validateStudioEscrowOrder accepts only exact studio, USDC SAC, and 10 USDC
   }
 });
 
+test("another seller can charge any amount of real USDC", () => {
+  const order = { studio: OTHER_STUDIO, token: STELLAR_USDC_SAC, amountUnits: 30_000_000n };
+  assert.equal(validateStudioEscrowOrder(order, STUDIO), "test");
+  assert.equal(validateStudioEscrowOrder({ ...order, amountUnits: 0n }, STUDIO), "invalid");
+  assert.equal(validateStudioEscrowOrder({ ...order, token: OTHER_TOKEN }, STUDIO), "invalid");
+});
+
 test("validateStudioEscrowOrder returns unconfigured when studio address is missing", () => {
   const valid = {
     studio: STUDIO,

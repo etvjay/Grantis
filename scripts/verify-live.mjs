@@ -12,6 +12,17 @@ const FUJI_RPC = "https://api.avax-test.network/ext/bc/C/rpc";
 const IRIS_SANDBOX = "https://iris-api-sandbox.circle.com/v2/messages";
 
 const STELLAR_TXS = [
+  // GrantisStudio, the contract behind the app.
+  ["Studio contract deployed", "5a2acb41ad84787d7cd7da023cc18eb31dcd657c5b54c8e29877b42820eae069"],
+  ["Studio: 10 USDC paid and held", "df83520039ae89ba192043cdec40eec23fc5224d21551526dee83e711caa38e2"],
+  ["Studio: approved, 7 to the studio and 3 to its instructor", "0cee746b1a54cd67f79d796951ae9f64900ff2bbcc821011dd75e35c28a88cda"],
+  ["Studio: entry code checked at the door", "5d8f706c8bad157ba61cb29a01e933c16acd5b17dc57e9b6498d533e269a8026"],
+  ["Studio: approved by a helper with a daily limit", "83f88011bd7199c037cf8c467921108affef17f66c3daf148d139204921204b1"],
+  ["Studio: declined, buyer and sponsor both refunded", "d688099ec8ea27d9599e666b13cc6786b2c6e48c520cc8e59c68d8c18684bf19"],
+  ["Studio: payment from Base held on Stellar", "ee43fc35a87ab6674b4d9c64127a6fe72eb022f17c18e8d27f5278d1c6c7e480"],
+  ["Studio: payment from Base approved", "f55e4a3e60b2adff2d003746855e87b4477f40515765dcb1a9ad72e65a989b3d"],
+  ["Studio: payment from Base sent back", "0fece4cc9a9329a0dd536fc4d1a198059976db4062c981565366304eb3a46f2a"],
+  // Earlier versions and experiments.
   ["v1 Fuji->Stellar CctpForwarder.mint_and_forward", "5a1db138607df20fd899a7f97b42a37421bac5a7dd6178a3f9696dde41113257"],
   ["v2 PaidGrantedRouter init", "706151abe684bb370e52601efdc3115c52ffe57c4d843bcb53e78bbe0ba1b081"],
   ["V3 @pilot instructor split (3 USDC)", "44f90a5d1081e2548ae4bd5e161909e0fa6e7dffcb845820e6e3a4f6e13dbf05"],
@@ -46,6 +57,7 @@ const FUJI_CONTRACTS = [
 ];
 
 const IRIS_BURNS = [
+  ["Base Sepolia to GrantisStudio (d6->d27)", 6, "0xeacaf6457a93879223357eea0723f2f3acb9c7923303b2fc7bd02ee20c5292c3", true],
   ["Ethereum Sepolia (d0->d27)", 0, "0x039682f14871a840883e0d04e85eb69a11504b248818bd90fda1e98f41b4564c", true],
   ["Base Sepolia (d6->d27)", 6, "0x1ddb481ef2290bd32564847d401e733cc326bc2e74562000773c255d3dfc2129", true],
 ];

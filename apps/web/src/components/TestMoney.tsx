@@ -25,14 +25,21 @@ export function TestMoney({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  const report = useRef(onBusy);
+  report.current = onBusy;
   const check = useCallback(async () => {
+    // A test wallet's money may still be on its way, so nobody should press Pay until we've looked.
+    if (testWalletSecret(address)) report.current?.(true);
     try {
-      setBalances(await getTestBalances(address));
+      const found = await getTestBalances(address);
+      setBalances(found);
+      if (found.acceptsUsdc && (needs === "to-receive" || Number(found.usdc) >= price)) report.current?.(false);
     } catch {
       // Not being able to look isn't a reason to stop someone paying. The payment checks again.
       setBalances(null);
+      report.current?.(false);
     }
-  }, [address]);
+  }, [address, needs, price]);
   useEffect(() => {
     setProblem(null);
     void check();
