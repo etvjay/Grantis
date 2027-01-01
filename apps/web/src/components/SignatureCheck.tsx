@@ -9,6 +9,8 @@ import {
 } from "@grantis-stellar/sdk/escrow";
 import { play } from "../landing/sound";
 import { Link } from "../routing/router";
+import { orderNumber } from "@grantis-stellar/sdk/studio";
+import { reader } from "../app/desk/client";
 import { crossChainEscrow, escrow } from "../wallets/escrowClient";
 
 type Result =
@@ -20,7 +22,11 @@ async function checkOnce(receiptId: string) {
   const [prefix, key] = receiptId.split("_");
   const [receipt, order] = await Promise.all([
     getSignedReceipt(receiptId),
-    prefix === "xesc" ? crossChainEscrow.getOrder(key) : escrow.getOrder(key),
+    prefix === "order"
+      ? reader.getOrder(orderNumber(key) ?? 0)
+      : prefix === "xesc"
+        ? crossChainEscrow.getOrder(key)
+        : escrow.getOrder(key),
   ]);
   if (!receipt || !order) throw new Error("Not there yet");
   return { receipt, check: verifyEscrowReceipt(receipt), matches: receiptMatchesOrder(receipt, order) };

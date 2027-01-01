@@ -21,6 +21,7 @@ import {
   type ContractErrors,
   type EscrowClientOptions,
 } from "../escrow/soroban.js";
+import { STUDIO_CONTRACT_ID } from "./address.js";
 import { readEntryCode, type EntryCode } from "./entry.js";
 import type {
   BuyerBook,
@@ -48,8 +49,6 @@ import {
   walletOf,
 } from "./wire.js";
 
-/** GrantisStudio on Stellar testnet. It has no admin and can't be changed. */
-export const STUDIO_CONTRACT_ID = "CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO";
 
 export const STUDIO_ERRORS: ContractErrors = {
   1: ["BadName", "A name is 2 to 32 small letters, numbers, dashes or underscores."],

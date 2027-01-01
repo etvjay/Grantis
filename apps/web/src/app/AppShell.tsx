@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MotionConfig, motion, useReducedMotion } from "motion/react";
 import { BrandMark } from "../components/AppHeader";
-import { Dock, type DockApp } from "../landing/Dock";
 import { DropGroup } from "../landing/Drop";
 import { Glass } from "../landing/Glass";
 import { SoundButton } from "../landing/SoundButton";
@@ -12,6 +11,7 @@ import { WalletMenu } from "./WalletMenu";
 import type { Wallets } from "./useWallets";
 import "../landing/landing.css";
 import "./app.css";
+import "./workspace.css";
 
 /** The hall you wait in, and the one behind the door. */
 const SCENES = { threshold: "/scene-hero.webp", inside: "/scene-protocol.webp" } as const;
@@ -24,22 +24,16 @@ export function AppShell({
   wallets,
   onNavigate,
   scene,
-  tab,
-  dock,
   pageKey,
   children,
 }: {
   wallets: Wallets;
   onNavigate: (to: string) => void;
   scene: keyof typeof SCENES;
-  /** Which part of the app this is. Leave it out on pages for the public. */
-  tab?: "orders" | "passes" | null;
-  dock?: readonly DockApp[];
   pageKey: string;
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const page = useRef<HTMLDivElement>(null);
   const still = Boolean(useReducedMotion());
   const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set([scene]));
   useFeel(root, still);
@@ -50,18 +44,9 @@ export function AppShell({
     return () => window.clearTimeout(t);
   }, []);
 
-  const holdPage = useMemo(
-    () => (open: boolean) => {
-      if (page.current) page.current.inert = open;
-      document.documentElement.classList.toggle("lg-locked", open);
-    },
-    [],
-  );
-  useEffect(() => () => holdPage(false), [holdPage]);
-
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={root} className="lg-root ap-root" data-dock={dock ? "" : undefined}>
+      <div ref={root} className="lg-root ap-root ws-ui">
         <div className="lg-stage" aria-hidden="true">
           {(Object.keys(SCENES) as (keyof typeof SCENES)[]).map((name) =>
             seen.has(name) ? (
@@ -79,7 +64,7 @@ export function AppShell({
           <div className="lg-stage-glow" />
         </div>
 
-        <div ref={page}>
+        <div>
           <a className="ap-skip" href="#main">
             Skip to the page
           </a>
@@ -90,19 +75,17 @@ export function AppShell({
                   <BrandMark />
                   Grantis
                 </Link>
-                {tab !== undefined && (
-                  <DropGroup className="lg-nav-links">
-                    <Link to="/app" onNavigate={onNavigate} data-drop aria-current={tab === "orders" ? "page" : undefined}>
-                      Orders
-                    </Link>
-                    <Link to="/app/passes" onNavigate={onNavigate} data-drop aria-current={tab === "passes" ? "page" : undefined}>
-                      My passes
-                    </Link>
-                    <Link to="/docs" onNavigate={onNavigate} data-drop>
-                      Docs
-                    </Link>
-                  </DropGroup>
-                )}
+                <DropGroup className="lg-nav-links">
+                  <Link to="/app/studio" onNavigate={onNavigate} data-drop>
+                    Studio
+                  </Link>
+                  <Link to="/app/me" onNavigate={onNavigate} data-drop>
+                    My passes
+                  </Link>
+                  <Link to="/docs" onNavigate={onNavigate} data-drop>
+                    Docs
+                  </Link>
+                </DropGroup>
                 <div className="lg-nav-end">
                   <SoundButton />
                   <WalletMenu wallets={wallets} onNavigate={onNavigate} />
@@ -124,7 +107,6 @@ export function AppShell({
           </motion.div>
         </div>
 
-        {dock && <Dock apps={dock} label="Go to" ready still={still} onOpenChange={holdPage} />}
       </div>
     </MotionConfig>
   );

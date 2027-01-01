@@ -12,10 +12,13 @@ import { readyTestWallet, testWalletSecret } from "../wallets/testWallet";
 export function TestMoney({
   address,
   needs,
+  price = 10,
   onBusy,
 }: {
   address: string;
   needs: "to-pay" | "to-receive";
+  /** What they're about to pay, in USDC. */
+  price?: number;
   onBusy?: (busy: boolean) => void;
 }) {
   const [balances, setBalances] = useState<TestBalances | null>(null);
@@ -36,7 +39,8 @@ export function TestMoney({
   }, [check]);
 
   const automatic = testWalletSecret(address) !== null;
-  const ready = needs === "to-pay" ? Number(balances?.usdc) >= 10 : balances?.acceptsUsdc;
+  const ready = needs === "to-pay" ? balances?.acceptsUsdc && Number(balances.usdc) >= price : balances?.acceptsUsdc;
+  const top = Math.max(20, Math.ceil(price) + 5);
   const tried = useRef("");
   useEffect(() => {
     if (!automatic || !balances || ready || tried.current === address) return;
@@ -49,7 +53,7 @@ export function TestMoney({
     onBusy?.(true);
     setProblem(null);
     try {
-      const usdc = needs === "to-pay" ? "20" : "0";
+      const usdc = needs === "to-pay" ? String(top) : "0";
       setBalances(await (automatic ? readyTestWallet(address, usdc) : fundTestWallet(browserWalletSigner(address), usdc)));
     } catch (error) {
       setProblem(formatStellarEscrowError(error, "action"));
@@ -63,7 +67,7 @@ export function TestMoney({
   if (automatic && busy) {
     return (
       <div className="gr-transfer-notice" role="status">
-        {needs === "to-pay" ? "Getting your test wallet 20 USDC. This takes about 10 seconds…" : "Getting your test wallet ready to be paid…"}
+        {needs === "to-pay" ? `Getting your test wallet ${top} USDC. This takes about 10 seconds…` : "Getting your test wallet ready to be paid…"}
       </div>
     );
   }
@@ -72,7 +76,7 @@ export function TestMoney({
     <div className="gr-transfer-notice" style={{ display: "grid", gap: 10, justifyItems: "start" }}>
       <span>
         {needs === "to-pay"
-          ? `This wallet has ${Number(balances.usdc)} test USDC, and a pass costs 10. We can swap some free test XLM for 20 USDC. It takes one signature.`
+          ? `This wallet has ${Number(balances.usdc)} test USDC, and this costs ${price}. We can swap some free test XLM for USDC. It takes one signature.`
           : "This wallet can’t receive USDC yet, so approving an order would fail. Adding USDC takes one signature and costs nothing."}
       </span>
       <button type="button" className="gr-btn-ghost" disabled={busy} onClick={() => void prepare()}>

@@ -1,5 +1,5 @@
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
-import { toHex } from "../escrow/soroban.js";
+import { fromHex, toHex } from "../escrow/soroban.js";
 
 /** What a phone shows at the door. It's only good for two minutes, and only once. */
 export interface EntryCode {
@@ -29,6 +29,9 @@ export function orderNumber(code: string): number | null {
   return number || null;
 }
 
+/** The Stellar SDK asks for Node's Buffer, which browsers don't have, but takes any bytes. */
+const bytes = (value: Uint8Array) => value as unknown as Buffer;
+
 /** The exact bytes a device signs: a label, this contract, the order and the time. */
 export function entryMessage(contractId: string, orderId: number, time: number): Uint8Array {
   const label = new TextEncoder().encode(PREFIX);
@@ -56,7 +59,7 @@ export function makeEntryCode(
   orderId: number,
   time = Math.floor(Date.now() / 1000),
 ): string {
-  const signature = Keypair.fromSecret(secret).sign(Buffer.from(entryMessage(contractId, orderId, time)));
+  const signature = Keypair.fromSecret(secret).sign(bytes(entryMessage(contractId, orderId, time)));
   const text = btoa(String.fromCharCode(...signature))
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
@@ -80,9 +83,8 @@ export function readEntryCode(text: string): EntryCode | null {
 /** Was this code made by the device that belongs to the ID? */
 export function verifyEntryCode(code: EntryCode, contractId: string, entryKey: string): boolean {
   try {
-    const pair = Keypair.fromPublicKey(StrKey.encodeEd25519PublicKey(Buffer.from(entryKey, "hex")));
-    const message = Buffer.from(entryMessage(contractId, code.orderId, code.time));
-    return pair.verify(message, Buffer.from(code.signature, "hex"));
+    const pair = Keypair.fromPublicKey(StrKey.encodeEd25519PublicKey(bytes(fromHex(entryKey))));
+    return pair.verify(bytes(entryMessage(contractId, code.orderId, code.time)), bytes(fromHex(code.signature)));
   } catch {
     return false;
   }

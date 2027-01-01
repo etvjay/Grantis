@@ -144,14 +144,17 @@ export function WalletMenu({ wallets, onNavigate }: { wallets: Wallets; onNaviga
               <p className="ap-wallet-warn">Your Stellar wallet isn’t on Testnet. Switch it before you pay or approve.</p>
             )}
             <hr />
-            <Link to="/app" onNavigate={go}>
-              Orders and passes
+            <Link to="/app/studio" onNavigate={go}>
+              Studio
+            </Link>
+            <Link to="/app/me" onNavigate={go}>
+              My passes
             </Link>
             <Link to="/r" onNavigate={go}>
               Find a receipt
             </Link>
-            <Link to="/app/sample" onNavigate={go}>
-              Try it with sample orders
+            <Link to="/app/sample/studio" onNavigate={go}>
+              Sample studio
             </Link>
             <Link to="/docs" onNavigate={go}>
               Docs

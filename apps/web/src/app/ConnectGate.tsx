@@ -33,14 +33,17 @@ function Option({
 }
 
 /**
- * The room between the street and the studio. You pick a wallet, never a role: one wallet can both
- * sell and buy. Used at /connect, and in place of the dashboard until a wallet is connected.
+ * The room between the street and the studio. One wallet can both sell and buy, so this only ever
+ * asks for a wallet. Used at /connect, and in place of the workspace until there is one.
  */
 export function ConnectGate({
+  side,
   wallets,
   onNavigate,
   onConnected,
 }: {
+  /** What they came for. A studio needs a wallet on Stellar. */
+  side: "studio" | "me" | null;
   wallets: Wallets;
   onNavigate: (to: string) => void;
   /** Where to go once a new wallet connects. In the dashboard's place, the dashboard just appears. */
@@ -90,28 +93,36 @@ export function ConnectGate({
   return (
     <main className="ap-gate">
       <Glass radius={32} depth={28} bend={60} blur={7} className="ap-gate-panel">
-        <h1>Connect a wallet</h1>
-        <p>We’ll show the orders you’ve been sent and the passes you hold. One wallet can have both.</p>
+        <h1>{side === "studio" ? "Run your studio" : side === "me" ? "See your passes" : "Connect a wallet"}</h1>
+        <p>
+          {side === "studio"
+            ? "Connect the wallet you want to be paid in. It’s also how you say yes or no."
+            : side === "me"
+              ? "Connect the wallet you paid with. You can bring all your wallets together afterwards."
+              : "One wallet can run a studio and hold passes."}
+        </p>
 
         <DropGroup className="ap-options">
           {phone && makeOne}
           <Option
             gold={!stellar && !phone}
             title="Stellar wallet"
-            body="Run a studio, or pay from Stellar"
+            body={side === "studio" ? "Freighter, Varial and others" : "Use the one you paid with"}
             address={test ? null : stellar}
             busy={busy === "stellar"}
             onClick={() => void connect("stellar")}
           />
           {!phone && makeOne}
-          <Option
-            title="Base, Avalanche or Ethereum wallet"
-            body="See what you’ve paid for"
-            address={evm}
-            busy={busy === "evm"}
-            onClick={() => void connect("evm")}
-          />
-          {wallets.signIn && !evm && (
+          {side !== "studio" && (
+            <Option
+              title="Base, Avalanche or Ethereum wallet"
+              body="See what you’ve paid for from there"
+              address={evm}
+              busy={busy === "evm"}
+              onClick={() => void connect("evm")}
+            />
+          )}
+          {wallets.signIn && (
             <Option title="Email or passkey" body="Makes a wallet you can use on any device" onClick={wallets.signIn} />
           )}
         </DropGroup>
@@ -126,8 +137,8 @@ export function ConnectGate({
             )}
           </p>
         )}
-        {(stellar || evm) && (
-          <Link to="/app" onNavigate={onNavigate} className="lg-btn lg-btn-gold lg-btn-lg ap-continue">
+        {(side === "studio" ? stellar : stellar || evm) && (
+          <Link to={side ? `/app/${side}` : "/app"} onNavigate={onNavigate} className="lg-btn lg-btn-gold lg-btn-lg ap-continue">
             Continue
           </Link>
         )}
@@ -136,8 +147,8 @@ export function ConnectGate({
           Connecting shares your address and can’t move money. Payments and passes are public: anyone who
           knows your address can see them. <Link to="/docs/privacy" onNavigate={onNavigate}>What’s public</Link>
         </p>
-        <Link to="/app/sample" onNavigate={onNavigate} className="ap-look">
-          Look around with sample orders
+        <Link to={`/app/sample/${side ?? "studio"}`} onNavigate={onNavigate} className="ap-look">
+          {side === "me" ? "See a sample first" : "Walk around a sample studio first"}
         </Link>
       </Glass>
     </main>

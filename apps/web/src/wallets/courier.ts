@@ -42,7 +42,7 @@ async function prepare(): Promise<StellarSigner> {
   return keypairSigner(keypair.secret());
 }
 
-function courier(): Promise<StellarSigner> {
+export function courierSigner(): Promise<StellarSigner> {
   ready ??= prepare().catch((error) => {
     ready = null;
     throw error;
@@ -51,11 +51,11 @@ function courier(): Promise<StellarSigner> {
 }
 
 export async function deliverPayment(transfer: { message: `0x${string}`; attestation: `0x${string}` }) {
-  return createCrossChainEscrowClient({ signer: await courier() }).open(transfer);
+  return createCrossChainEscrowClient({ signer: await courierSigner() }).open(transfer);
 }
 
 export async function sendOverdueRefund(kind: "stellar" | "crosschain", orderKey: string) {
-  const signer = await courier();
+  const signer = await courierSigner();
   const client = kind === "stellar" ? createEscrowClient({ signer }) : createCrossChainEscrowClient({ signer });
   return client.refundExpired(orderKey);
 }

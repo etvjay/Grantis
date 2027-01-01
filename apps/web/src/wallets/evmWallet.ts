@@ -191,3 +191,11 @@ export async function waitForEvmReceipt(txHash: `0x${string}`, timeoutMs = 180_0
   }
   throw new Error("It’s still confirming. Wait a minute, then try again.");
 }
+
+/** Asks a wallet to sign some words. Moves no money and costs nothing. */
+export async function signEvmMessage(address: string, message: string): Promise<string> {
+  const eth = getEthereumProvider();
+  if (!eth) throw new Error("Connect that wallet first.");
+  const hex = `0x${Array.from(new TextEncoder().encode(message), (b) => b.toString(16).padStart(2, "0")).join("")}`;
+  return String(await eth.request({ method: "personal_sign", params: [hex, address] }));
+}
