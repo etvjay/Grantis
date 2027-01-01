@@ -71,6 +71,20 @@ Hana works the front desk and can approve up to 10 orders a day.
 
 Open [the approved receipt](/r/DQJFVJ1Z) or [the declined one](/r/8Q0RGMPC).
 
+## Paid from Avalanche
+
+| Order | Step | Transaction |
+|---|---|---|
+| Approved | USDC leaves a wallet on Avalanche Fuji | [`0x87113871…8127`](https://testnet.snowtrace.io/tx/0x87113871f014ad7b4952f088e5c13cb57a0bc48e9d451fa9fca4d169218b8127) |
+| | It arrives at the contract on Stellar | [`5aeaaa5c…97dd`](https://stellar.expert/explorer/testnet/tx/5aeaaa5c94d2c6716e252063794616b79793ce3c18f729c787704eacbb7297dd) |
+| | The studio, Ada and Ben are paid, and the pass starts | [`60c3d160…bb0a`](https://stellar.expert/explorer/testnet/tx/60c3d1602bf87e38571b251b1bc98eea2e5b9e9216e6a679fe807ebba1efbb0a) |
+| Declined | USDC leaves the same wallet | [`0xd492b3f9…6120`](https://testnet.snowtrace.io/tx/0xd492b3f96579afe1038dee0a223d8069193a01a8bdb06f3310d16a66c7646120) |
+| | It arrives at the contract on Stellar | [`6c131081…5a9e`](https://stellar.expert/explorer/testnet/tx/6c13108165258cd4650bdbeef418592e6f5649f4a50cd45bf3680c8245155a9e) |
+| | The studio says no, and it leaves Stellar | [`2f02200b…c856`](https://stellar.expert/explorer/testnet/tx/2f02200ba95e926d9d18a13b0ec4e30acac5b98207f11149db074d90a23fc856) |
+| | It's back in that wallet on Avalanche | [`0xb7477fae…18b6`](https://testnet.snowtrace.io/tx/0xb7477fae68dcc022da16ceaec199716c740a238d2b6b621de474c55a8a3b18b6) |
+
+Open [the approved receipt](/r/3F68EXDQ) or [the declined one](/r/6M7182AH).
+
 ## Plain escrow
 
 The [plain escrow](/docs/quickstart) contracts came first, and each has its own orders.
