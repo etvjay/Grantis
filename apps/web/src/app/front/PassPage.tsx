@@ -62,6 +62,7 @@ function Pay({ pass, handle, studio, onChanged }: { pass: StudioPass; handle: st
   const [friend, setFriend] = useState("");
   const [help, setHelp] = useState(false);
   const [topping, setTopping] = useState(() => wallets.stellar?.kind === "test" && Number(pass.terms.price) > 0);
+  const [again, setAgain] = useState(false);
   const [step, setStep] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -115,16 +116,36 @@ function Pay({ pass, handle, studio, onChanged }: { pass: StudioPass; handle: st
     }
   };
 
-  if (waiting || active) {
+  // A pass with no date or visit limit gets longer. Any other kind is a separate pass.
+  const { days, visits, startsAt } = pass.terms;
+  const more = startsAt
+    ? { text: "You can still get one for someone else.", button: "Get one for someone else" }
+    : visits
+      ? { text: `Another one gives you ${count(visits, "more visit")}.`, button: "Get another" }
+      : { text: `Buying it again adds ${count(days, "more day")} to the time you have left.`, button: "Add more time" };
+
+  if ((waiting || active) && !again) {
     const order = (active ?? waiting)!;
     return (
       <div className="ws-form">
         <h2>{active ? "You already have this pass" : "You’ve already asked"}</h2>
-        <p className="ws-dim">{active ? "Buying it again adds more time." : `${studio} hasn’t answered yet. Your money is held until they do.`}</p>
+        <p className="ws-dim">{active ? more.text : `${studio} hasn’t answered yet. Your money is held until they do.`}</p>
         <div className="ws-acts">
           <Link to={`/app/me/pass/${orderCode(order.id)}`} onNavigate={go} className="lg-btn lg-btn-gold">
             {active ? "Open my pass" : "See my order"}
           </Link>
+          {active && !waiting && !closedBecause(pass, now) && (
+            <button
+              type="button"
+              className="lg-btn"
+              onClick={() => {
+                setOther(startsAt > 0);
+                setAgain(true);
+              }}
+            >
+              {more.button}
+            </button>
+          )}
         </div>
       </div>
     );

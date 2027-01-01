@@ -227,7 +227,7 @@ export const STATUS = [
   },
   {
     state: "New",
-    body: "All of that went live on January 1. Payments from Base and Ethereum have been tested end to end. Avalanche uses the same code but hasn’t had a full order yet.",
+    body: "All of that went live on January 1. Payments from Base, Avalanche and Ethereum have each been tested end to end, with a yes and with a refund.",
   },
   { state: "Not done", body: "Mainnet and a security audit." },
 ] as const;

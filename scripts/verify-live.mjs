@@ -24,6 +24,8 @@ const STELLAR_TXS = [
   ["Studio: payment from Base sent back", "0fece4cc9a9329a0dd536fc4d1a198059976db4062c981565366304eb3a46f2a"],
   ["Studio: payment from Ethereum approved", "d999fd102b5836dc18335bbe8ce939896853595a4c9a1a47da79fe8904dac7bc"],
   ["Studio: payment from Ethereum sent back", "8d24dd6a497542077e411697d106ab38c8ee54eabb7c3feec8e781521dd5f7a8"],
+  ["Studio: payment from Avalanche approved", "60c3d1602bf87e38571b251b1bc98eea2e5b9e9216e6a679fe807ebba1efbb0a"],
+  ["Studio: payment from Avalanche sent back", "2f02200ba95e926d9d18a13b0ec4e30acac5b98207f11149db074d90a23fc856"],
   // Earlier versions and experiments.
   ["v1 Fuji->Stellar CctpForwarder.mint_and_forward", "5a1db138607df20fd899a7f97b42a37421bac5a7dd6178a3f9696dde41113257"],
   ["v2 PaidGrantedRouter init", "706151abe684bb370e52601efdc3115c52ffe57c4d843bcb53e78bbe0ba1b081"],
