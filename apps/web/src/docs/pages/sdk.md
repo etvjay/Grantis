@@ -1,7 +1,10 @@
 ---
-title: TypeScript SDK
+title: Escrow SDK
 summary: Every function in the escrow part of the package, what it takes, what it gives back and how it can fail.
 ---
+> [!NOTE]
+> This is about **plain escrow**: hold a payment, then approve or refund it. The app runs on [the studio contract](/docs/studio-contract), which adds passes, teams, IDs and the door. Use that one unless you want the smaller thing.
+
 ```bash
 npm install @grantis-stellar/sdk
 ```

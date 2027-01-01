@@ -187,7 +187,7 @@ export function DocsPage({ slug, onNavigate }: { slug: string; onNavigate: (to: 
           <button type="button" className="gd-mobile-nav-toggle" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
             {menu ? "Hide menu" : "Menu"}
           </button>
-          <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-copper">Open the checkout</Link>
+          <Link to="/app" onNavigate={onNavigate} className="gr-btn-copper">Open the app</Link>
         </div>
       </header>
 

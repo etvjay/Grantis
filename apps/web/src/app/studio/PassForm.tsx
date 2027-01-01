@@ -4,10 +4,11 @@ import type { PassTerms, StudioBook, StudioPass } from "@grantis-stellar/sdk/stu
 import { usdcUnits } from "@grantis-stellar/sdk/studio";
 import { Link } from "../../routing/router";
 import { useDesk } from "../desk/Desk";
-import { DAY, byteLength, count, usdc } from "../desk/text";
+import { DAY, count, usdc } from "../desk/text";
 import { ActButton, Card, Empty, Field, Head, Note, Problem, Toggle } from "../ui/bits";
 import { PassCard } from "../ui/PassCard";
 import { BLANK } from "./examples";
+import { problemsWith } from "./problems";
 
 /** A time as the browser's date field writes it, in the visitor's own zone. */
 const toField = (time: number) => {
@@ -17,30 +18,6 @@ const toField = (time: number) => {
 };
 const fromField = (text: string) => (text ? Math.floor(new Date(text).getTime() / 1000) : 0);
 const whole = (text: string) => Math.max(0, Math.floor(Number(text) || 0));
-
-/** What's wrong with the terms, by field. The contract checks all of this again. */
-export function problemsWith(t: PassTerms, now: number): Partial<Record<keyof PassTerms, string>> {
-  const out: Partial<Record<keyof PassTerms, string>> = {};
-  const soon = (time: number) => time > now && time <= now + 60 * DAY;
-  if (!t.title.trim()) out.title = "Give it a name.";
-  else if (byteLength(t.title) > 60) out.title = "Keep it under 60 characters.";
-  if (byteLength(t.about) > 500) out.about = "Keep it under 500 characters.";
-  if (t.includes.some((line) => byteLength(line) > 80)) out.includes = "Keep each line under 80 characters.";
-  try {
-    if (usdcUnits(t.price) % 10n) out.price = "Use up to six decimals.";
-  } catch {
-    out.price = "Enter an amount, such as 10 or 2.50.";
-  }
-  if (t.days < 1 || t.days > 90) out.days = "From 1 to 90 days.";
-  if (t.startsAt && !soon(t.startsAt)) out.startsAt = "Pick a time in the next 60 days.";
-  if (t.joinBy && !soon(t.joinBy)) out.joinBy = "Pick a time in the next 60 days.";
-  else if (t.joinBy && t.startsAt && t.joinBy > t.startsAt) out.joinBy = "This has to come before it starts.";
-  if (t.minPeople && !t.joinBy) out.joinBy = "Pick the last day to join, so people know when they’ll hear.";
-  if (t.places && t.minPeople > t.places) out.minPeople = "That’s more than the places you have.";
-  if (t.shares.reduce((n, s) => n + s.percent, 0) > 100) out.shares = "The cuts add up to more than 100%.";
-  else if (t.shares.some((s) => s.percent <= 0)) out.shares = "Each cut has to be more than zero.";
-  return out;
-}
 
 export function PassForm({ book, pass }: { book: StudioBook; pass?: StudioPass }) {
   const { act, go, to, now } = useDesk();

@@ -9,7 +9,7 @@ import {
   ReceiptIcon,
 } from "@phosphor-icons/react";
 import { Link } from "../routing/router";
-import { APPROVED_RECEIPT_PATH, DECLINED_RECEIPT_PATH, ESCROW_ROUTER_URL, ORDERS } from "./content";
+import { APPROVED_RECEIPT_PATH, DECLINED_RECEIPT_PATH, ORDERS, STUDIO_CONTRACT_URL } from "./content";
 import type { DockApp } from "./Dock";
 import { DropGroup } from "./Drop";
 import { Gate } from "./Gate";
@@ -80,7 +80,7 @@ function FollowOrder({ onNavigate }: Go) {
       <div className="lg-row">
         {step === 0 ? (
           <button type="button" className="lg-btn lg-btn-gold" onClick={reveal}>
-            See what the studio did
+            See what happened
           </button>
         ) : (
           <>
@@ -127,14 +127,14 @@ function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
               {
                 to: APPROVED_RECEIPT_PATH,
                 title: "Approved receipt",
-                body: "Paid, approved, and showing its 30-day pass.",
+                body: "Paid, approved, and already used at the door.",
               },
               {
                 to: DECLINED_RECEIPT_PATH,
                 title: "Declined receipt",
                 body: "Full 10 USDC refunded and no pass issued.",
               },
-              { to: "/r", title: "Find my receipt", body: "Look one up by its order number." },
+              { to: "/r", title: "Find my receipt", body: "Look one up by its eight-letter code." },
             ]}
           />
         </>
@@ -143,17 +143,17 @@ function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
       return (
         <>
           <p className="lg-window-lead">
-            Pay 10 test USDC to @studio from a Stellar testnet wallet. Your money waits in escrow
-            until the studio decides.
+            Ask for a place at Northstar, our example studio. Your test money waits in the contract
+            until someone says yes, and comes back if nobody does.
           </p>
           <dl className="lg-facts">
             <div>
               <dt>Price</dt>
-              <dd>10 USDC (test)</dd>
+              <dd>Free to 15 USDC, in test money</dd>
             </div>
             <div>
               <dt>You need</dt>
-              <dd>A Stellar test wallet. The checkout can fill it for you</dd>
+              <dd>Nothing. The page makes you a test wallet and fills it</dd>
             </div>
             <div>
               <dt>Or pay from</dt>
@@ -161,8 +161,8 @@ function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
             </div>
           </dl>
           <div className="lg-row">
-            <Link to="/@studio" onNavigate={onNavigate} className="lg-btn lg-btn-gold">
-              Open the checkout
+            <Link to="/@northstar" onNavigate={onNavigate} className="lg-btn lg-btn-gold">
+              See the studio
             </Link>
           </div>
         </>
@@ -171,16 +171,16 @@ function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
       return (
         <>
           <p className="lg-window-lead">
-            Where a studio sees paid orders and decides. No wallet? The app makes you a
-            test one, and a second to pay it with.
+            Open a studio in a minute: a name, a pass, a link. No wallet? The app makes you a test
+            one, and a second one to buy from yourself.
           </p>
           <Gate ending="held" />
           <div className="lg-row">
-            <Link to="/app" onNavigate={onNavigate} className="lg-btn lg-btn-gold">
-              Connect a wallet
+            <Link to="/app/studio" onNavigate={onNavigate} className="lg-btn lg-btn-gold">
+              Open a studio
             </Link>
-            <Link to="/app/sample" onNavigate={onNavigate} className="lg-btn">
-              Try it with samples
+            <Link to="/app/sample/studio" onNavigate={onNavigate} className="lg-btn">
+              Look around a sample
             </Link>
           </div>
         </>
@@ -196,12 +196,12 @@ function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
             onNavigate={onNavigate}
             items={[
               { to: "/docs/quickstart", title: "Run your first order", body: "One short script, about 2 minutes." },
-              { to: "/docs/try-it", title: "Try both sides", body: "On your phone if you like, in about a minute." },
+              { to: "/docs/try-it", title: "Try both sides", body: "On your phone if you like, in about two minutes." },
               { to: "/docs/sdk", title: "SDK reference", body: "Every function, with examples you can run." },
             ]}
           />
-          <a className="lg-link" href={ESCROW_ROUTER_URL} target="_blank" rel="noreferrer">
-            Escrow contract on stellar.expert
+          <a className="lg-link" href={STUDIO_CONTRACT_URL} target="_blank" rel="noreferrer">
+            The contract on stellar.expert
             <ArrowUpRightIcon size={13} aria-hidden="true" />
           </a>
         </>
@@ -212,8 +212,8 @@ function AppBody({ id, onNavigate }: Go & { id: AppSound }) {
 const ICONS = [
   { id: "follow", label: "Follow a real order", short: "Follow", Icon: PathIcon },
   { id: "receipt", label: "Live receipts", short: "Receipts", Icon: ReceiptIcon },
-  { id: "checkout", label: "Try the checkout", short: "Checkout", Icon: CreditCardIcon },
-  { id: "studio", label: "Studio queue", short: "Studio", Icon: CheckCircleIcon },
+  { id: "checkout", label: "Ask for a place", short: "Checkout", Icon: CreditCardIcon },
+  { id: "studio", label: "Run a studio", short: "Studio", Icon: CheckCircleIcon },
   { id: "docs", label: "Docs and SDK", short: "Docs", Icon: BookOpenTextIcon },
 ] as const;
 

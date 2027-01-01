@@ -87,7 +87,7 @@ test("search finds the right section, and needs every word to match", () => {
   const index = buildSearch(pages);
   assert.equal(search(index, "refund expired")[0]?.slug !== undefined, true);
   assert.equal(search(index, "trustline")[0]?.slug.length > 0, true);
-  assert.ok(search(index, "operator who can").some((r) => r.slug === "how-it-works"));
+  assert.ok(search(index, "daily limit").some((r) => r.slug === "team" || r.slug === "how-it-works"));
   assert.ok(search(index, "getRefund").some((r) => r.slug === "sdk" && r.anchor === "getrefund"));
   assert.deepEqual(search(index, "refund zebra"), []);
 });

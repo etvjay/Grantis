@@ -2,6 +2,9 @@
 title: Escrow contract
 summary: Reference for GrantisEscrowRouter, the contract that holds payments made from Stellar wallets.
 ---
+> [!NOTE]
+> This is about **plain escrow**: hold a payment, then approve or refund it. The app runs on [the studio contract](/docs/studio-contract), which adds passes, teams, IDs and the door. Use that one unless you want the smaller thing.
+
 **Contract:** [`CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6`](https://stellar.expert/explorer/testnet/contract/CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6) on Stellar testnet
 
 **Source:** [`contracts/stellar-escrow-router/src/lib.rs`](https://github.com/etvjay/Grantis/blob/main/contracts/stellar-escrow-router/src/lib.rs), with its tests in the same file

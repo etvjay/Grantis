@@ -255,14 +255,14 @@ export function OrderPage({ id }: { id: number }) {
               <dt>Payment</dt>
               <dd>
                 {order.given ? "None" : order.status === "held" ? `${usdc(order.paid)}, held by the contract` : order.status === "approved" ? `${usdc(order.paid)}, paid out` : `${usdc(order.paid)}, returned`}
-                {order.sponsored > 0n && <small>plus {usdc(order.sponsored)} from a sponsor</small>}
+                {order.sponsored > 0n && <small>{order.status === "refunded" ? `the sponsor’s ${usdc(order.sponsored)} went back to them` : `plus ${usdc(order.sponsored)} from a sponsor`}</small>}
                 {!order.given && <small>from {shortWallet(order.payer.address)}</small>}
               </dd>
             </div>
             <div>
               <dt>Access</dt>
               <dd>
-                {order.status === "approved" ? (active ? `Until ${dayAndTime(order.expiresAt)}` : "Ended") : "None yet"}
+                {order.status === "approved" ? (active ? `Until ${dayAndTime(order.expiresAt)}` : "Ended") : order.status === "held" ? "None yet" : "None"}
                 <small>for {who}</small>
               </dd>
             </div>

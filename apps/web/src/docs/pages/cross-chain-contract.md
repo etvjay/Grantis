@@ -2,6 +2,9 @@
 title: Cross-chain escrow contract
 summary: Reference for GrantisCrossChainEscrow, the contract that holds payments made from other chains.
 ---
+> [!NOTE]
+> This is about **plain escrow**: hold a payment, then approve or refund it. The app runs on [the studio contract](/docs/studio-contract), which adds passes, teams, IDs and the door. Use that one unless you want the smaller thing.
+
 **Contract:** [`CBQ6PR75SH4SOY3U3GCS5PCAKEWZMSAPLLUAS3W2GOINJQWEKLNIOWDV`](https://stellar.expert/explorer/testnet/contract/CBQ6PR75SH4SOY3U3GCS5PCAKEWZMSAPLLUAS3W2GOINJQWEKLNIOWDV) on Stellar testnet
 
 **Source:** [`contracts/stellar-crosschain-escrow`](https://github.com/etvjay/Grantis/tree/main/contracts/stellar-crosschain-escrow), with 14 tests in `src/test.rs`

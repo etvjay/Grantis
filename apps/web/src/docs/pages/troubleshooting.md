@@ -14,10 +14,10 @@ The page couldn't reach the network, so it won't guess. It keeps trying every fe
 
 ## "Receipt not found"
 
-- Check that the whole link was copied. The part after `esc_` or `xesc_` has 64 characters.
-- For a new cross-chain payment, open the full link from the checkout, including everything after the `?`. The short link only works once the payment has landed.
+- Check that the whole link was copied. A studio order's code has eight letters and digits. On plain escrow, the part after `esc_` or `xesc_` has 64.
+- A payment from another chain gets its receipt when it lands on Stellar. Until then, use the link you were sent to after paying. It starts with `/pay/`.
 
-## The checkout says my wallet needs USDC
+## It says my wallet needs USDC
 
 Choose **Get test USDC**. It swaps a little free test XLM, with one signature. For Avalanche, Base and Ethereum, use [Circle's faucet](https://faucet.circle.com).
 
@@ -27,13 +27,23 @@ In the Varial extension, open the network list and choose **Test Net**. Then rel
 
 ## I approved, but it failed
 
-The most common reason is that the studio's wallet has never added USDC, so it can't be paid. [Your orders](/app) page offers to set it up. The order is unchanged, so approve it again afterwards.
+The most common reason is that the studio's wallet has never added USDC, so it can't be paid. [Your studio](/app/studio) offers to set it up. The order is unchanged, so approve it again afterwards.
 
 ## My order isn't in the list
 
-- The list shows orders for the wallet you've connected. Check it's the one the buyer paid.
-- It searches about the last day. For older orders, open the receipt link.
-- A cross-chain order appears once its payment has landed on Stellar.
+- The list shows orders for the wallet you've connected. Check it's the one that owns the studio.
+- Orders nobody has touched for 45 days are archived and left out. Their receipt links still work once someone uses them.
+- An order from another chain appears once its payment has landed on Stellar.
+
+## My entry code is refused
+
+- **An old code**, or "screenshot". Open the pass again and let the code refresh. If it keeps happening, your phone's clock may be wrong: turn on automatic time.
+- **Not from their phone.** Your codes moved to another device. Open the pass and choose **Use this device instead**.
+- **Can't tell whose this is.** You paid with a wallet that isn't on [an ID](/docs/your-id) yet. Create one and link it.
+
+## The camera won't open
+
+Allow the camera for this site in your browser's settings, then reload. Some in-app browsers never allow it, so open the page in Safari or Chrome. You can also paste a code under **No camera?**.
 
 ## The Collect button doesn't work
 

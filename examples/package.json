@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "first-order": "node first-order.mjs"
+    "first-order": "node first-order.mjs",
+    "first-studio": "node first-studio.mjs"
   },
   "dependencies": {
     "@grantis-stellar/sdk": "workspace:*"

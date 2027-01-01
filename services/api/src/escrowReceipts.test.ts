@@ -8,6 +8,7 @@ import {
   type EscrowOrder,
   type SignedEscrowReceipt,
 } from "@grantis-stellar/sdk/escrow";
+import { orderNumber, type StudioOrder } from "@grantis-stellar/sdk/studio";
 import { createApiServer, type ApiConfig } from "./app.js";
 import { factsToSign } from "./escrowReceipts.js";
 import { OrderStore } from "./store.js";
@@ -37,6 +38,46 @@ test("only a real USDC order that Stellar confirms gets signed", async () => {
   assert.equal(await status(`esc_${KEY}`, () => Promise.reject(new Error("offline"))), 503);
   for (const id of ["ord_1", `esc_${KEY}0`, `esc_${KEY.toUpperCase()}`, KEY, `xxesc_${KEY}`]) {
     assert.equal(await status(id, () => assert.fail("must not reach Stellar")), 400, id);
+  }
+});
+
+test("a studio's order gets a receipt under its eight-letter code", async () => {
+  const code = "NCYWFGDS";
+  const order: StudioOrder = {
+    id: orderNumber(code)!,
+    passId: 237620547,
+    version: 1,
+    terms: null,
+    studio: "GATXGA55JXHZDNQKHJAS4RVKNYPASJWNE4UIWIFFK7YBIK6HFNWEBB3O",
+    payer: { kind: "evm", address: "0xfe5c16a88c818ee84ee9ec02f247949cc024fe49", chain: null, chainKey: "base-sepolia" },
+    holder: { kind: "stellar", address: ORDER.payer },
+    paid: 100_037_000n,
+    sponsored: 0n,
+    cuts: [],
+    status: "approved",
+    reason: null,
+    given: false,
+    openedAt: 1801385000,
+    answerBy: 1801471400,
+    closedAt: 1801385478,
+    closedBy: null,
+    beginsAt: 1801385478,
+    expiresAt: 1803977478,
+    visited: 1,
+    lastVisit: 1801385500,
+  };
+  const asked: string[] = [];
+  const found = await factsToSign(`order_${code}`, async (kind, key) => (asked.push(`${kind} ${key}`), receiptFacts(order, 7)));
+  assert.deepEqual(asked, [`order ${code}`]);
+  assert.ok(found.status === 200);
+  const { facts } = found;
+  // The pass belongs to one wallet and the money came from another, so say which is which.
+  assert.deepEqual(
+    [facts.receiptId, facts.buyer, facts.paidFrom, facts.amount, facts.status, facts.resolvedAt, facts.readAt],
+    [`order_${code}`, ORDER.payer, "base-sepolia", "100037000", "approved", 1801385478, 7],
+  );
+  for (const id of ["order_ncywfgds", "order_NCYWFGD", "order_NCYWFGDU", "order_NCYW-FGDS"]) {
+    assert.equal((await factsToSign(id, () => assert.fail("must not reach Stellar"))).status, 400, id);
   }
 });
 

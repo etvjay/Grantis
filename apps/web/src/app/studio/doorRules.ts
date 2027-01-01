@@ -1,6 +1,6 @@
 /** What the door says about a code. Pure, so every answer can be tested. */
 import { verifyEntryCode, type EntryCode, type Person, type StudioOrder } from "@grantis-stellar/sdk/studio";
-import { ago, clock, count, dayAndTime, fullDay, refundText, span } from "../desk/text";
+import { ago, clock, count, dayAndTime, fullDay, refundText, span } from "../desk/text.ts";
 
 export interface Verdict {
   /** yes: let them in. ask: look twice. no: don't. */

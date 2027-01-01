@@ -5,13 +5,13 @@ time: ~3 min
 ---
 ## In short
 
-Every escrow order can have a **signed receipt**: a small file with what Stellar says about the order, signed by Grantis. Change one character and the signature stops matching.
+Every order can have a **signed receipt**: a small file with what Stellar says about the order, signed by Grantis. Change one character and the signature stops matching.
 
 It's signed twice. **Ed25519** is the kind most of the internet uses today. **ML-DSA-65** is a newer standard designed to hold up against quantum computers. Both have to be right.
 
 ## Check one in your browser
 
-1. Open any receipt, such as [this approved order](/r/esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e).
+1. Open any receipt, such as [this approved order](/r/NCYWFGDS).
 2. Choose **Check signature**. Your browser checks both signatures, then compares the receipt with the order on Stellar.
 3. Choose **Download it** to keep a copy.
 
@@ -34,6 +34,8 @@ if (receipt && order) {
   console.log(receiptMatchesOrder(receipt, order)); // true
 }
 ```
+
+For an order at a studio, ask for `order_` and its code, such as `getSignedReceipt("order_NCYWFGDS")`, and compare it with `getOrder` from [the studio SDK](/docs/studio-sdk).
 
 `verifyEscrowReceipt` works offline. Give it a file someone sent you and it never contacts us:
 

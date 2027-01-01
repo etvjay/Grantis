@@ -604,6 +604,10 @@
   overflow-wrap: anywhere;
 }
 
+.ws-ui .ws-facts a {
+  color: #dcc08a;
+}
+
 .ws-facts dd small {
   display: block;
   color: var(--gr-ink-dim);

@@ -1,8 +1,11 @@
 ---
-title: Run your first order
+title: Run an escrow order
 summary: One short script creates two test wallets, puts 10 USDC in escrow, approves it and shows you the pass.
 time: ~2 min
 ---
+> [!NOTE]
+> This is about **plain escrow**: hold a payment, then approve or refund it. The app runs on [the studio contract](/docs/studio-contract), which adds passes, teams, IDs and the door. Use that one unless you want the smaller thing.
+
 You need [Node.js](https://nodejs.org) 22 or newer. You don't need a wallet app, an account, an API key or any money.
 
 ## 1. Set up

@@ -21,7 +21,7 @@ import {
   type TeamMember,
   type Wallet,
 } from "@grantis-stellar/sdk/studio";
-import { DAY, nowSeconds } from "./text";
+import { DAY, nowSeconds } from "./text.ts";
 
 const CONTRACT = "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526";
 const account = (n: number) => Keypair.fromRawEd25519Seed(new Uint8Array(32).fill(n) as unknown as Buffer).publicKey();

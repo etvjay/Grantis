@@ -5,43 +5,40 @@ time: ~3 min
 ---
 ## Before you pay
 
-Check three things on the checkout page:
+A studio's page lists its passes. Each one says what you get, how long it lasts and who's paid. Check two things:
 
-- **Who you're paying.** The page shows the full wallet address, unless it's the official @studio. Anyone can claim a free name, so if you don't know the studio, check that address with them.
-- **The amount.** It should say 10 USDC.
-- **Which wallet you're using.** The pass goes to the wallet that pays, unless you say otherwise. Any refund does too.
+- **Who you're paying.** Anyone can claim a free name. If you don't know the studio, check the wallet address at the bottom of its page with them.
+- **Who it's for.** The pass goes to you unless you say otherwise. Any refund goes to the wallet that pays.
 
 ## After you pay
 
-You get a receipt with its own link. Keep the link: it works on any device, and you don't have to connect a wallet to read it.
-
-The receipt always answers two questions separately.
+You get a receipt with its own link, such as `/r/NCYWFGDS`. It works on any device, and nobody needs a wallet to read it. It answers two questions separately.
 
 | Payment | Access | What it means |
 |---|---|---|
-| Held in escrow | No pass yet | You've paid. The studio is deciding |
-| Paid to the studio | Active until a date | You're in |
-| Refunded | No pass was issued | The studio said no, or ran out of time |
+| Held by the contract | None yet | You've paid. The studio is deciding |
+| Paid out | Until a date | You're in |
+| Returned | None | The studio said no, ran out of time or called it off |
 
-If the receipt says **still confirming**, don't pay again. The page keeps checking by itself.
+Your pass is under [My passes](/app/me), with [the code for the door](/docs/your-id#your-entry-code).
 
 ## Pay for someone else
 
-A company can sponsor a student, or a friend can buy a gift. On the checkout, under **Who is it for?**, choose **Someone else** and enter their Stellar wallet.
+Turn on **It's for someone else** and enter their Stellar wallet. They get the pass if the studio says yes. You get the money back if it doesn't.
 
-- They get the pass if the studio approves.
-- You get the money back if it doesn't.
-- The receipt shows both wallets, and the order appears under **My passes** for each of you.
-
-Their wallet doesn't need any money in it. This works when you pay from Stellar.
+To cover part of the price for people you don't know, [sponsor some places](/docs/classes#sponsored-places).
 
 ## Getting your money back
 
-**The studio declines.** If you paid from Stellar, the money is back in your wallet straight away. If you paid from another chain, it's on its way back there. Your receipt shows a **Collect** button when it's ready, usually within a minute.
+**The studio says no.** If you paid from Stellar, it's back in your wallet straight away. If you paid from another chain, your receipt shows a **Collect** button when it's ready, usually within a minute.
 
-**The studio never answers.** After 24 hours your receipt shows **Send the refund**. Choose it, and the full amount goes back to the wallet that paid. You don't need a wallet connected, and it doesn't cost you anything.
+**The studio never answers.** After 24 hours, your receipt and your pass both offer to send the money back. One tap does it, and it costs you nothing.
 
-**You've changed your mind.** There's no way to cancel while the studio is still deciding. Ask them to decline.
+**Not enough people joined.** The same button appears as soon as the last day to join has passed.
+
+**The studio cancels after saying yes.** You get the full amount back, from the studio's own wallet.
+
+**You've changed your mind.** There's no way to cancel while the studio is deciding. Ask them to say no.
 
 > [!NOTE]
 > A refund can only go to the wallet that paid. Nobody can redirect it, including the person who presses the button.

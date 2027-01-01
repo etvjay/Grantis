@@ -1596,3 +1596,74 @@ html.lg-locked {
     animation-delay: 0s !important;
   }
 }
+
+/* ---------------------------------------------------------------- inside the app */
+.lg-aside {
+  max-width: 64ch;
+  margin: clamp(26px, 4vh, 44px) 0 0;
+  color: var(--lg-soft);
+  font: 400 16.5px/1.6 var(--gr-sans);
+  text-wrap: pretty;
+}
+
+.lg-root .lg-aside a {
+  color: #dcc08a;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.lg-inside {
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+  margin-top: clamp(26px, 4vh, 44px);
+}
+
+.lg-inside .lg-seg {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lg-inside-shot {
+  position: relative;
+  width: min(100%, 1080px);
+  aspect-ratio: 1920 / 1200;
+  border-radius: clamp(14px, 2vw, 26px);
+  overflow: hidden;
+  background: #0d0c0a;
+  box-shadow: 0 0 0 1px rgba(232, 210, 173, 0.22), 0 50px 100px -40px #000;
+}
+
+.lg-inside-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.lg-inside-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px 32px;
+  width: min(100%, 1080px);
+}
+
+.lg-inside-copy > div {
+  flex: 1 1 320px;
+}
+
+.lg-inside-copy h3 {
+  margin: 0;
+  font: 400 clamp(1.45rem, 2.2vw, 1.85rem) / 1.2 var(--gr-serif);
+  color: var(--gr-display-ink);
+  text-wrap: balance;
+}
+
+.lg-inside-copy p {
+  max-width: 62ch;
+  margin: 8px 0 0;
+  color: var(--lg-soft);
+  font: 400 15.5px/1.55 var(--gr-sans);
+}

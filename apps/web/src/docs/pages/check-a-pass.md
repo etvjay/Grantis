@@ -3,6 +3,9 @@ title: Check who's allowed in
 summary: Ask the contract one question before you open the door, and handle the answer safely.
 time: ~5 min
 ---
+> [!NOTE]
+> This is about **plain escrow**: hold a payment, then approve or refund it. The app runs on [the studio contract](/docs/studio-contract), which adds passes, teams, IDs and the door. Use that one unless you want the smaller thing.
+
 A pass belongs to a wallet. So letting someone in takes two steps: make sure they control the wallet, then ask whether that wallet has a pass.
 
 ## 1. Know whose wallet it is

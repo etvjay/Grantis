@@ -1,6 +1,6 @@
 /** What the studio's numbers add up to. Pure, so it can be tested. */
 import type { StudioBook, StudioOrder, TeamMember } from "@grantis-stellar/sdk/studio";
-import { DAY, isActive } from "./text";
+import { DAY, isActive } from "./text.ts";
 
 export const total = (order: StudioOrder) => order.paid + order.sponsored;
 export const toTeam = (order: StudioOrder) =>

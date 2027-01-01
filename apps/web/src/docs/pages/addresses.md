@@ -2,7 +2,7 @@
 title: Networks and addresses
 summary: Every contract Grantis uses, on which network, and what each one is for.
 ---
-All of these are test networks. There is no Grantis contract on any main network. Addresses checked on December 31, 2026.
+All of these are test networks. There is no Grantis contract on any main network. Addresses checked on January 1, 2027.
 
 ## Stellar testnet
 
@@ -13,7 +13,13 @@ All of these are test networks. There is no Grantis contract on any main network
 | Explorer | [stellar.expert](https://stellar.expert/explorer/testnet) |
 | Free test XLM | [Stellar's Friendbot](https://developers.stellar.org/docs/learn/fundamentals/networks#friendbot) |
 
-### Escrow
+### Studios
+
+| Contract | What it does | Address |
+|---|---|---|
+| [GrantisStudio](/docs/studio-contract) | Everything in the app: studios, passes, orders, teams, IDs and the door | [`CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO`](https://stellar.expert/explorer/testnet/contract/CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO) |
+
+### Plain escrow
 
 | Contract | Holds payments from | Address |
 |---|---|---|
@@ -30,7 +36,8 @@ All of these are test networks. There is no Grantis contract on any main network
 
 | Wallet | Address |
 |---|---|
-| The official @studio | `GDSDPL5YMTERBMFQIPU5RO77N3A4TYAKUSW75WX4GVUXHQ4TZEKHRHMW` |
+| [@northstar](/@northstar), our example studio | `GATXGA55JXHZDNQKHJAS4RVKNYPASJWNE4UIWIFFK7YBIK6HFNWEBB3O` |
+| The studio in the plain escrow examples | `GDSDPL5YMTERBMFQIPU5RO77N3A4TYAKUSW75WX4GVUXHQ4TZEKHRHMW` |
 | The operator of GrantisEscrowRouter | `GARWEYGOAWKEUAWSNCPO4ZQXFBDUZO2232HNHLSIRGSBM6LPCQDFYSBR` |
 
 ### USDC
@@ -65,7 +72,7 @@ These belong to Circle, not to us. [Circle publishes them](https://developers.ci
 
 ## Everything else
 
-Contracts from [the experiments](/docs/experiments) and earlier versions. Checkout doesn't use them.
+Contracts from [the experiments](/docs/experiments) and earlier versions. The app doesn't use them.
 
 | Contract | Network | Address |
 |---|---|---|
