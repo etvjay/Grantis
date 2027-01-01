@@ -20,7 +20,7 @@ Last updated January 1, 2027.
 | Refunds after 24 hours of silence | Tested in the contract's code. We haven't waited out a real day |
 | Pay from another chain with one signature and no gas | [Base Sepolia](/r/85RAV97Z), [Avalanche Fuji](/r/MAEABKXV), [Ethereum Sepolia](/r/VCGS1RK7) |
 | No gas for buyers | [A buyer with no XLM to spare](https://stellar.expert/explorer/testnet/tx/e8dc50ce79731569410cb63dc8b9b25da929437643d5549a16ad15f2007507a8) paid, and [a refund](https://sepolia.basescan.org/tx/0x23d114f0f9c1f6a53dc192dab119cb1c5f70bf4e343167505b69d81aa61c8f0d) was delivered for them |
-| Signed receipts | [Check one yourself](/docs/signed-receipts#check-one-in-your-browser) |
+| Signed receipts | Check one [in your browser](/docs/signed-receipts#check-one-in-your-browser), or [have Stellar check it](/docs/signed-receipts#have-stellar-check-it) |
 
 ## New, so use it with care
 

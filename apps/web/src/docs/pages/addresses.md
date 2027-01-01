@@ -23,6 +23,12 @@ All of these are test networks. There is no Grantis contract on any main network
 | GrantisTill on Avalanche Fuji | Takes a payment its buyer signed | [`0x98a14b0841AE24546b36E42F95242Ee2b92622d2`](https://testnet.snowtrace.io/address/0x98a14b0841AE24546b36E42F95242Ee2b92622d2) |
 | GrantisTill on Ethereum Sepolia | Takes a payment its buyer signed | [`0x71E0B792C3b64C63cF10856aC14AFeFaDf2A831A`](https://sepolia.etherscan.io/address/0x71E0B792C3b64C63cF10856aC14AFeFaDf2A831A) |
 
+### Receipts
+
+| Contract | What it does | Address |
+|---|---|---|
+| [GrantisPqAttestor](/docs/signed-receipts#have-stellar-check-it) | Checks a receipt's two signatures on Stellar, one of them quantum-resistant | [`CAEPHGAX3BFX37TU4YHUEXAXBDF5MKVPU72SYWEDJJNHDPHXRFQNV5XB`](https://stellar.expert/explorer/testnet/contract/CAEPHGAX3BFX37TU4YHUEXAXBDF5MKVPU72SYWEDJJNHDPHXRFQNV5XB) |
+
 ### Plain escrow
 
 | Contract | Holds payments from | Address |
@@ -81,7 +87,6 @@ Contracts from [the experiments](/docs/experiments) and earlier versions. The ap
 | Contract | Network | Address |
 |---|---|---|
 | GrantisMultiChainRouter | Stellar testnet | `CCRFM5ENUV5EB4G6JYHRUTZHCGF4T5T5QOJIPCA3KM3L3HBFNROYKNIO` |
-| GrantisPqAttestor | Stellar testnet | `CAEPHGAX3BFX37TU4YHUEXAXBDF5MKVPU72SYWEDJJNHDPHXRFQNV5XB` |
 | GrantisSponsoredSeatZk | Stellar testnet | `CCTS7WHONUCALO4LAWPFJJPXTK5QUQYZD3FH2PPA3DBMNHMMIGKQ53LG` |
 | GrantisSponsoredSeat | Stellar testnet | `CDUGUE2KBMY55656WJOT4RFEH3ZCSWQI3YNNDI4J7NUMQZBNILM3P4QO` |
 | GrantisSponsoredCohort | Stellar testnet | `CCJOVJ2NRUHDYDNKLCQGCRXKSJW4UIM2XYEXZ2P7GU4JTVHU7XC6BYTY` |

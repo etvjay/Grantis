@@ -221,7 +221,8 @@ export class SorobanContract {
     this.id = options.contractId ?? defaultId;
     this.passphrase = options.networkPassphrase ?? Networks.TESTNET;
     this.rpcUrl = options.rpcUrl ?? "https://soroban-testnet.stellar.org";
-    this.server = new rpc.Server(this.rpcUrl);
+    // Plain HTTP is only ever fine for a network running on this machine.
+    this.server = new rpc.Server(this.rpcUrl, { allowHttp: /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(this.rpcUrl) });
     this.signer = options.signer;
     this.feeSponsor = options.feeSponsor;
   }

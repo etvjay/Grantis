@@ -15,6 +15,14 @@ It's signed twice. **Ed25519** is the kind most of the internet uses today. **ML
 2. Choose **Check signature**. Your browser checks both signatures, then compares the receipt with the order on Stellar.
 3. Choose **Download it** to keep a copy.
 
+## Have Stellar check it
+
+On the same receipt, choose **Check on Stellar**. This time our code doesn't decide. A contract on Stellar, `GrantisPqAttestor`, checks both signatures with the functions built into the network. The ML-DSA one arrived with Protocol 30 in November 2026.
+
+Then choose **Try a changed copy**. It sends the same receipt with a different amount, and Stellar refuses it.
+
+Both are free dry runs. They need no wallet and record nothing. The contract says the signatures are good, and this page checks the keys are [ours](#the-keys-to-trust).
+
 ## Check one in code
 
 ```ts run=signedReceipt

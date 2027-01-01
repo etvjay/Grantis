@@ -675,6 +675,10 @@
   margin-top: 14px;
 }
 
+.gr-sign .gr-sign-say {
+  margin-top: 12px;
+}
+
 .gr-sign-acts {
   display: flex;
   flex-wrap: wrap;

@@ -15,10 +15,7 @@ Earlier versions did these in separate contracts, where only a single Grantis ke
 | Workshops that run or refund | [Classes that need enough people](/docs/classes#classes-that-need-enough-people) |
 | A seat paid for by two people | [Sponsored places](/docs/classes#sponsored-places) |
 | Receipts quantum computers can't forge | [Signed receipts](/docs/signed-receipts), on every order |
-
-## Checking a quantum-resistant signature on Stellar
-
-Every [signed receipt](/docs/signed-receipts) carries a signature designed to resist quantum computers, and your browser checks it. Checking it on Stellar itself is still an experiment, in the `GrantisPqAttestor` contract. It confirms a signature is good, but not that the key belongs to Grantis, so a record there proves nothing on its own. [See the test transaction](https://stellar.expert/explorer/testnet/tx/9ea2ffe93c15844f28e635ea2a5ad95015b724b84d0e15571607e3caf3aec1eb).
+| Checking a quantum-resistant signature on Stellar | [**Check on Stellar**](/docs/signed-receipts#have-stellar-check-it), on every receipt. Its first [recorded check](https://stellar.expert/explorer/testnet/tx/9ea2ffe93c15844f28e635ea2a5ad95015b724b84d0e15571607e3caf3aec1eb) is still there |
 
 ## Proving you qualify without saying who you are
 
