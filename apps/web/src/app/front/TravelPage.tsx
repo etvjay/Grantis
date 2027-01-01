@@ -3,6 +3,7 @@ import { SOURCE_CHAINS, orderCode, type SourceChain } from "@grantis-stellar/sdk
 import { navigateTo } from "../../routing/router";
 import { courierClient } from "../desk/courier";
 import { reader } from "../desk/client";
+import { openForBuyer } from "../desk/gasless";
 import { CopyButton } from "../ui/bits";
 import { forgetTravel } from "./travels";
 
@@ -20,7 +21,15 @@ export function TravelPage({ chain, hash }: { chain: SourceChain; hash: string }
     const step = async () => {
       let wait = 4_000;
       try {
-        const transfer = await reader.getTransfer(chain, hash);
+        const found = await openForBuyer(chain, hash);
+        if (!live) return;
+        if (found?.order) {
+          forgetTravel(hash);
+          navigateTo(`/r/${found.order}`, true);
+          return;
+        }
+        // If our server can't, this page does it with a throwaway test account.
+        const transfer = found ? ({ state: "waiting" } as const) : await reader.getTransfer(chain, hash);
         if (!live) return;
         if (transfer.state === "ready") {
           setStage("arriving");

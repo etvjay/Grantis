@@ -17,13 +17,23 @@ import {
   type xdr,
 } from "@stellar/stellar-sdk";
 import { SOURCE_CHAINS } from "@grantis-stellar/sdk/escrow";
-import { STUDIO_CONTRACT_ID, orderCode, type StudioOrder } from "@grantis-stellar/sdk/studio";
-import { encodeFunctionData, parseAbi, type Hex } from "viem";
-import { checkRefund, createGasStation, readSponsorable } from "./gasless.js";
+import {
+  STUDIO_CONTRACT_ID,
+  TILLS,
+  orderCode,
+  paymentNonce,
+  paymentToSign,
+  prepareSignedPayment,
+  type SignedPayment,
+  type StudioOrder,
+  type StudioPass,
+} from "@grantis-stellar/sdk/studio";
+import { decodeFunctionData, encodeFunctionData, parseAbi, type Hex } from "viem";
+import type { Carrier } from "./carrier.js";
+import { checkRefund, createGasStation, readPayment, readSponsorable, whyNot } from "./gasless.js";
 import { OrderStore } from "./store.js";
 
 const SERVER = Keypair.random();
-const SERVER_EVM = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"; // a well-known test key
 const SERVER_ADDRESS = "0x70997970c51812dc3a010c7d01b50e0d17dc79c8";
 const BUYER = "0x393cdf35ad383f30fafb4de530b796df6cf570db";
 const maya = Keypair.random();
@@ -64,6 +74,17 @@ const ORDER = {
   paid: 150_075_000n,
   payer: { kind: "evm", address: BUYER, chainKey: "avalanche-fuji", chain: SOURCE_CHAINS["avalanche-fuji"] },
 } as StudioOrder;
+
+const carrier = (own: Partial<Carrier> = {}): Carrier => ({
+  address: SERVER_ADDRESS,
+  estimate: async () => 200_000n,
+  send: async () => "0xfeed",
+  check: async () => "landed",
+  covers: async () => ["avalanche-fuji"],
+  ...own,
+});
+const unexpected = () => assert.fail("not expected here");
+const NOTHING = { getPass: unexpected, getTransfer: unexpected, open: unexpected };
 
 test("only a buyer's own signed call to the studio contract is paid for", () => {
   const ok = readSponsorable(signed());
@@ -140,14 +161,14 @@ test("refunds are delivered once, and never when something doesn't match", async
     const data = encodeFunctionData({ abi: parseAbi(["function receiveMessage(bytes message, bytes attestation) returns (bool)"]), args: [message, "0xabcd"] });
     const gas = createGasStation({
       store,
-      evmKey: SERVER_EVM,
+      carrier: carrier({ send: async (chain) => (deliveries.push(chain), "0xfeed") }),
       studio: {
+        ...NOTHING,
         getOrder: async () => order,
         getTransactions: async () => ({ refund: "ff".repeat(32), visits: [] }),
         getRefund: async () => (state === "ready" ? { state, collect: { chainId: 1, to: "0x0", data } } : { state }) as never,
         listRefunds: async () => [ORDER.id],
       },
-      send: async (chain) => (deliveries.push(chain), "0xfeed"),
     });
     return { gas, deliveries, become: (next: typeof state) => (state = next) };
   };
@@ -182,5 +203,146 @@ test("the gas money has a limit for each wallet and for everyone", () => {
   assert.equal(use("a", 0), false, "three uses is the most");
   assert.equal(use("b", 101), false);
   assert.equal(use("b", 100), true);
+  store.close();
+});
+
+const PASS = {
+  id: 237_620_547,
+  version: 1,
+  onSale: true,
+  taken: 0,
+  terms: { price: "10", places: 2, joinBy: 0, startsAt: 0, days: 30 },
+} as StudioPass;
+const SIGNATURE = `0x${"11".repeat(64)}1b`;
+const payment = (own: Partial<SignedPayment> = {}): SignedPayment => ({
+  ...prepareSignedPayment({ chain: "avalanche-fuji", buyer: BUYER, pass: PASS }),
+  ...own,
+});
+
+function till(own: Partial<Carrier> = {}, pass: StudioPass | null = PASS) {
+  const store = new OrderStore(":memory:");
+  const sent: { chain: string; to: string; data: Hex }[] = [];
+  const gas = createGasStation({
+    store,
+    stellarSecret: SERVER.secret(),
+    studio: {
+      getOrder: unexpected,
+      getTransactions: unexpected,
+      getRefund: unexpected,
+      listRefunds: async () => [],
+      getPass: async () => pass,
+      getTransfer: async (_, hash) => (hash.endsWith("00") ? { state: "waiting" } : { state: "ready", message: "0x", attestation: "0x" }),
+      open: async () => ({ orderId: ORDER.id, txHash: null }),
+    },
+    carrier: carrier({
+      send: async (chain, call, _, record) => {
+        const hash: Hex = `0x${String(sent.length + 1).repeat(64).slice(0, 64)}`;
+        await record?.(hash);
+        sent.push({ chain, ...call });
+        return hash;
+      },
+      ...own,
+    }),
+  });
+  return { gas, sent, store };
+}
+
+test("a signed payment is sent exactly as it was signed", async () => {
+  const { gas, sent } = till();
+  const p = payment();
+  const answer = await gas.pay({ payment: p, signature: SIGNATURE });
+  assert.deepEqual(answer, { status: 200, body: { state: "sent", txHash: `0x${"1".repeat(64)}` } });
+  assert.equal(sent[0].to, TILLS["avalanche-fuji"]);
+  const abi = parseAbi([
+    "struct Payment { address buyer; uint256 amount; bytes32 studio; uint32 passId; uint32 terms; bytes32 holder; uint256 maxFee; uint32 finality; uint256 validBefore; bytes32 salt; }",
+    "function pay(Payment p, bytes signature) returns (bytes32 nonce)",
+  ]);
+  const [asked, signature] = decodeFunctionData({ abi, data: sent[0].data }).args;
+  assert.equal(asked.buyer.toLowerCase(), BUYER, "the buyer, who any refund goes to");
+  assert.deepEqual([asked.amount, asked.maxFee, asked.passId, asked.terms, signature], [10_005_000n, 5_000n, PASS.id, 1, SIGNATURE]);
+  // What the wallet shows its owner.
+  const { message, domain } = paymentToSign(p);
+  assert.deepEqual([message.from, message.to, message.value, domain.chainId], [p.buyer, TILLS["avalanche-fuji"], "10005000", 43113]);
+  assert.equal(message.nonce, paymentNonce(p));
+});
+
+test("the same payment is never sent twice, however often it's asked for", async () => {
+  const { gas, sent } = till();
+  const p = payment();
+  const answers = [];
+  for (let i = 0; i < 3; i++) answers.push(await gas.pay({ payment: p, signature: SIGNATURE }));
+  assert.equal(sent.length, 1);
+  assert.deepEqual(answers[2], answers[0]);
+
+  // Changing anything makes it a different payment, which the buyer hasn't signed.
+  for (const change of [{ passId: 1 }, { terms: 2 }, { maxFee: "1" }, { finality: 2000 }, { holder: maya.publicKey() }, { studio: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA" }, { salt: `0x${"22".repeat(32)}` as Hex }]) {
+    assert.notEqual(paymentNonce({ ...p, ...change }), paymentNonce(p), JSON.stringify(change));
+  }
+});
+
+test("it only says nothing was sent when that's certain", async () => {
+  const before = till({ send: async () => Promise.reject(new Error("no connection")) });
+  assert.deepEqual(await before.gas.pay({ payment: payment(), signature: SIGNATURE }), { status: 503, error: "could_not_send", sent: false });
+
+  // On record, then the connection dropped. It may have gone.
+  const p = payment();
+  let known: "missing" | "landed" = "missing";
+  let works = true;
+  const during = till({
+    send: async (_, __, ___, record) => (await record?.("0xabc"), Promise.reject(new Error("timeout"))),
+    check: async () => known,
+    estimate: async () => (works ? 1n : Promise.reject(new Error("authorization is used"))),
+  });
+  assert.deepEqual(await during.gas.pay({ payment: p, signature: SIGNATURE }), { status: 503, error: "could_not_tell" });
+  works = false;
+  assert.deepEqual(await during.gas.pay({ payment: p, signature: SIGNATURE }), { status: 503, error: "could_not_tell" });
+  known = "landed";
+  assert.deepEqual(await during.gas.pay({ payment: p, signature: SIGNATURE }), { status: 200, body: { state: "sent", txHash: "0xabc" } });
+
+  // It never arrived, and its signature has run out. It can't arrive now.
+  const old = payment({ validBefore: Math.floor(Date.now() / 1000) - 120 });
+  const late = till({ check: async () => "missing" });
+  late.store.saveTravel({ chain: old.chain, nonce: paymentNonce(old), txHash: "0xdef" });
+  assert.deepEqual(await late.gas.pay({ payment: old, signature: SIGNATURE }), { status: 422, error: "expired", sent: false });
+});
+
+test("no gas is spent on a payment that would only bounce", async () => {
+  const why = async (p: SignedPayment, pass: StudioPass | null = PASS, own: Partial<Carrier> = {}) => {
+    const t = till(own, pass);
+    const answer = await t.gas.pay({ payment: p, signature: SIGNATURE });
+    assert.equal(t.sent.length, 0);
+    assert.ok(answer.status !== 200 && answer.sent === false);
+    return answer.error;
+  };
+  assert.equal(await why(payment(), null), "no_such_pass");
+  assert.equal(await why(payment(), { ...PASS, onSale: false }), "not_on_sale");
+  assert.equal(await why(payment(), { ...PASS, version: 2 }), "pass_changed");
+  assert.equal(await why(payment(), { ...PASS, taken: 2 }), "sold_out");
+  assert.equal(await why(payment({ amount: "9005000" })), "wrong_amount");
+  assert.equal(await why(payment({ maxFee: "5000000" })), "wrong_amount");
+  assert.equal(await why(payment({ validBefore: 1_000 })), "expired");
+  assert.equal(await why(payment({ studio: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA" })), "another_contract");
+  assert.equal(await why(payment(), PASS, { estimate: async () => Promise.reject(new Error("invalid signature")) }), "would_fail");
+  assert.equal(whyNot(payment(), { ...PASS, terms: { ...PASS.terms, joinBy: 5 } }, 6), "closed");
+  for (const junk of [null, {}, { ...payment(), chain: "toString" }, { ...payment(), buyer: "0x1" }, { ...payment(), passId: -1 }, { ...payment(), holder: "x" }, { ...payment(), amount: "1e9" }]) {
+    assert.equal(readPayment(junk), null);
+  }
+  const t = till();
+  assert.deepEqual(await t.gas.pay({ payment: payment(), signature: "0x12" }), { status: 400, error: "not_a_payment", sent: false });
+  let last;
+  for (let i = 0; i < 12; i++) last = await t.gas.pay({ payment: payment(), signature: SIGNATURE });
+  assert.deepEqual(last, { status: 429, error: "daily_limit", sent: false });
+  assert.equal(t.sent.length, 10);
+});
+
+test("a payment becomes an order even if its buyer closes the page", async () => {
+  const { gas, store } = till();
+  assert.deepEqual(await gas.open({ chain: "avalanche-fuji", txHash: `0x${"0".repeat(64)}` }), { status: 200, body: { state: "waiting" } });
+  assert.deepEqual(await gas.open({ chain: "nope", txHash: "0x1" }), { status: 400, error: "not_a_payment" });
+  await gas.pay({ payment: payment(), signature: SIGNATURE });
+  assert.equal(store.listTravels().length, 1);
+  assert.equal((await gas.sweep()).opened, 1);
+  assert.equal(store.listTravels().length, 0);
+  assert.deepEqual(await gas.open({ chain: "avalanche-fuji", txHash: `0x${"1".repeat(64)}` }), { status: 200, body: { state: "opened", order: orderCode(ORDER.id) } });
   store.close();
 });

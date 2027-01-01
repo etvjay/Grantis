@@ -73,9 +73,9 @@ export type SentPayment =
  * may not have gone, so send the very same one again. It can only ever be taken once.
  */
 export async function paySigned(payment: SignedPayment, signature: Hex, options: ApiOptions = {}): Promise<SentPayment> {
-  const { ok, body } = await post("/v1/gasless/pay", { payment, signature }, options);
-  if (ok) return body as unknown as SentPayment;
-  if (body.sent === false) return { state: "refused", why: String(body.error) };
+  const answer = await post("/v1/gasless/pay", { payment, signature }, options).catch(() => null);
+  if (answer?.ok) return answer.body as unknown as SentPayment;
+  if (answer?.body.sent === false) return { state: "refused", why: String(answer.body.error) };
   throw new Error("We couldn't tell whether that went through. Try again, and you won't be charged twice.");
 }
 

@@ -30,7 +30,7 @@ export function problemText(error: unknown): string {
   }
   const text = error instanceof Error ? error.message : String(error);
   if (isWalletCancellationError(error)) return "You closed the wallet without signing, so nothing happened.";
-  if (/failed to fetch|network|load failed|timeout/i.test(text)) return "Couldn’t reach Stellar. Nothing was sent. Try again in a moment.";
+  if (/failed to fetch|network ?error|network request|load failed|timeout/i.test(text)) return "Couldn’t reach Stellar. Nothing was sent. Try again in a moment.";
   if (/Account not found|AccountMissing|doesn't exist yet/i.test(text)) {
     return "This wallet is empty. Get free test XLM from Stellar’s Friendbot first.";
   }

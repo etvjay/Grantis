@@ -1,20 +1,21 @@
 import { useEffect, useState } from "react";
 import { StrKey } from "@stellar/stellar-sdk";
 import { ArrowLeftIcon, CheckIcon } from "@phosphor-icons/react";
-import { SOURCE_CHAINS, orderCode, priceFor, type SourceChain, type StudioPass } from "@grantis-stellar/sdk/studio";
+import { burnAmounts } from "@grantis-stellar/sdk/escrow";
+import { SOURCE_CHAINS, orderCode, paymentToSign, prepareSignedPayment, priceFor, type SourceChain, type StudioPass } from "@grantis-stellar/sdk/studio";
 import { TestMoney } from "../../components/TestMoney";
 import { Segmented } from "../../landing/Segmented";
 import { play } from "../../landing/sound";
 import { Link } from "../../routing/router";
-import { readUsdcBalance, sendEvmCall, waitForEvmReceipt } from "../../wallets/evmWallet";
+import { readUsdcBalance, sendEvmCall, signEvmPayment, waitForEvmReceipt } from "../../wallets/evmWallet";
 import { problemText, reader } from "../desk/client";
-import { useGasCover } from "../desk/gasless";
+import { sendForBuyer, useGasCover } from "../desk/gasless";
 import { useDesk } from "../desk/Desk";
 import { closedBecause, condition, count, isActive, money, passFromSlug, placesLeft, priceText, promise, shortWallet, usdc } from "../desk/text";
 import { ActButton, Field, Problem, Sheet, Toggle } from "../ui/bits";
 import { PassArt } from "../ui/PassArt";
 import { NoFront, Quiet } from "./StudioPage";
-import { rememberTravel } from "./travels";
+import { keepUnsure, rememberTravel, unsurePayment, type Unsure } from "./travels";
 import { useFront } from "./useFront";
 
 type Rail = "stellar" | "chain";
@@ -64,6 +65,8 @@ function Pay({ pass, handle, studio, onChanged }: { pass: StudioPass; handle: st
   const [help, setHelp] = useState(false);
   const [topping, setTopping] = useState(() => wallets.stellar?.kind === "test" && Number(pass.terms.price) > 0);
   const [again, setAgain] = useState(false);
+  /** We couldn't cover the gas, so the buyer's wallet pays it. */
+  const [ownGas, setOwnGas] = useState(false);
   const covered = useGasCover();
   const [step, setStep] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -92,6 +95,37 @@ function Pay({ pass, handle, studio, onChanged }: { pass: StudioPass; handle: st
     if (done) go(`/r/${orderCode(done.orderId)}`);
   };
 
+  const coversChain = covered.payments.includes(chain) && !ownGas;
+
+  /** One signature, and we send it. */
+  const payBySigning = async (buyer: string) => {
+    const name = SOURCE_CHAINS[chain].name;
+    const send = async (signed: Unsure) => {
+      keepUnsure(signed);
+      const answer = await sendForBuyer(signed.payment, signed.signature);
+      keepUnsure(null);
+      return { answer, chain: signed.payment.chain };
+    };
+    // If we never heard back about the last one, ask about that before signing another.
+    const last = unsurePayment(buyer, pass.id);
+    if (last) setStep("Checking on your last payment…");
+    let sent = last && (await send(last));
+    if (sent?.answer.state !== "sent") {
+      const payment = prepareSignedPayment({ chain, buyer, pass, holder });
+      setStep("Sign in your wallet. It’s free, and nothing moves until you do…");
+      const signature = await signEvmPayment(buyer, chain, paymentToSign(payment));
+      setStep(`Sending it on ${name} for you…`);
+      sent = await send({ payment, signature });
+    }
+    if (sent.answer.state === "sent") return { chain: sent.chain, hash: sent.answer.txHash };
+    if (["daily_limit", "gasless_off", "could_not_send"].includes(sent.answer.why)) {
+      setOwnGas(true);
+      throw new Error(`We can’t cover the fee on ${name} right now, and nothing has left your wallet. Press Pay again to cover it yourself.`);
+    }
+    onChanged();
+    throw new Error("That couldn’t go through, and nothing has left your wallet. The studio may have just changed this pass, so have another look.");
+  };
+
   const payChain = async () => {
     if (!evm) return;
     setProblem(null);
@@ -102,6 +136,13 @@ function Pay({ pass, handle, studio, onChanged }: { pass: StudioPass; handle: st
       const balance = await readUsdcBalance(evm as `0x${string}`, chain);
       if (balance < payment.total) {
         throw new Error(`This wallet has ${Number(balance) / 1e6} test USDC on ${name}, and this needs ${Number(payment.total) / 1e6}. Get some free at faucet.circle.com.`);
+      }
+      if (coversChain) {
+        const paid = await payBySigning(evm);
+        rememberTravel({ ...paid, title: pass.terms.title });
+        play("checkout");
+        go(`/pay/${paid.chain}/${paid.hash}`);
+        return;
       }
       setStep("Step 1 of 2: allow the amount in your wallet…");
       const allowed = await sendEvmCall(evm as `0x${string}`, chain, payment.approve);
@@ -287,7 +328,12 @@ function Pay({ pass, handle, studio, onChanged }: { pass: StudioPass; handle: st
         <li>{free ? "If it’s a yes, your pass starts." : "Yes: they’re paid and your pass starts. No, or no answer: you get it all back."}</li>
       </ol>
       {rail === "stellar" && covered.stellar && <p className="ws-dim">We pay the network fee. You pay {free ? "nothing" : `${usdc(pays)} and nothing else`}.</p>}
-      {rail === "chain" && covered.refunds && (
+      {rail === "chain" && coversChain && (
+        <p className="ws-dim">
+          You sign once, and we pay the network fee. Your wallet will show {Number(burnAmounts(pass.terms.price).total) / 1e6} USDC, because Circle can take a tiny fee for moving it.
+        </p>
+      )}
+      {rail === "chain" && !coversChain && covered.refunds && (
         <p className="ws-dim">Your wallet pays a small network fee on {SOURCE_CHAINS[chain].name}. If the money comes back, we pay that one.</p>
       )}
     </div>

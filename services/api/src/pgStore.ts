@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import type { GrantStatus, PaymentStatus } from "@grantis-stellar/protocol";
-import type { CreateOrderInput, GasUse, ListOrdersFilter, OrderRecord } from "./store.js";
+import type { CreateOrderInput, GasUse, ListOrdersFilter, OrderRecord, Travel } from "./store.js";
 
 /**
  * PostgreSQL / Neon OrderStore backed by migrations/001_init.sql + 002_cursors_and_auth.sql.
@@ -173,6 +173,36 @@ export class PgOrderStore {
   /** Yesterday's limits don't matter, so there's no reason to keep who used what. */
   async forgetGas(): Promise<void> {
     await this.pool.query("DELETE FROM gas_use WHERE day < (NOW() AT TIME ZONE 'utc')::date - 30");
+    await this.pool.query("DELETE FROM gas_travel WHERE created_at < NOW() - INTERVAL '30 days'");
+  }
+
+  async getTravel(chain: string, nonce: string): Promise<string | null> {
+    const res = await this.pool.query<{ tx_hash: string }>(
+      "SELECT tx_hash FROM gas_travel WHERE chain = $1 AND nonce = $2",
+      [chain, nonce]
+    );
+    return res.rows[0]?.tx_hash ?? null;
+  }
+
+  async saveTravel({ chain, nonce, txHash }: Travel): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO gas_travel (chain, nonce, tx_hash) VALUES ($1, $2, $3)
+       ON CONFLICT (chain, nonce) DO UPDATE SET tx_hash = EXCLUDED.tx_hash, created_at = NOW()`,
+      [chain, nonce, txHash]
+    );
+  }
+
+  /** Recent payments that haven't become orders yet, oldest first. */
+  async listTravels(): Promise<Travel[]> {
+    const res = await this.pool.query<{ chain: string; nonce: string; tx_hash: string }>(
+      `SELECT chain, nonce, tx_hash FROM gas_travel
+       WHERE order_code IS NULL AND created_at > NOW() - INTERVAL '2 days' ORDER BY created_at LIMIT 20`
+    );
+    return res.rows.map((r) => ({ chain: r.chain, nonce: r.nonce, txHash: r.tx_hash }));
+  }
+
+  async endTravel(chain: string, txHash: string, order: string): Promise<void> {
+    await this.pool.query("UPDATE gas_travel SET order_code = $3 WHERE chain = $1 AND tx_hash = $2", [chain, txHash, order]);
   }
 
   async getCursor(name: string): Promise<{ cursorVal: string | null; ledgerSeq: number | null }> {
