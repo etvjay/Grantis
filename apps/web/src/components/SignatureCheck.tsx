@@ -10,7 +10,7 @@ import {
 import { play } from "../landing/sound";
 import { Link } from "../routing/router";
 import { orderNumber } from "@grantis-stellar/sdk/studio";
-import { reader } from "../app/desk/client";
+import { findOrder } from "../app/desk/client";
 import { crossChainEscrow, escrow } from "../wallets/escrowClient";
 
 type Result =
@@ -23,7 +23,7 @@ async function checkOnce(receiptId: string) {
   const [receipt, order] = await Promise.all([
     getSignedReceipt(receiptId),
     prefix === "order"
-      ? reader.getOrder(orderNumber(key) ?? 0)
+      ? findOrder(orderNumber(key) ?? 0).then((found) => found?.order ?? null)
       : prefix === "xesc"
         ? crossChainEscrow.getOrder(key)
         : escrow.getOrder(key),

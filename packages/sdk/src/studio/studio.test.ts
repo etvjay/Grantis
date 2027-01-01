@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { StrKey } from "@stellar/stellar-sdk";
 import { inTurn, isBusy } from "../escrow/soroban.js";
+import { privateKeyToAccount } from "viem/accounts";
+import { decodeFunctionData, parseAbi, verifyTypedData } from "viem";
 import { readBurn } from "../escrow/circle.js";
-import { deliverRefund, grantisPaysFees } from "./gasless.js";
+import { paymentNonce, paymentToSign, prepareSignedPayment, sendSignedPayment } from "./till.js";
+import { TILLS } from "./address.js";
+import { deliverRefund, grantisPaysFees, openPaid, paySigned } from "./gasless.js";
 import {
   STUDIO_CONTRACT_ID,
   createEntryKey,
@@ -136,4 +140,45 @@ test("Grantis is only asked about things buyers do, and a no means the wallet pa
   assert.equal(await grantisPaysFees(api(429, { error: "daily_limit" }))("buy", "AAAA"), null);
   assert.deepEqual(await deliverRefund(1, api(200, { state: "waiting" })), { state: "waiting" });
   assert.deepEqual(await deliverRefund(1, api(503, { error: "gasless_off" })), { state: "unavailable" });
+});
+
+/** What the deployed contract on Base answers for this payment. Its own tests have it too. */
+const NONCE = "0x78284dfc8cb783e68abca5aae246b850d6d7f27d7aef4df322921595804293b6";
+
+test("one signature covers the whole payment", async () => {
+  const buyer = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"); // a well-known test key
+  const pass = { id: 237_620_547, version: 1, terms: { price: "10" } };
+  const p = prepareSignedPayment({ chain: "base-sepolia", buyer: buyer.address, pass, now: 1_800_000_000 });
+  assert.deepEqual([p.amount, p.maxFee, p.finality, p.validBefore, p.holder], ["10005000", "5000", 1000, 1_800_000_900, null]);
+  assert.notEqual(p.salt, prepareSignedPayment({ chain: "base-sepolia", buyer: buyer.address, pass }).salt);
+
+  const { types: { EIP712Domain: _, ...types }, ...typed } = paymentToSign(p);
+  const toSign = { ...typed, types } as unknown as Parameters<typeof buyer.signTypedData>[0];
+  const signature = await buyer.signTypedData(toSign);
+  assert.ok(await verifyTypedData({ ...toSign, address: buyer.address, signature } as Parameters<typeof verifyTypedData>[0]));
+  assert.equal(typed.message.to, TILLS["base-sepolia"]);
+
+  // The same fingerprint the contract works out, for a payment whose every field is fixed.
+  const fixed = { ...p, salt: `0x${"07".padStart(64, "0")}` as const };
+  assert.equal(paymentNonce(fixed), NONCE);
+
+  const call = sendSignedPayment(p, signature);
+  const abi = parseAbi([
+    "struct Payment { address buyer; uint256 amount; bytes32 studio; uint32 passId; uint32 terms; bytes32 holder; uint256 maxFee; uint32 finality; uint256 validBefore; bytes32 salt; }",
+    "function pay(Payment p, bytes signature) returns (bytes32 nonce)",
+  ]);
+  const [asked, sig] = decodeFunctionData({ abi, data: call.data }).args;
+  assert.deepEqual([call.to, call.chainId, asked.buyer, asked.passId, sig], [TILLS["base-sepolia"], 84532, buyer.address, pass.id, signature]);
+  assert.throws(() => prepareSignedPayment({ chain: "base-sepolia", buyer: "0x12", pass }), /not an EVM address/);
+});
+
+test("a lost connection is never reported as nothing sent", async () => {
+  const p = prepareSignedPayment({ chain: "base-sepolia", buyer: `0x${"ab".repeat(20)}`, pass: { id: 1, version: 1, terms: { price: "1" } } });
+  const api = (answer: () => Promise<Response>) => ({ apiUrl: "https://api.test", fetch: answer as unknown as typeof fetch });
+  const json = (status: number, body: unknown) => api(async () => new Response(JSON.stringify(body), { status }));
+  assert.deepEqual(await paySigned(p, "0x12", json(200, { state: "sent", txHash: "0x1" })), { state: "sent", txHash: "0x1" });
+  assert.deepEqual(await paySigned(p, "0x12", json(422, { error: "sold_out", sent: false })), { state: "refused", why: "sold_out" });
+  await assert.rejects(paySigned(p, "0x12", json(503, { error: "could_not_tell" })), /won't be charged twice/);
+  await assert.rejects(paySigned(p, "0x12", api(() => Promise.reject(new TypeError("Failed to fetch")))), /won't be charged twice/);
+  assert.deepEqual(await openPaid("base-sepolia", "0x1", json(429, { error: "daily_limit" })), { state: "unavailable" });
 });

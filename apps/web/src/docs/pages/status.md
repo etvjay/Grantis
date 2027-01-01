@@ -18,13 +18,15 @@ Last updated January 1, 2027.
 | The same from Avalanche Fuji | [Approved](/r/3F68EXDQ) and [returned](/r/6M7182AH) |
 | Classes that need enough people | Tested in the contract's code, and holding real orders at [Northstar](/@northstar) |
 | Refunds after 24 hours of silence | Tested in the contract's code. We haven't waited out a real day |
+| Pay from another chain with one signature and no gas | [Base Sepolia](/r/85RAV97Z), [Avalanche Fuji](/r/MAEABKXV), [Ethereum Sepolia](/r/VCGS1RK7) |
 | No gas for buyers | [A buyer with no XLM to spare](https://stellar.expert/explorer/testnet/tx/e8dc50ce79731569410cb63dc8b9b25da929437643d5549a16ad15f2007507a8) paid, and [a refund](https://sepolia.basescan.org/tx/0x23d114f0f9c1f6a53dc192dab119cb1c5f70bf4e343167505b69d81aa61c8f0d) was delivered for them |
 | Signed receipts | [Check one yourself](/docs/signed-receipts#check-one-in-your-browser) |
 
 ## New, so use it with care
 
 - **The studio contract** went live on January 1, 2027, and everything above runs on it.
-- **Gasless** went live the same day. Grantis pays a buyer's Stellar fees and delivers refunds to other chains, from a wallet with a daily limit. When it can't, buyers can do both themselves.
+- **Gasless** is a server we run, with a wallet that has a daily limit. It pays buyers' network fees and delivers refunds to other chains. When it can't, buyers can do all of it themselves.
+- **The contract was replaced** so buyers could pay with one signature. Older orders keep working, but studios opened before then have to be opened again.
 - **Email sign-in** has had the least testing.
 
 ## Not done

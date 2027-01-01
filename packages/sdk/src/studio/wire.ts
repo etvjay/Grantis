@@ -156,7 +156,7 @@ const REASONS: (RefundReason | null)[] = [
   "cancelled",
 ];
 
-export function readOrder(id: number, raw: unknown, terms: unknown): StudioOrder {
+export function readOrder(contract: string, id: number, raw: unknown, terms: unknown): StudioOrder {
   const o = raw as Raw;
   const [from, ...payer] = o.payer as [string, ...unknown[]];
   const chain = from === "Chain" ? sourceChainByDomain(Number(payer[0])) : null;
@@ -165,6 +165,7 @@ export function readOrder(id: number, raw: unknown, terms: unknown): StudioOrder
   const sponsored = BigInt(o.sponsored as bigint);
   const payerAddress = from === "Chain" ? evmFrom(payer[1]) : String(payer[0]);
   return {
+    contract,
     id,
     passId: Number(o.pass_id),
     version: Number(o.terms),

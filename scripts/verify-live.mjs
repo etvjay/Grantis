@@ -26,6 +26,13 @@ const STELLAR_TXS = [
   ["Studio: payment from Ethereum sent back", "8d24dd6a497542077e411697d106ab38c8ee54eabb7c3feec8e781521dd5f7a8"],
   ["Studio: payment from Avalanche approved", "60c3d1602bf87e38571b251b1bc98eea2e5b9e9216e6a679fe807ebba1efbb0a"],
   ["Studio: payment from Avalanche sent back", "2f02200ba95e926d9d18a13b0ec4e30acac5b98207f11149db074d90a23fc856"],
+  ["Studio contract that takes one-signature payments", "1a437da04c97ab3474210830b009a17040d8b638a6286edf72be7fc586648038"],
+  ["Studio: signed payment from Base Sepolia approved", "c543c13f3272cedc8e54ec3cda2ee00902237931d4e06909eeb2a4b1201ec019"],
+  ["Studio: signed payment from Base Sepolia sent back", "f471f6894f4f5f705fc6c27f51e113892b5769c51059707bae42e1b20b810c08"],
+  ["Studio: signed payment from Avalanche Fuji approved", "acf569d4e23f58e4d0daafe92727ad1ff4368fed62cce30efa4f91a2c6d0dff1"],
+  ["Studio: signed payment from Avalanche Fuji sent back", "0c758155cda894d1e95836a5da19bcab856665615f36a93990bc92f91654508c"],
+  ["Studio: signed payment from Ethereum Sepolia approved", "da0bfddd1d200390aaae65b819bebebdf30f581fb4282fc69f482155bdd471ff"],
+  ["Studio: signed payment from Ethereum Sepolia sent back", "c16e6ec6428138f1501fdc36bc834b9b7cae419f6bebc282e00973576548559a"],
   // Earlier versions and experiments.
   ["v1 Fuji->Stellar CctpForwarder.mint_and_forward", "5a1db138607df20fd899a7f97b42a37421bac5a7dd6178a3f9696dde41113257"],
   ["v2 PaidGrantedRouter init", "706151abe684bb370e52601efdc3115c52ffe57c4d843bcb53e78bbe0ba1b081"],

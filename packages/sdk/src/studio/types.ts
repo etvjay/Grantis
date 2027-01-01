@@ -76,6 +76,8 @@ export type RefundReason =
   | "cancelled";
 
 export interface StudioOrder {
+  /** The studio contract it lives on. */
+  contract: string;
   id: number;
   passId: number;
   /** The version of the pass this was bought under, and what it said. */

@@ -182,6 +182,13 @@ contract GrantisTillTest {
         require(keccak256(messenger.hook()) == keccak256(expected), "hook");
     }
 
+    /// The SDK's tests expect this same answer, and so does the contract on Base Sepolia.
+    function test_theSdkWorksOutTheSameFingerprint() public view {
+        GrantisTill.Payment memory p = payment();
+        p.studio = hex"f8d2fb305158a6ab2b9b3b9d9aaeb466f94c68b22bb6eb2eb512aef649aa1cfe";
+        require(till.nonceOf(p) == hex"78284dfc8cb783e68abca5aae246b850d6d7f27d7aef4df322921595804293b6", "nonce");
+    }
+
     function test_whoeverSubmitsItCannotChangeAnything() public {
         bytes memory signature = signed(payment(), MAYA);
         for (uint256 i = 0; i < 10; i++) {

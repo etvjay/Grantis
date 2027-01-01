@@ -69,6 +69,7 @@ function burnMessage({ to = BUYER, units = 15_007_500n, domain = 1, sender = STU
   return `0x${header}${number(1)}${word("dd")}${word(to.slice(2))}${word(units.toString(16))}${from}${word("0")}${word("0")}${word("0")}`;
 }
 const ORDER = {
+  contract: STUDIO_CONTRACT_ID,
   id: 123_456,
   status: "refunded",
   paid: 150_075_000n,

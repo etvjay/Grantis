@@ -49,7 +49,7 @@ Just looking? Walk around [a sample studio](https://usegrantis.vercel.app/app/sa
 | Passes with a price, a length, visits, places and a date | Every pass they hold, what it gives and why they have it |
 | A queue to approve or decline, showing who gets paid what | An entry code that only their own phone can make |
 | Instructors with a cut of each pass | Payments and receipts anyone can check |
-| Helpers who can approve, up to a daily limit the contract enforces | Sponsored places that cost less, and no network fee on Stellar |
+| Helpers who can approve, up to a daily limit the contract enforces | Sponsored places that cost less, and no network fees |
 | Classes that only go ahead if enough people join | Paying for someone else |
 | Everyone who's in, and when they last came | Work and pay, for people on a studio's team |
 | A door scanner for any phone | Sponsoring places for others |
@@ -85,6 +85,7 @@ node scripts/verify-live.mjs
 ```bash
 pnpm test:all                                                # TypeScript, plus a production build
 (cd contracts/stellar-studio && cargo test)                  # the contract behind the app
+(cd contracts/evm-till && forge test)                        # one-signature payments, with Foundry
 ```
 
 GitHub runs these on every pull request. The contract tests need [Rust](https://rustup.rs).
@@ -109,7 +110,8 @@ Never put a secret in a variable that starts with `VITE_`. Those end up in the b
 
 | Contract | What it does | ID |
 |---|---|---|
-| `GrantisStudio` | Everything: studios, passes, orders, teams, IDs and the door. No owner, and it can't be changed | [`CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO`](https://stellar.expert/explorer/testnet/contract/CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO) |
+| `GrantisStudio` | Everything: studios, passes, orders, teams, IDs and the door. No owner, and it can't be changed | [`CD4NF6ZQKFMKNKZLTM5Z3GVOWRTPSTDIWIV3N2ZOWUJK55SJVIOP4DNQ`](https://stellar.expert/explorer/testnet/contract/CD4NF6ZQKFMKNKZLTM5Z3GVOWRTPSTDIWIV3N2ZOWUJK55SJVIOP4DNQ) |
+| `GrantisTill` | Lets a buyer on another chain pay with one signature and no gas. No owner either | [Base Sepolia](https://sepolia.basescan.org/address/0xBdadE92cDbE194E638Dfb9271603AaaA75C1aE0E), [Avalanche Fuji](https://testnet.snowtrace.io/address/0x98a14b0841AE24546b36E42F95242Ee2b92622d2), [Ethereum Sepolia](https://sepolia.etherscan.io/address/0x71E0B792C3b64C63cF10856aC14AFeFaDf2A831A) |
 | `GrantisHandleRegistry` | Turns a name such as `@northstar` into a wallet | [`CAGACXQ3SF5DGSMDNTC7P4UI4RCSYGS724XRYAD7OHOQYTIHYSDP67MZ`](https://stellar.expert/explorer/testnet/contract/CAGACXQ3SF5DGSMDNTC7P4UI4RCSYGS724XRYAD7OHOQYTIHYSDP67MZ) |
 
 **Real orders at our example studio.** We control every wallet in these.
@@ -126,6 +128,11 @@ Never put a secret in a variable that starts with `VITE_`. Those end up in the b
 | Paid from Ethereum, declined | [Paid on Ethereum](https://sepolia.etherscan.io/tx/0xdc25329ce909f15c7d1512a71ff54151d2631d2c32188a797fc10be0c3d7c30e) · [Sent back from Stellar](https://stellar.expert/explorer/testnet/tx/8d24dd6a497542077e411697d106ab38c8ee54eabb7c3feec8e781521dd5f7a8) · [Back on Ethereum](https://sepolia.etherscan.io/tx/0x9e0f51a2f2001e229f4149b01d610b481160e7becdaa4814c4ac5ec00a0fed09) | [Open](https://usegrantis.vercel.app/r/8Q0RGMPC) |
 | Paid from Avalanche, approved | [Paid on Avalanche](https://testnet.snowtrace.io/tx/0x87113871f014ad7b4952f088e5c13cb57a0bc48e9d451fa9fca4d169218b8127) · [Held on Stellar](https://stellar.expert/explorer/testnet/tx/5aeaaa5c94d2c6716e252063794616b79793ce3c18f729c787704eacbb7297dd) · [Approved](https://stellar.expert/explorer/testnet/tx/60c3d1602bf87e38571b251b1bc98eea2e5b9e9216e6a679fe807ebba1efbb0a) | [Open](https://usegrantis.vercel.app/r/3F68EXDQ) |
 | Paid from Avalanche, declined | [Paid on Avalanche](https://testnet.snowtrace.io/tx/0xd492b3f96579afe1038dee0a223d8069193a01a8bdb06f3310d16a66c7646120) · [Sent back from Stellar](https://stellar.expert/explorer/testnet/tx/2f02200ba95e926d9d18a13b0ec4e30acac5b98207f11149db074d90a23fc856) · [Back on Avalanche](https://testnet.snowtrace.io/tx/0xb7477fae68dcc022da16ceaec199716c740a238d2b6b621de474c55a8a3b18b6) | [Open](https://usegrantis.vercel.app/r/6M7182AH) |
+| Paid from Base Sepolia with one signature and no gas | [Paid](https://sepolia.basescan.org/tx/0x5b0fd9d3b1ac8c01a54256b4f8a8546671bb6020b8e6e6f1243be9e939173c2b) · [Approved](https://stellar.expert/explorer/testnet/tx/c543c13f3272cedc8e54ec3cda2ee00902237931d4e06909eeb2a4b1201ec019) | [Open](https://usegrantis.vercel.app/r/85RAV97Z) |
+| Paid from Avalanche Fuji with one signature and no gas | [Paid](https://testnet.snowtrace.io/tx/0xd4476dbc7766096b9f8b7c22fb57a35e05a7c8522501c35439cc8a0ceee7b053) · [Approved](https://stellar.expert/explorer/testnet/tx/acf569d4e23f58e4d0daafe92727ad1ff4368fed62cce30efa4f91a2c6d0dff1) | [Open](https://usegrantis.vercel.app/r/MAEABKXV) |
+| Paid from Ethereum Sepolia with one signature and no gas | [Paid](https://sepolia.etherscan.io/tx/0x4827ff4d2191bb846112fbcb5de535c4160fb105e739833db0a7cc296956b177) · [Approved](https://stellar.expert/explorer/testnet/tx/da0bfddd1d200390aaae65b819bebebdf30f581fb4282fc69f482155bdd471ff) | [Open](https://usegrantis.vercel.app/r/VCGS1RK7) |
+
+The first orders above are on [the contract before this one](https://stellar.expert/explorer/testnet/contract/CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO), and their receipts still work.
 
 The plain escrow contracts came first and still work on their own: [`GrantisEscrowRouter`](https://stellar.expert/explorer/testnet/contract/CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6) and [`GrantisCrossChainEscrow`](https://stellar.expert/explorer/testnet/contract/CBQ6PR75SH4SOY3U3GCS5PCAKEWZMSAPLLUAS3W2GOINJQWEKLNIOWDV). Experiments and earlier versions have [their own list](https://usegrantis.vercel.app/docs/addresses#everything-else).
 
@@ -154,7 +161,8 @@ Submissions opened on December 14, 2026. This repository starts on December 25, 
 
 **Unfinished**
 - No security audit, and no main network.
-- Grantis pays a buyer's network fees on Stellar, and the gas to deliver refunds to other chains, from a wallet with a daily limit. Paying from another chain still costs the buyer that chain's own gas.
+- Grantis pays buyers' network fees on every chain, and the gas to deliver refunds, from a wallet with a daily limit. When it runs out, buyers can pay their own.
+- The studio contract was replaced on January 1 so buyers could pay with one signature. Older orders keep working, but studios opened before then have to be opened again.
 - The 24-hour refund is covered by contract tests. We haven't waited out a real 24 hours on testnet.
 - A buyer can't cancel while the studio is deciding.
 - Nobody gets an email or a notification when an order arrives or is answered.
@@ -203,6 +211,7 @@ await studio.approve(orderId); // everyone is paid and the pass starts
 | Folder | What it holds |
 |---|---|
 | `contracts/stellar-studio` | The contract behind the app, in Rust |
+| `contracts/evm-till` | Takes a signed payment on Base, Avalanche or Ethereum, in Solidity |
 | `contracts/stellar-escrow-router`, `contracts/stellar-crosschain-escrow` | Plain escrow |
 | `contracts/stellar-handle-registry` | Names |
 | `contracts/*` | Experiments, and the Solidity pass from the first version |

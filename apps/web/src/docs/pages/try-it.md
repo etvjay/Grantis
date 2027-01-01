@@ -27,9 +27,9 @@ Connect the first one under **Studio** and open your studio. If the page offers 
 
 ## Pay from another chain instead
 
-On a pass, choose **From another chain**, then Base Sepolia, Avalanche Fuji or Ethereum Sepolia. You'll need an EVM wallet such as MetaMask, a little more test USDC than the price from [Circle's faucet](https://faucet.circle.com), and some of that chain's test coin for its network fee.
+On a pass, choose **From another chain**, then Base Sepolia, Avalanche Fuji or Ethereum Sepolia. You'll need an EVM wallet such as MetaMask, and a little more test USDC than the price from [Circle's faucet](https://faucet.circle.com). You sign once, and we pay the network fee.
 
-If the studio says no, the receipt offers to put the money back in the same wallet, on the same chain.
+If the studio says no, the money goes back to the same wallet, on the same chain.
 
 ## Only looking?
 

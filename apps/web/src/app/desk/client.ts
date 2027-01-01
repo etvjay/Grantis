@@ -1,4 +1,10 @@
-import { createStudioClient, TransactionPendingError, type StudioClient } from "@grantis-stellar/sdk/studio";
+import {
+  PREVIOUS_STUDIO_CONTRACT_ID,
+  TransactionPendingError,
+  createStudioClient,
+  type StudioClient,
+  type StudioOrder,
+} from "@grantis-stellar/sdk/studio";
 import { isWalletCancellationError } from "../../state/escrowRules";
 import { browserWalletSigner } from "../../wallets/escrowClient";
 import { feeSponsor } from "./gasless";
@@ -6,6 +12,17 @@ import { readyTestWallet, testWalletSecret } from "../../wallets/testWallet";
 
 /** Reading needs no wallet. */
 export const reader: StudioClient = createStudioClient();
+/** Orders made before the contract was replaced. They can still be read, refunded and proved. */
+export const earlier: StudioClient = createStudioClient({ contractId: PREVIOUS_STUDIO_CONTRACT_ID });
+
+/** An order, and the contract it's on. */
+export async function findOrder(id: number): Promise<{ order: StudioOrder; on: StudioClient } | null> {
+  for (const on of [reader, earlier]) {
+    const order = await on.getOrder(id);
+    if (order) return { order, on };
+  }
+  return null;
+}
 
 const signed = new Map<string, StudioClient>();
 /** A client that signs with one of the visitor's Stellar wallets. */

@@ -253,7 +253,7 @@ export function createStudioClient(
       found.map(({ raw }) => key.Terms(Number(raw.pass_id), Number(raw.terms))),
     );
     return found
-      .map(({ id, raw }, i) => readOrder(id, raw, terms[i]))
+      .map(({ id, raw }, i) => readOrder(contract.id, id, raw, terms[i]))
       .sort((a, b) => b.openedAt - a.openedAt);
   }
 

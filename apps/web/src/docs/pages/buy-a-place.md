@@ -32,7 +32,7 @@ To cover part of the price for people you don't know, [sponsor some places](/doc
 
 **The studio says no.** If you paid from Stellar, it's back in your wallet straight away. If you paid from another chain, it lands back in the same wallet there, usually within a minute. We pay the gas, so there's nothing for you to do.
 
-**Network fees.** Paying from Stellar, the fee is on us. Paying from another chain, your wallet pays that chain's own small fee.
+**Network fees.** They're on us, wherever you pay from. From another chain, your wallet asks you to sign once, and that's all. It shows a little more than the price, because Circle can take a tiny fee for moving USDC. If we can't cover it, the page says so and your wallet can pay the fee instead.
 
 **The studio never answers.** After 24 hours, your receipt and your pass both offer to send the money back. One tap does it, and it costs you nothing.
 

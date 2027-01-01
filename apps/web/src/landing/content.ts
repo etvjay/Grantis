@@ -10,7 +10,7 @@ export const DECLINED_REFUND_URL = `${TX}ac8006bdec5aae3e74f2b0d9d39e6286cc5e245
 
 export const GITHUB_REPO_URL = "https://github.com/etvjay/Grantis";
 export const STUDIO_CONTRACT_URL =
-  "https://stellar.expert/explorer/testnet/contract/CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO";
+  "https://stellar.expert/explorer/testnet/contract/CD4NF6ZQKFMKNKZLTM5Z3GVOWRTPSTDIWIV3N2ZOWUJK55SJVIOP4DNQ";
 /** Luma explains in its own help pages why crypto tickets can't be approved there. */
 export const LUMA_URL = "https://help.luma.com/p/crypto-payments";
 

@@ -5,7 +5,6 @@ import {
 import { SOURCE_CHAINS, type SourceChain } from "./circle.js";
 import { CROSS_CHAIN_ESCROW_CONTRACT_ID, type CrossChainOrder } from "./crosschain.js";
 import { ESCROW_CONTRACT_ID, TESTNET_USDC_CONTRACT_ID, type EscrowOrder } from "./stellar.js";
-import { STUDIO_CONTRACT_ID } from "../studio/address.js";
 import { orderCode } from "../studio/entry.js";
 import type { StudioOrder } from "../studio/types.js";
 
@@ -30,7 +29,7 @@ export function receiptFacts(order: AnyOrder, readAt = Math.floor(Date.now() / 1
     return {
       receiptId: `order_${orderCode(order.id)}`,
       network: "stellar-testnet",
-      contract: STUDIO_CONTRACT_ID,
+      contract: order.contract,
       paidFrom: order.payer.kind === "stellar" ? "stellar-testnet" : (order.payer.chainKey ?? "unknown"),
       buyer: order.holder.address,
       studio: order.studio,

@@ -20,6 +20,7 @@ import {
 } from "@grantis-stellar/sdk/escrow";
 import {
   SPONSORED_METHODS,
+  PREVIOUS_STUDIO_CONTRACT_ID,
   STUDIO_CONTRACT_ID,
   createStudioClient,
   orderCode,
@@ -124,7 +125,7 @@ export function checkRefund(order: StudioOrder, message: Hex): { chain: SourceCh
   if (order.payer.kind !== "evm" || !chain) return { error: "refunded_on_stellar" };
   const burn = readBurn(message);
   if (!burn) return { error: "not_a_refund" };
-  if (burn.sender !== Buffer.from(StrKey.decodeContract(STUDIO_CONTRACT_ID)).toString("hex")) return { error: "not_our_refund" };
+  if (burn.sender !== Buffer.from(StrKey.decodeContract(order.contract)).toString("hex")) return { error: "not_our_refund" };
   if (burn.toDomain !== SOURCE_CHAINS[chain].domain) return { error: "wrong_chain" };
   if (burn.recipient !== order.payer.address.toLowerCase()) return { error: "not_the_buyer" };
   // Stellar counts USDC in seven decimals, other chains in six.
@@ -202,6 +203,8 @@ export function createGasStation(options: GasStationOptions) {
   const studio =
     options.studio ??
     createStudioClient(options.stellarSecret ? { signer: keypairSigner(options.stellarSecret) } : {});
+  /** This contract, then the one before it, whose refunds are still owed. */
+  const books = options.studio ? [studio] : [studio, createStudioClient({ contractId: PREVIOUS_STUDIO_CONTRACT_ID })];
   const stellar = options.stellar ?? new rpc.Server("https://soroban-testnet.stellar.org");
   const inFlight = new Map<number, { txHash: string; at: number }>();
 
@@ -235,21 +238,23 @@ export function createGasStation(options: GasStationOptions) {
     if (!carrier) return no(503, "gasless_off");
     const id = typeof code === "string" ? orderNumber(code) : null;
     if (!id) return no(400, "invalid_order");
-    const order = await studio.getOrder(id);
-    if (!order) return no(404, "order_not_found");
-    return refundOrder(order);
+    for (const on of books) {
+      const order = await on.getOrder(id);
+      if (order) return refundOrder(order, on);
+    }
+    return no(404, "order_not_found");
   }
 
-  async function refundOrder(order: StudioOrder): Promise<Answer<RefundDrop>> {
+  async function refundOrder(order: StudioOrder, on: Pick<StudioClient, "getTransactions" | "getRefund">): Promise<Answer<RefundDrop>> {
     const chain = order.payer.chainKey;
     if (order.status !== "refunded") return no(422, "not_refunded");
     if (order.payer.kind !== "evm" || !chain) return no(422, "refunded_on_stellar");
     const going = inFlight.get(order.id);
     const fresh = going && Date.now() - going.at < IN_FLIGHT_MS ? going : null;
 
-    const { refund: txHash } = await studio.getTransactions(order);
+    const { refund: txHash } = await on.getTransactions(order);
     if (!txHash) return no(404, "refund_not_found");
-    const now = await studio.getRefund(chain, txHash);
+    const now = await on.getRefund(chain, txHash);
     if (now.state !== "ready") return { status: 200, body: { state: now.state } };
     if (fresh) return { status: 200, body: { state: "sent", txHash: fresh.txHash } };
 
@@ -269,7 +274,7 @@ export function createGasStation(options: GasStationOptions) {
       return { status: 200, body: { state: "sent", txHash: sent } };
     } catch {
       // Someone may have delivered it just now. If not, our gas wallet couldn't, and the buyer can.
-      const after = await studio.getRefund(chain, txHash).catch(() => null);
+      const after = await on.getRefund(chain, txHash).catch(() => null);
       return after?.state === "delivered" ? { status: 200, body: { state: "delivered" } } : no(503, "could_not_send");
     }
   }
@@ -357,13 +362,16 @@ export function createGasStation(options: GasStationOptions) {
   async function sweep(since = Math.floor(Date.now() / 1000) - SWEEP_SECONDS) {
     if (!carrier) return { found: 0, sent: 0 };
     await store.forgetGas();
-    const ids = await studio.listRefunds(since);
+    let found = 0;
     let sent = 0;
-    for (const id of ids) {
-      const order = await studio.getOrder(id).catch(() => null);
-      if (order?.payer.kind !== "evm" || order.status !== "refunded") continue;
-      const answer = await refundOrder(order).catch(() => null);
-      if (answer?.status === 200 && answer.body.state === "sent") sent++;
+    for (const on of books) {
+      for (const id of await on.listRefunds(since)) {
+        found++;
+        const order = await on.getOrder(id).catch(() => null);
+        if (order?.payer.kind !== "evm" || order.status !== "refunded") continue;
+        const answer = await refundOrder(order, on).catch(() => null);
+        if (answer?.status === 200 && answer.body.state === "sent") sent++;
+      }
     }
     // Payments whose buyer closed the page before they arrived on Stellar.
     let opened = 0;
@@ -371,7 +379,7 @@ export function createGasStation(options: GasStationOptions) {
       const answer = await open({ chain: t.chain, txHash: t.txHash }).catch(() => null);
       if (answer?.status === 200 && answer.body.state === "opened") opened++;
     }
-    return { found: ids.length, sent, opened };
+    return { found, sent, opened };
   }
 
   return {

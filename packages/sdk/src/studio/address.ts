@@ -4,6 +4,12 @@ import type { Hex, SourceChain } from "../escrow/circle.js";
 export const STUDIO_CONTRACT_ID = "CD4NF6ZQKFMKNKZLTM5Z3GVOWRTPSTDIWIV3N2ZOWUJK55SJVIOP4DNQ";
 
 /**
+ * The one before it. Orders made there are still good: they can be read, refunded and proved, but
+ * nothing new is sold on it.
+ */
+export const PREVIOUS_STUDIO_CONTRACT_ID = "CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO";
+
+/**
  * GrantisTill on each chain: takes a payment its buyer signed for, and sends it to the studio
  * contract with the buyer's address attached. The studio contract only believes these three.
  */

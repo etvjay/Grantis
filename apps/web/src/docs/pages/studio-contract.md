@@ -4,9 +4,11 @@ summary: What GrantisStudio stores, every function it has, and who can call each
 ---
 One contract runs every studio. It has no owner, takes no fee and can't be changed, so the rules below are the rules for everyone, including us.
 
-- **Address:** [`CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO`](https://stellar.expert/explorer/testnet/contract/CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO) on Stellar testnet
+- **Address:** [`CD4NF6ZQKFMKNKZLTM5Z3GVOWRTPSTDIWIV3N2ZOWUJK55SJVIOP4DNQ`](https://stellar.expert/explorer/testnet/contract/CD4NF6ZQKFMKNKZLTM5Z3GVOWRTPSTDIWIV3N2ZOWUJK55SJVIOP4DNQ) on Stellar testnet
 - **Code:** [`contracts/stellar-studio`](https://github.com/etvjay/Grantis/tree/main/contracts/stellar-studio), in Rust
-- **Tests:** 38, covering every rule on this page
+- **Tests:** 43, covering every rule on this page
+
+It replaced [an earlier version](https://stellar.expert/explorer/testnet/contract/CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO) that couldn't take one-signature payments. Orders made there are still good: their receipts, signatures and refunds work as before.
 
 ## Running a studio
 
@@ -71,6 +73,24 @@ They arrive through Circle's CCTP, [the same way as for plain escrow](/docs/cros
 | 4 | Version of the pass the buyer saw |
 | 1 | Who gets the pass: `0` the paying wallet, `1` a Stellar account |
 | 32 | That Stellar account, or zeros |
+
+### Paying with one signature
+
+A buyer without gas signs the payment, and someone else sends it. It goes through `GrantisTill`, a small contract on each chain:
+
+| Chain | GrantisTill |
+|---|---|
+| Base Sepolia | [`0xBdadE92cDbE194E638Dfb9271603AaaA75C1aE0E`](https://sepolia.basescan.org/address/0xBdadE92cDbE194E638Dfb9271603AaaA75C1aE0E) |
+| Avalanche Fuji | [`0x98a14b0841AE24546b36E42F95242Ee2b92622d2`](https://testnet.snowtrace.io/address/0x98a14b0841AE24546b36E42F95242Ee2b92622d2) |
+| Ethereum Sepolia | [`0x71E0B792C3b64C63cF10856aC14AFeFaDf2A831A`](https://sepolia.etherscan.io/address/0x71E0B792C3b64C63cF10856aC14AFeFaDf2A831A) |
+
+The buyer signs an ordinary USDC authorization, so their wallet shows who gets how much. Its nonce is a fingerprint of the pass, who holds it, the studio contract and the fee. Change any of them and the signature stops working.
+
+The till takes the USDC and sends it on in the same transaction, using format version `3`. That's the 42 bytes above, then 32 more naming the buyer who signed.
+
+The studio contract was told these three addresses when it was created, and that can't change. It believes a named buyer only when it comes from the till on that chain. Anyone else naming a buyer is ignored, and their money goes back to them. **So a refund always goes to the buyer who signed,** never to the till or to whoever sent it.
+
+The till has no owner, takes no fee and never keeps any money. Its code is in [`contracts/evm-till`](https://github.com/etvjay/Grantis/tree/main/contracts/evm-till), with 8 tests.
 
 ## Storage
 

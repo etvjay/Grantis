@@ -7,7 +7,7 @@
 
 ## Now
 
-The app runs on one contract, `GrantisStudio` (`CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO` on Stellar testnet, code in `contracts/stellar-studio`). Anyone can open a studio on it. It has no owner and can't be changed.
+The app runs on one contract, `GrantisStudio` (`CD4NF6ZQKFMKNKZLTM5Z3GVOWRTPSTDIWIV3N2ZOWUJK55SJVIOP4DNQ` on Stellar testnet, code in `contracts/stellar-studio`). Anyone can open a studio on it. It has no owner and can't be changed.
 
 It brings together what earlier versions did in contracts that only one Grantis key could use:
 
