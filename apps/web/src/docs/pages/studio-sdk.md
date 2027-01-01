@@ -85,7 +85,11 @@ await createStudioClient().getAccess(
 );
 ```
 
-Check first that the visitor controls that wallet, for example by having them sign in with it. [The same advice as for plain escrow](/docs/check-a-pass) applies, except that here a pass already belongs to one studio.
+Check first that the visitor controls that wallet, by having them sign in with it. [`examples/gate-a-course.mjs`](https://github.com/etvjay/Grantis/tree/main/examples/gate-a-course.mjs) is a small site that does both, and you can run it with `pnpm example:course`.
+
+Access starts when the studio says yes, even if the class has a later date, and ends with the pass. Visits are only counted at the door.
+
+[The same advice as for plain escrow](/docs/check-a-pass) applies, except that here a pass already belongs to one studio.
 
 ## Write
 

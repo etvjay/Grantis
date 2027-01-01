@@ -35,6 +35,7 @@ Last updated January 1, 2027.
 - **No main network.** There's nothing here for real money.
 - **No way for a buyer to cancel** while the studio is deciding.
 - **No messages.** Nobody gets an email when an order arrives or is answered.
+- **No application form.** An order shows a name and a history, not answers to questions.
 - **No directory of studios.** Anyone can open one, so a public list would need someone to look after it.
 - **The zero-knowledge proof** of who qualifies for a sponsored place is still [an experiment](/docs/experiments).
 
@@ -52,7 +53,7 @@ Last updated January 1, 2027.
 - Stellar resets its test network [two to four times a year](https://developers.stellar.org/docs/networks). A reset erases every wallet, contract and order on it. After one, we'd have to deploy again, and the addresses here would change.
 - Records that nobody has used for 45 days are archived, and lists in the app leave them out. [More on storage](/docs/studio-contract#storage).
 - Everything is public. Anyone can see which wallet paid which studio. [What's public](/docs/privacy) has the details.
-- The website delivers payments from other chains, and overdue refunds, using a throwaway test wallet in the visitor's browser. On a main network, a server would do that job.
+- Our server brings in payments from other chains and delivers refunds to them. If it's down, or a refund on Stellar is overdue, the website does it from a throwaway test wallet in the visitor's browser.
 
 ## Found a problem?
 
