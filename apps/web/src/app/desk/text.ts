@@ -137,12 +137,14 @@ export function why(order: StudioOrder, studio: string, mine: readonly string[] 
 }
 
 /** The part of a studio's link that names a pass: "design-systems-cohort". */
-export const slug = (title: string) =>
-  title
+export const slug = (title: string) => dashed(title) || "pass";
+
+const dashed = (text: string) =>
+  text
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "") || "pass";
+    .replace(/^-|-$/g, "");
 
 /** Finds a pass from its link. Two with the same title fall back to the one on sale, then the newest. */
 export function passFromSlug(passes: readonly StudioPass[], wanted: string): StudioPass | undefined {
@@ -157,3 +159,10 @@ export function passPath(handle: string, pass: StudioPass, passes: readonly Stud
 
 /** Long text is measured in bytes by the contract, so count them the same way. */
 export const byteLength = (text: string) => new TextEncoder().encode(text.trim()).length;
+
+/** An ID to suggest for a studio's name: "Maya's Studio" becomes "mayas-studio", then "mayas-studio-2". */
+export function nameFrom(title: string, turn = 1): string {
+  const plain = dashed(title.normalize("NFKD").replace(/[\u0300-\u036f'’]/g, ""));
+  const end = turn > 1 ? `-${turn}` : "";
+  return plain.length < 2 ? "" : plain.slice(0, 32 - end.length).replace(/-$/, "") + end;
+}

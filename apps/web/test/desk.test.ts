@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { cleanName } from "@grantis-stellar/sdk/escrow";
 import { createEntryKey, makeEntryCode, readEntryCode, usdcUnits, type PassTerms, type Person, type StudioOrder, type StudioPass } from "@grantis-stellar/sdk/studio";
 import { SAMPLE_BUYER, SAMPLE_STUDIO, resetSample, sampleClient, sampleDoorOrders, sampleEntrySecret } from "../src/app/desk/sample.ts";
 import { daily, earnedBy, members, moneySince, statementCsv, waiting } from "../src/app/desk/stats.ts";
-import { DAY, canSendBack, closedBecause, condition, money, needsPeople, passFromSlug, passPath, promise, refundText, remaining, slug, standing, why } from "../src/app/desk/text.ts";
+import { DAY, canSendBack, closedBecause, condition, money, nameFrom, needsPeople, passFromSlug, passPath, promise, refundText, remaining, slug, standing, why } from "../src/app/desk/text.ts";
 import { problemsWith } from "../src/app/studio/problems.ts";
 import { judge } from "../src/app/studio/doorRules.ts";
 import { normalizeLegacyPath, parseRoute } from "../src/routing/router.ts";
@@ -56,6 +57,17 @@ test("a pass says why you have it", () => {
   assert.match(why(approved({ payer: { kind: "stellar", address: "GAUNT", chain: null, chainKey: null } }), "Northstar", ["GMAYA"]), /^Someone paid/);
   assert.match(why(order({ status: "refunded", reason: "declined", closedAt: NOW }), "Northstar", ["GMAYA"]), /The studio said no, so the money went back\.$/);
   assert.equal(refundText("sold-out"), "It sold out while the payment was on its way");
+});
+
+test("a studio's name suggests an ID it can really have", () => {
+  assert.equal(nameFrom("Maya’s Studio"), "mayas-studio");
+  assert.equal(nameFrom("  Ọláolú & Co: AI film!  "), "olaolu-co-ai-film");
+  assert.equal(nameFrom("Maya’s Studio", 2), "mayas-studio-2");
+  assert.equal(nameFrom("日本語"), "", "nothing to suggest, so they type their own");
+  for (const turn of [1, 2, 19]) {
+    const long = nameFrom("The Very Long Name of a School for Making Films", turn);
+    assert.equal(cleanName(long), long);
+  }
 });
 
 test("links use the pass's name, and its number when two share one", () => {
