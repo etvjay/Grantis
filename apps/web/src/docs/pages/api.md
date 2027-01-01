@@ -22,6 +22,9 @@ https://br-raspy-firefly-bo6ef3rf-api.compute.c-11.us-east-2.aws.neon.tech
 | `GET /v1/routes` | Lists the chains the older flow supports |
 | `GET /v1/orders/:id` | Reads one order, such as `ord_c15d545bb494` |
 | `GET /v1/escrow-receipts/:id` | Reads an escrow order from Stellar and signs what it saw |
+| `POST /v1/gasless/stellar` | Pays the network fee for a buyer's signed transaction |
+| `POST /v1/gasless/refund` | Delivers a refund on the chain it was paid from |
+| `GET /v1/gasless` | Shows the wallets that pay for both |
 | `GET /v1/orders/:id/attestation` | Reads the signed receipt of an older order |
 | `GET /v1/access/:wallet` | Reads an older pass on Avalanche Fuji |
 | `POST /v1/attestations/verify` | Checks the signed receipt of an older order |
@@ -42,6 +45,14 @@ curl "$API/v1/escrow-receipts/esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c
 ```
 
 The ID is the last part of any receipt link that starts with `esc_` or `xesc_`. You get a `receipt` with its `facts` and two signatures. [Signed receipts](/docs/signed-receipts) explains how to check it.
+
+### Have a refund delivered
+
+```bash
+curl -X POST "$API/v1/gasless/refund" -H 'content-type: application/json' -d '{"order":"P0ZB3BME"}'
+```
+
+You get a `state`: `waiting` until Circle has signed the transfer, `sent` with a `txHash`, then `delivered`. Before paying for gas, the server checks that the money goes to the wallet that paid, on the same chain, in full. It couldn't change that anyway. [How gasless works](/docs/studio-sdk#pay-no-gas).
 
 ### Read an older pass
 

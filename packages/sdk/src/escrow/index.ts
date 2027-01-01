@@ -5,12 +5,15 @@ export {
   keypairSigner,
   usdcUnits,
   type EscrowClientOptions,
+  type FeeSponsor,
+  type SponsoredSend,
   type StellarSigner,
 } from "./soroban.js";
 export * from "./stellar.js";
 export {
   CCTP_MESSAGE_TRANSMITTER,
   CCTP_TOKEN_MESSENGER,
+  readBurn,
   SOURCE_CHAINS,
   sourceChainByDomain,
   type CircleTransfer,

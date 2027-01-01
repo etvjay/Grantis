@@ -145,6 +145,23 @@ export function buildBurn(input: {
 /** Circle gives each payment a number that's used once. Ours to find the order it became. */
 export const messageNonce = (message: Hex): string => message.slice(2 + 24, 2 + 24 + 64);
 
+/** What a Circle message will do when it's delivered. Nobody delivering it can change any of this. */
+export function readBurn(message: Hex): { toDomain: number; recipient: Hex; units: bigint; sender: string } | null {
+  const hex = message.slice(2);
+  const part = (from: number, length: number) => hex.slice(2 * from, 2 * (from + length));
+  // A 148-byte header, then the burn: version, token, recipient, amount, sender and fees.
+  if (hex.length < 2 * (148 + 228)) return null;
+  const recipient = part(148 + 36, 32);
+  // An EVM address fills the last 20 of its 32 bytes.
+  if (!recipient.startsWith("0".repeat(24))) return null;
+  return {
+    toDomain: parseInt(part(8, 4), 16),
+    recipient: `0x${recipient.slice(24)}`,
+    units: BigInt(`0x${part(148 + 68, 32)}`),
+    sender: part(148 + 100, 32),
+  };
+}
+
 /** Follows transfers between chains through Circle's public API. */
 export function circleClient(options: { fetch?: typeof fetch; circleApiUrl?: string } = {}) {
   const request = options.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));

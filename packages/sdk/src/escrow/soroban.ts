@@ -33,6 +33,17 @@ export function keypairSigner(secret: string): StellarSigner {
   };
 }
 
+/** What happened when someone else was asked to pay a transaction's network fee. */
+export type SponsoredSend =
+  | { status: "PENDING" | "DUPLICATE" | "TRY_AGAIN_LATER"; hash: string }
+  | { status: "ERROR"; why: string };
+
+/**
+ * Pays the network fee for a transaction that its owner has already signed. Null means "not this
+ * one", and the owner's wallet pays as usual. A fee payer can't change what was signed.
+ */
+export type FeeSponsor = (method: string, signedXdr: string) => Promise<SponsoredSend | null>;
+
 export interface EscrowClientOptions {
   /** Needed for anything that writes. Reading works without one. */
   signer?: StellarSigner;
@@ -40,6 +51,8 @@ export interface EscrowClientOptions {
   networkPassphrase?: string;
   /** Use your own deployment instead of the public testnet one. */
   contractId?: string;
+  /** Asked to pay the network fee first. If it can't, the signer pays. */
+  feeSponsor?: FeeSponsor;
 }
 
 /** The contract refused the call. `code` and `reason` match the tables in the docs. */
@@ -198,6 +211,7 @@ export class SorobanContract {
   private readonly server: rpc.Server;
   private readonly rpcUrl: string;
   private readonly signer?: StellarSigner;
+  private readonly feeSponsor?: FeeSponsor;
 
   constructor(
     options: EscrowClientOptions,
@@ -209,6 +223,18 @@ export class SorobanContract {
     this.rpcUrl = options.rpcUrl ?? "https://soroban-testnet.stellar.org";
     this.server = new rpc.Server(this.rpcUrl);
     this.signer = options.signer;
+    this.feeSponsor = options.feeSponsor;
+  }
+
+  /** Sends through the fee sponsor if there is one that will, and directly if not. */
+  private async submit(method: string, envelope: ReturnType<typeof TransactionBuilder.fromXDR>): Promise<SponsoredSend> {
+    // Trying both is safe. They carry the same signed transaction, and Stellar takes it once.
+    const sponsored = await this.feeSponsor?.(method, envelope.toXDR()).catch(() => null);
+    if (sponsored) return sponsored;
+    const sent = await this.server.sendTransaction(envelope);
+    return sent.status === "ERROR"
+      ? { status: "ERROR", why: sent.errorResult?.result().switch().name ?? "unknown" }
+      : { status: sent.status, hash: sent.hash };
   }
 
   /** Asks again until the answer comes from a server that has seen our last transaction. */
@@ -297,20 +323,21 @@ export class SorobanContract {
 
     const signed = await signer.signTransaction(ready.toXDR(), this.passphrase);
     const envelope = TransactionBuilder.fromXDR(signed, this.passphrase);
-    let sent = await server.sendTransaction(envelope);
+    let sent = await this.submit(method, envelope);
     // "Try again later" means it wasn't taken, usually because this wallet has one on its way already.
     for (let tries = 1; sent.status === "TRY_AGAIN_LATER" && tries < RESEND_TRIES; tries++) {
       await pause(2_000);
-      sent = await server.sendTransaction(envelope);
+      sent = await this.submit(method, envelope);
     }
     if (sent.status === "TRY_AGAIN_LATER") throw new Error("Stellar is busy, so nothing was sent. Try again in a minute.");
     if (sent.status === "ERROR") {
-      const why = sent.errorResult?.result().switch().name ?? "unknown";
+      const { why } = sent;
       // Another transaction from this wallet got in first. Nothing of ours happened, so build a new one.
       if (why === "txBadSeq" && triesLeft > 0) {
         await pause(1_500);
         return this.send(signer, method, args, onSubmitted, triesLeft - 1);
       }
+      if (why === "txInsufficientBalance") throw new Error("This wallet needs a little XLM for the network fee. Nothing was sent.");
       throw new Error(`Stellar didn't accept the transaction (${why}), so nothing happened.`);
     }
     onSubmitted?.(sent.hash);

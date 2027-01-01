@@ -454,6 +454,7 @@ export function sampleClient(me: string): StudioClient {
       const o = [...current().orders.values()].find((x) => x.passId === passId && x.holder.address === wallet && x.status === "approved");
       return { active: Boolean(o && o.expiresAt > nowSeconds()), expiresAt: o?.expiresAt ?? 0 };
     },
+    listRefunds: async () => [],
     getTransactions: async () => ({ visits: [] }),
     async loadStudio(address) {
       const orders = studioOrders(address);

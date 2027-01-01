@@ -8,6 +8,7 @@ import { play } from "../../landing/sound";
 import { Link } from "../../routing/router";
 import { readUsdcBalance, sendEvmCall, waitForEvmReceipt } from "../../wallets/evmWallet";
 import { problemText, reader } from "../desk/client";
+import { useGasCover } from "../desk/gasless";
 import { useDesk } from "../desk/Desk";
 import { closedBecause, condition, count, isActive, money, passFromSlug, placesLeft, priceText, promise, shortWallet, usdc } from "../desk/text";
 import { ActButton, Field, Problem, Sheet, Toggle } from "../ui/bits";
@@ -63,6 +64,7 @@ function Pay({ pass, handle, studio, onChanged }: { pass: StudioPass; handle: st
   const [help, setHelp] = useState(false);
   const [topping, setTopping] = useState(() => wallets.stellar?.kind === "test" && Number(pass.terms.price) > 0);
   const [again, setAgain] = useState(false);
+  const covered = useGasCover();
   const [step, setStep] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -284,6 +286,10 @@ function Pay({ pass, handle, studio, onChanged }: { pass: StudioPass; handle: st
         <li>{pass.terms.minPeople ? "The studio answers once enough people have joined." : "The studio has 24 hours to answer."}</li>
         <li>{free ? "If it’s a yes, your pass starts." : "Yes: they’re paid and your pass starts. No, or no answer: you get it all back."}</li>
       </ol>
+      {rail === "stellar" && covered.stellar && <p className="ws-dim">We pay the network fee. You pay {free ? "nothing" : `${usdc(pays)} and nothing else`}.</p>}
+      {rail === "chain" && covered.refunds && (
+        <p className="ws-dim">Your wallet pays a small network fee on {SOURCE_CHAINS[chain].name}. If the money comes back, we pay that one.</p>
+      )}
     </div>
   );
 }

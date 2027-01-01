@@ -251,7 +251,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: "What if I paid from Base, Avalanche or Ethereum?",
-    a: "Your payment is held on Stellar like any other. If it has to go back, it goes to the same wallet on the same chain. You collect it with one transaction there.",
+    a: "Your payment is held on Stellar like any other. If it has to go back, it goes to the same wallet on the same chain, and we pay the gas.",
   },
   {
     q: "Is this using real money?",

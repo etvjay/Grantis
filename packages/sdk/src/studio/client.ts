@@ -194,6 +194,8 @@ export interface StudioClient {
   /** Does this wallet have this pass right now? */
   getAccess(passId: number, wallet: string): Promise<{ active: boolean; expiresAt: number }>;
   /** Transactions behind an order, for as long as the network keeps them: about a week. */
+  /** Orders whose money went back since this time, at any studio. Stellar remembers about a week. */
+  listRefunds(since: number): Promise<number[]>;
   getTransactions(order: StudioOrder): Promise<{ pay?: string; approve?: string; refund?: string; visits: string[] }>;
   loadStudio(address: string): Promise<StudioBook>;
   /** `wallets` are ones to include even if they aren't linked to the ID. */
@@ -407,6 +409,11 @@ export function createStudioClient(
         expires_at: bigint;
       };
       return { active: raw.active, expiresAt: Number(raw.expires_at) };
+    },
+
+    async listRefunds(since) {
+      const events = await contract.events([[topic("order_refunded"), "*", "*"]], since);
+      return [...new Set(events.map((e) => Number(e.topics[0])))];
     },
 
     async getTransactions(order) {

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import type { GrantStatus, PaymentStatus } from "@grantis-stellar/protocol";
-import type { CreateOrderInput, ListOrdersFilter, OrderRecord } from "./store.js";
+import type { CreateOrderInput, GasUse, ListOrdersFilter, OrderRecord } from "./store.js";
 
 /**
  * PostgreSQL / Neon OrderStore backed by migrations/001_init.sql + 002_cursors_and_auth.sql.
@@ -152,6 +152,27 @@ export class PgOrderStore {
 
   async deleteOrder(id: string): Promise<void> {
     await this.pool.query("DELETE FROM orders WHERE id = $1", [id]);
+  }
+
+  /** Counts one use, unless it would pass a limit. One statement, so two at once can't both slip in. */
+  async takeGas(use: GasUse): Promise<boolean> {
+    if (use.cost > use.mostSpent || use.mostUses < 1) return false;
+    const res = await this.pool.query(
+      `INSERT INTO gas_use (day, who, kind, uses, spent)
+       VALUES ((NOW() AT TIME ZONE 'utc')::date, $1, $2, 1, $3)
+       ON CONFLICT (day, who, kind) DO UPDATE SET
+         uses = gas_use.uses + 1,
+         spent = gas_use.spent + EXCLUDED.spent
+       WHERE gas_use.uses < $4 AND gas_use.spent + EXCLUDED.spent <= $5
+       RETURNING uses`,
+      [use.who, use.kind, use.cost, use.mostUses, use.mostSpent]
+    );
+    return res.rows.length > 0;
+  }
+
+  /** Yesterday's limits don't matter, so there's no reason to keep who used what. */
+  async forgetGas(): Promise<void> {
+    await this.pool.query("DELETE FROM gas_use WHERE day < (NOW() AT TIME ZONE 'utc')::date - 30");
   }
 
   async getCursor(name: string): Promise<{ cursorVal: string | null; ledgerSeq: number | null }> {

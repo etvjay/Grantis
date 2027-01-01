@@ -63,6 +63,15 @@ export interface ListOrdersFilter {
   buyerFujiWallet?: string;
 }
 
+/** One thing the gas wallet is asked to pay for, and the most it may do in a day. */
+export interface GasUse {
+  who: string;
+  kind: "stellar" | "refund";
+  cost: number;
+  mostUses: number;
+  mostSpent: number;
+}
+
 export class OrderStore {
   private readonly db: DatabaseSync;
 
@@ -72,6 +81,15 @@ export class OrderStore {
       CREATE TABLE IF NOT EXISTS meta (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS gas_use (
+        day TEXT NOT NULL,
+        who TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        uses INTEGER NOT NULL,
+        spent INTEGER NOT NULL,
+        PRIMARY KEY (day, who, kind)
       );
 
       CREATE TABLE IF NOT EXISTS orders (
@@ -121,6 +139,23 @@ export class OrderStore {
 
   close(): void {
     this.db.close();
+  }
+
+  /** Counts one use, unless it would pass a limit. */
+  takeGas(use: GasUse): boolean {
+    if (use.cost > use.mostSpent || use.mostUses < 1) return false;
+    const taken = this.db
+      .prepare(
+        `INSERT INTO gas_use (day, who, kind, uses, spent) VALUES (date('now'), ?, ?, 1, ?)
+         ON CONFLICT (day, who, kind) DO UPDATE SET uses = uses + 1, spent = spent + excluded.spent
+         WHERE uses < ? AND spent + excluded.spent <= ? RETURNING uses`
+      )
+      .get(use.who, use.kind, use.cost, use.mostUses, use.mostSpent);
+    return taken !== undefined;
+  }
+
+  forgetGas(): void {
+    this.db.exec("DELETE FROM gas_use WHERE day < date('now', '-30 days')");
   }
 
   nextInvoiceTag(): bigint {

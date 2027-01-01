@@ -126,6 +126,30 @@ if (transfer.state === "ready") {
 
 If the pass sold out or changed while the money was on its way, `open` still succeeds and the contract sends the payment straight back. Check the order's `status`. For a refund, follow it with `getRefund`, [as with plain escrow](/docs/refunds#2-wait-for-circle).
 
+## Pay no gas
+
+On testnet, Grantis can pay a buyer's network fee. They need USDC and an account that can hold it, and nothing else.
+
+```ts
+import { deliverRefund, grantisPaysFees } from "@grantis-stellar/sdk/studio";
+
+const covered = createStudioClient({ signer: maya, feeSponsor: grantisPaysFees() });
+```
+
+`buy` and everything else a buyer does then goes through our server, which wraps the signed transaction and pays the fee. The buyer still signs their own payment, so they stay the payer on record, and any refund goes to them. If our server can't help, their wallet pays as usual.
+
+For a refund to another chain, ask us to deliver it:
+
+```ts
+const drop = await deliverRefund(orderId); // "waiting", "sent", "delivered" or "unavailable"
+```
+
+Ask again every few seconds while it says `waiting`. If it says `unavailable`, use `getRefund` and send the transaction from any wallet.
+
+**Where the money goes isn't up to us.** The contract writes the buyer's address into the transfer, and Circle signs it. Our server checks it matches the wallet that paid before spending any gas, and it never holds a buyer's USDC.
+
+To run your own, `feeSponsor` takes any function that receives the signed transaction. Ours is in [`services/api/src/gasless.ts`](https://github.com/etvjay/Grantis/tree/main/services/api/src/gasless.ts). It covers 30 calls a day for each wallet.
+
 ## Errors
 
 A refusal from the contract is an `EscrowContractError` with a `code`, a `reason` such as `"SoldOut"`, and a message you can show someone. [The full list](/docs/studio-contract#when-it-says-no) is on the contract's page. The rest work [as they do for plain escrow](/docs/errors).

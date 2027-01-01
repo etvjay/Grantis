@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { StrKey } from "@stellar/stellar-sdk";
 import { inTurn, isBusy } from "../escrow/soroban.js";
+import { readBurn } from "../escrow/circle.js";
+import { deliverRefund, grantisPaysFees } from "./gasless.js";
 import {
   STUDIO_CONTRACT_ID,
   createEntryKey,
@@ -108,4 +110,30 @@ test("a full server is worth asking again, and a refusal isn't", () => {
   for (const no of [{ code: -32602, message: "invalid" }, { response: { status: 400 } }, new Error("no"), null]) {
     assert.equal(isBusy(no), false);
   }
+});
+
+test("a refund says where it's going, and nobody delivering it can change that", () => {
+  const word = (hex: string) => hex.padStart(64, "0");
+  const buyer = "393cdf35ad383f30fafb4de530b796df6cf570db";
+  const header = "00000001" + "0000001b" + "00000006" + word("1") + word("2") + word("3") + word("0") + "000007d0" + "000007d0";
+  const message = `0x${header}00000001${word("4")}${word(buyer)}${word((1_003_700).toString(16))}${word("5")}${word("0").repeat(3)}` as const;
+  assert.deepEqual(readBurn(message), { toDomain: 6, recipient: `0x${buyer}`, units: 1_003_700n, sender: word("5") });
+  assert.equal(readBurn("0x00"), null);
+  assert.equal(readBurn(message.replace(word(buyer), `1${word(buyer).slice(1)}`) as `0x${string}`), null, "not an EVM address");
+});
+
+test("Grantis is only asked about things buyers do, and a no means the wallet pays", async () => {
+  const asked: string[] = [];
+  const api = (status: number, body: unknown) => ({
+    apiUrl: "https://api.test/",
+    fetch: (async (url: string) => (asked.push(url), new Response(JSON.stringify(body), { status }))) as unknown as typeof fetch,
+  });
+  const yes = grantisPaysFees(api(200, { status: "PENDING", hash: "ab" }));
+  assert.equal(await yes("approve", "AAAA"), null);
+  assert.deepEqual(asked, []);
+  assert.deepEqual(await yes("buy", "AAAA"), { status: "PENDING", hash: "ab" });
+  assert.deepEqual(asked, ["https://api.test/v1/gasless/stellar"]);
+  assert.equal(await grantisPaysFees(api(429, { error: "daily_limit" }))("buy", "AAAA"), null);
+  assert.deepEqual(await deliverRefund(1, api(200, { state: "waiting" })), { state: "waiting" });
+  assert.deepEqual(await deliverRefund(1, api(503, { error: "gasless_off" })), { state: "unavailable" });
 });

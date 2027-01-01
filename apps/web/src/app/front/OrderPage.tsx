@@ -6,6 +6,7 @@ import { Link } from "../../routing/router";
 import { connectEvmWallet, sendEvmCall, waitForEvmReceipt } from "../../wallets/evmWallet";
 import { courierClient } from "../desk/courier";
 import { problemText, reader } from "../desk/client";
+import { bringRefundHome } from "../desk/gasless";
 import { useDesk } from "../desk/Desk";
 import { CHANGED } from "../desk/sample";
 import { canApprove } from "../desk/stats";
@@ -66,6 +67,18 @@ export function OrderPage({ id }: { id: number }) {
       window.removeEventListener(CHANGED, soon);
     };
   }, [refresh]);
+
+  const seen = view && typeof view === "object" ? view : null;
+  const owed = seen?.order.status === "refunded" && seen.order.payer.kind === "evm" && seen.refund?.state !== "delivered";
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (!owed) return;
+    let live = true;
+    void bringRefundHome(id).then((ok) => live && (ok ? refresh() : setStuck(true)));
+    return () => {
+      live = false;
+    };
+  }, [owed, id, refresh]);
 
   const code = orderCode(id);
   const pretty = `${code.slice(0, 4)}-${code.slice(4)}`;
@@ -209,7 +222,7 @@ export function OrderPage({ id }: { id: number }) {
                 {collecting ?? "Send the money back"}
               </button>
             )}
-            {refund?.state === "ready" && (
+            {refund?.state === "ready" && stuck && (
               <button type="button" className="lg-btn lg-btn-gold" data-quiet disabled={collecting !== null} onClick={() => void collect()}>
                 {collecting ?? `Collect ${usdc(order.paid)} on ${chain}`}
               </button>
@@ -225,9 +238,9 @@ export function OrderPage({ id }: { id: number }) {
             <p className="ws-dim">
               {refund?.state === "delivered"
                 ? `The money is back in ${shortWallet(order.payer.address)} on ${chain}.`
-                : refund?.state === "ready"
-                  ? `It has left Stellar. Collecting it on ${chain} takes one transaction, and it can only land in ${shortWallet(order.payer.address)}.`
-                  : `Circle is moving it back to ${chain}. That usually takes under a minute.`}
+                : refund?.state === "ready" && stuck
+                  ? `It has left Stellar, but we couldn’t deliver it on ${chain}. You can, with one transaction. It can only land in ${shortWallet(order.payer.address)}.`
+                  : `It’s on its way back to ${shortWallet(order.payer.address)} on ${chain}. That usually takes under a minute, and there’s nothing for you to do or pay.`}
             </p>
           )}
 

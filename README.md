@@ -49,7 +49,7 @@ Just looking? Walk around [a sample studio](https://usegrantis.vercel.app/app/sa
 | Passes with a price, a length, visits, places and a date | Every pass they hold, what it gives and why they have it |
 | A queue to approve or decline, showing who gets paid what | An entry code that only their own phone can make |
 | Instructors with a cut of each pass | Payments and receipts anyone can check |
-| Helpers who can approve, up to a daily limit the contract enforces | Sponsored places that cost less |
+| Helpers who can approve, up to a daily limit the contract enforces | Sponsored places that cost less, and no network fee on Stellar |
 | Classes that only go ahead if enough people join | Paying for someone else |
 | Everyone who's in, and when they last came | Work and pay, for people on a studio's team |
 | A door scanner for any phone | Sponsoring places for others |
@@ -154,7 +154,7 @@ Submissions opened on December 14, 2026. This repository starts on December 25, 
 
 **Unfinished**
 - No security audit, and no main network.
-- A refund to another chain isn't automatic. The buyer presses **Collect** and pays a small network fee there.
+- Grantis pays a buyer's network fees on Stellar, and the gas to deliver refunds to other chains, from a wallet with a daily limit. Paying from another chain still costs the buyer that chain's own gas.
 - The 24-hour refund is covered by contract tests. We haven't waited out a real 24 hours on testnet.
 - A buyer can't cancel while the studio is deciding.
 - Nobody gets an email or a notification when an order arrives or is answered.
