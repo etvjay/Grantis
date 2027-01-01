@@ -24,7 +24,9 @@ Buyers can pay from Stellar, Base, Avalanche or Ethereum. They need USDC and not
 
 ## Contents
 
-**Start here:** [Try it in two minutes](#try-it-in-two-minutes-on-a-phone-or-a-computer) · [For judges](#for-judges) · [The problem](#the-problem) · [Why now](#why-now-everyone-is-teaching-ai)
+**Start here:** [Try it in two minutes](#try-it-in-two-minutes-on-a-phone-or-a-computer) · [For judges](#for-judges) · [The problem](#the-problem) · [What's new here](#whats-new-here-and-what-isnt) · [Why now](#why-now-everyone-is-teaching-ai)
+
+**When it goes wrong:** [Every way an order can end](#where-the-money-goes) · [A refund across chains, step by step](#how-it-works) · [Declined orders you can open](#verify-it-on-stellar-testnet) · [What's unfinished](#whats-unfinished-test-only-or-mocked)
 
 **Use it:** [Who it's for](#who-its-for) · [What you could run](#what-you-could-run-and-how-to-set-it-up) · [One course, start to finish](#one-course-start-to-finish) · [How to use Grantis](#how-to-use-grantis) · [New to Stellar?](#new-to-stellar) · [Everything it does](#everything-it-does) · [Where the money goes](#where-the-money-goes)
 
@@ -39,9 +41,10 @@ Buyers can pay from Stellar, Base, Avalanche or Ethereum. They need USDC and not
 Nothing to install, no wallet and no sign-up:
 
 1. Open [usegrantis.vercel.app/app](https://usegrantis.vercel.app/app), choose **I run a studio**, then **Make me a test wallet**.
-2. Name your studio and choose **Add example passes**.
+2. Name your studio, choose **Open the studio**, then **Add example passes**.
 3. Choose **Buy from myself**. The page switches you to a second test wallet, filled with test money. Pick a pass and pay.
 4. Choose **Answer it as the studio**, then **Approve**. You see who got paid.
+5. **Now try a no.** Buy from yourself again, and choose **Decline** this time. The full amount goes back to the buyer, no pass starts, and the receipt says both.
 
 These are real transactions on Stellar testnet. The receipt links to each one.
 
@@ -52,7 +55,7 @@ Just looking? Walk around [a sample studio](https://usegrantis.vercel.app/app/sa
 | You're scoring | Where to look |
 |---|---|
 | **Working product** | The [two-minute try](#try-it-in-two-minutes-on-a-phone-or-a-computer) above, [real orders, linked to their transactions](#verify-it-on-stellar-testnet), and `node scripts/verify-live.mjs`, which checks 50 on-chain facts in a few seconds with no keys |
-| **Innovation** | [The payment and the pass change in one transaction](#how-it-works), and [one signature from another chain](#take-payment-from-another-chain) where the refund can only reach the person who signed |
+| **Innovation** | [What's new here, and what isn't](#whats-new-here-and-what-isnt), next to other projects on Stellar, and [what we used from Stellar's 2026](#what-we-used-from-stellars-2026). Open [a receipt](https://usegrantis.vercel.app/r/9NQFZNRD) and press **Check on Stellar** to see Protocol 30 at work |
 | **Market fit** | [Why now](#why-now-everyone-is-teaching-ai), with real classes on sale today, and [what you could run](#what-you-could-run-and-how-to-set-it-up) |
 | **Code quality** | [More than 160 tests](#run-the-tests) on every pull request, a [published SDK](https://www.npmjs.com/package/@grantis-stellar/sdk) the app itself is built on, and [docs whose code samples are compiled by a test](https://usegrantis.vercel.app/docs/studio-sdk) |
 
@@ -87,6 +90,25 @@ Four steps, and a gap in the middle: after the yes, the school still doesn't kno
 | If nobody answers | The hold runs out | Doesn't apply | Depends on the escrow | Anyone can return the money |
 | Access is part of the payment | No, a separate record | No, a separate record | No, you build it | Yes, one transaction does both |
 | Who keeps to the rules | The platform | The platform | The contract | The contract. Nobody owns it, including us |
+
+### What's new here, and what isn't
+
+Holding money in a contract on Stellar isn't new, and neither are tickets. What we haven't found elsewhere is a payment that waits for a person to say who gets in, where that one answer pays everyone and opens the door.
+
+| On Stellar today | What it's good at | Where Grantis is different |
+|---|---|---|
+| [Trustless Work](https://docs.trustlesswork.com/trustless-work/v2-en/introduction/technology-overview) | Escrow for work and deliveries, with milestones, several approvers and someone to settle disputes. Other apps build on it | Made for letting people in, not for work delivered. There's one decision, silence has an answer too, and the yes creates the pass |
+| [StellarKino](https://github.com/Smeagol1907/stellarkino), also in this hackathon | Tickets to online film nights. Viewers pay with a passkey, and can refund themselves until the show starts | Anyone who pays there gets a ticket. Here the host chooses, helpers are paid in the same transaction, and buyers can pay from other chains |
+| [Tickie](https://github.com/tickie-io/soroban-ticket-registry) | Tickets for large live events, already used by organisers off-chain | Small groups where each person is chosen, and USDC that's refunded if they aren't |
+
+We read their public pages on January 1, 2027. If we've got something wrong, [tell us](https://github.com/etvjay/Grantis/issues) and we'll fix it.
+
+Four things we built for this that are harder than they look:
+
+- **Approve, pay and admit in one transaction.** One yes pays up to six wallets, spends a sponsor's share and starts the pass.
+- **A refund that finds its way home.** Pay from Base with one signature, and a no sends the money back to that wallet on Base, whoever sent the transaction for you.
+- **A door that can't be fooled by a screenshot,** because the contract checks a signature made on the holder's phone seconds ago.
+- **Minimums that protect both sides.** Until enough people join, the contract won't let the host take anyone's money.
 
 ## Why now: everyone is teaching AI
 
@@ -260,7 +282,7 @@ On the main network you'd turn USDC into local money with an exchange or a cash-
 |---|---|
 | One ID for all your wallets | For buyers: every pass, payment and job in one place |
 | A receipt with its own link | Anyone can open it, without a wallet |
-| Receipts you can keep | Signed twice, once with ML-DSA-65, which is designed to resist quantum computers |
+| Receipts you can keep | Signed twice, once with ML-DSA-65, which is designed to resist quantum computers. Your browser can check them, and so can Stellar itself |
 | Records for the studio | Who's in, what came in, and a spreadsheet of every order |
 
 ## Where the money goes
@@ -402,6 +424,7 @@ The contract checks the signature, so a turnstile, a kiosk or your own scanner a
 | Return overdue money | `refund`. Anyone can call it, so a small script could look after every studio |
 | Pay your buyers' Stellar fees | `feeSponsor`. Use `grantisPaysFees()` or your own function |
 | Check a signed receipt, even offline | `getSignedReceipt`, `verifyEscrowReceipt` |
+| Have Stellar check it instead | `verifyReceiptOnStellar`, from version 0.2.1 |
 
 Every write is tried out first. If the contract would refuse, you get an error with a code, a reason such as `SoldOut` and a sentence you can show someone, before a wallet opens. [The full reference](https://usegrantis.vercel.app/docs/studio-sdk).
 
@@ -485,6 +508,16 @@ sequenceDiagram
 - **Someone else can pay the fee.** Stellar lets a second wallet cover a transaction's fee without becoming the payer. On Ethereum-style chains that usually takes a special kind of wallet.
 - **It can check other people's signatures.** The contract verifies a code made on a phone, and a message signed by an Ethereum wallet, by itself. That's how entry codes and linked wallets work with no server in between.
 - **Real USDC, connected to other chains.** Circle issues USDC on Stellar, and its CCTP moves it to and from Base, Avalanche and Ethereum without a wrapped version in the middle.
+
+### What we used from Stellar's 2026
+
+| New this year | What Grantis does with it | In the app? |
+|---|---|---|
+| **Circle CCTP on Stellar,** [since May](https://stellar.org/blog/foundation-news/circle-cctp-is-live-on-stellar) | Brings in payments from Base, Avalanche and Ethereum, and takes refunds back | Yes |
+| **Varial,** the new name for Freighter | Connects and signs, for studios and buyers | Yes |
+| **Quantum-resistant signatures in contracts,** [Protocol 30](https://stellar.org/protocol-upgrades), November | Every receipt is signed with ML-DSA-65. **Check on Stellar** has the network check it, through `GrantisPqAttestor`, and **Try a changed copy** shows it refusing a fake. [Try it on a real order](https://usegrantis.vercel.app/r/9NQFZNRD) | Yes, on every receipt. Payments and passes still use Stellar's ordinary signatures |
+| **Zero-knowledge checks in contracts,** [Protocol 25](https://stellar.org/blog/developers/announcing-stellar-x-ray-protocol-25), January | `GrantisSponsoredSeatZk` lets someone prove they're on a scholarship list without saying who they are | An experiment |
+| **Axelar** | Sent the first version's passes to Avalanche. We replaced it, because the payment and the pass could briefly disagree | No longer |
 
 ## Who you're trusting
 
@@ -570,7 +603,7 @@ pnpm test:all                                                # TypeScript, plus 
 (cd contracts/evm-till && forge test)                        # one-signature payments, with Foundry
 ```
 
-That's 111 TypeScript tests, 43 for the studio contract and 8 for the till. GitHub runs these and the older contracts' tests on every pull request. The contract tests need [Rust](https://rustup.rs) and [Foundry](https://getfoundry.sh).
+That's 113 TypeScript tests, 43 for the studio contract and 8 for the till. GitHub runs these and the older contracts' tests on every pull request. The contract tests need [Rust](https://rustup.rs) and [Foundry](https://getfoundry.sh).
 
 ### Environment variables
 
@@ -631,7 +664,7 @@ These ran on [an earlier version of the same contract](https://stellar.expert/ex
 
 </details>
 
-The plain escrow contracts came first and still work on their own: [`GrantisEscrowRouter`](https://stellar.expert/explorer/testnet/contract/CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6) and [`GrantisCrossChainEscrow`](https://stellar.expert/explorer/testnet/contract/CBQ6PR75SH4SOY3U3GCS5PCAKEWZMSAPLLUAS3W2GOINJQWEKLNIOWDV). Experiments and earlier versions have [their own list](https://usegrantis.vercel.app/docs/addresses#everything-else).
+The plain escrow contracts came first and still work on their own: [`GrantisEscrowRouter`](https://stellar.expert/explorer/testnet/contract/CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6) and [`GrantisCrossChainEscrow`](https://stellar.expert/explorer/testnet/contract/CBQ6PR75SH4SOY3U3GCS5PCAKEWZMSAPLLUAS3W2GOINJQWEKLNIOWDV). `GrantisPqAttestor` checks the signatures on receipts: [`CAEPHGAX3BFX37TU4YHUEXAXBDF5MKVPU72SYWEDJJNHDPHXRFQNV5XB`](https://stellar.expert/explorer/testnet/contract/CAEPHGAX3BFX37TU4YHUEXAXBDF5MKVPU72SYWEDJJNHDPHXRFQNV5XB). Experiments and earlier versions have [their own list](https://usegrantis.vercel.app/docs/addresses#everything-else).
 
 ## What we built during the hackathon
 
@@ -670,7 +703,7 @@ Submissions opened on December 14, 2026. This repository starts on December 25, 
 - Payments, passes, names and linked wallets are public, like everything on these networks.
 
 **Experiments the app doesn't use**
-- Proving you're on a list with a zero-knowledge proof, and checking a quantum-resistant signature on Stellar itself. Each has [a real transaction](https://usegrantis.vercel.app/docs/experiments).
+- Proving you're on a list with a zero-knowledge proof. It has [a real transaction](https://usegrantis.vercel.app/docs/experiments).
 - Private memberships, in `services/api/src/privateCredential.ts`, are tested but not connected to anything.
 
 ## What's next
@@ -730,4 +763,4 @@ Not promises, and in the order we think matters:
 
 ## License
 
-[MIT](./LICENSE)
+[MIT](./LICENSE). The zero-knowledge experiment in `circuits/` uses circomlib and snarkjs, which are under GPL-3.0. Nothing in the app, the API or the npm packages uses them.

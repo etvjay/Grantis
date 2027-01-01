@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { DownloadSimpleIcon, SealCheckIcon, WarningOctagonIcon } from "@phosphor-icons/react";
 import {
+  RECEIPT_CHECKER_CONTRACT_ID,
   getSignedReceipt,
   receiptMatchesOrder,
   verifyEscrowReceipt,
+  verifyReceiptOnStellar,
   type ReceiptCheck,
   type SignedEscrowReceipt,
 } from "@grantis-stellar/sdk/escrow";
@@ -16,6 +18,9 @@ import { crossChainEscrow, escrow } from "../wallets/escrowClient";
 type Result =
   | { kind: "idle" | "checking" | "unreachable" }
   | { kind: "good" | "bad" | "stale"; receipt: SignedEscrowReceipt; check: ReceiptCheck };
+
+/** What Stellar itself said about the signatures: on the real receipt, then on a copy we changed. */
+type Ruling = "idle" | "asking" | "yes" | "no" | "unreachable";
 
 /** Reads the order and its signed receipt side by side, and compares the two. */
 async function checkOnce(receiptId: string) {
@@ -44,6 +49,8 @@ function download(receipt: SignedEscrowReceipt) {
 /** Lets anyone holding a receipt link check that Grantis signed it and that Stellar agrees. */
 export function SignatureCheck({ receiptId, onNavigate }: { receiptId: string; onNavigate: (to: string) => void }) {
   const [result, setResult] = useState<Result>({ kind: "idle" });
+  const [real, setReal] = useState<Ruling>("idle");
+  const [fake, setFake] = useState<Ruling>("idle");
 
   async function run() {
     setResult({ kind: "checking" });
@@ -60,7 +67,23 @@ export function SignatureCheck({ receiptId, onNavigate }: { receiptId: string; o
     }
   }
 
+  /** Protocol 30 lets a contract check ML-DSA signatures, so Stellar can answer without our code in between. */
+  async function askStellar(say: (ruling: Ruling) => void, changed: boolean) {
+    say("asking");
+    try {
+      const receipt = "receipt" in result ? result.receipt : await getSignedReceipt(receiptId);
+      if (!receipt) throw new Error("Not there yet");
+      const facts = changed ? { ...receipt.facts, amount: `9${receipt.facts.amount}` } : receipt.facts;
+      const good = await verifyReceiptOnStellar({ ...receipt, facts });
+      play(good === changed ? "decline" : "approve");
+      say(good ? "yes" : "no");
+    } catch {
+      say("unreachable");
+    }
+  }
+
   const done = "receipt" in result ? result : null;
+  const ruled = real === "yes" || real === "no";
   return (
     <section className="gr-sign" data-result={result.kind} aria-live="polite">
       <div className="gr-sign-head">
@@ -100,6 +123,34 @@ export function SignatureCheck({ receiptId, onNavigate }: { receiptId: string; o
           </div>
         </dl>
       )}
+      {ruled && (
+        <dl className="gr-receipt-dl">
+          <div className="gr-receipt-dl-row">
+            <dt>Stellar’s own check, both signatures</dt>
+            <dd>{real === "yes" ? "Valid" : "Not valid"}</dd>
+          </div>
+          {(fake === "yes" || fake === "no") && (
+            <div className="gr-receipt-dl-row">
+              <dt>A copy with the amount changed</dt>
+              <dd>{fake === "no" ? "Refused" : "Valid"}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {real !== "idle" && real !== "asking" && (
+        <p className="gr-sign-say">
+          {real === "unreachable" || fake === "unreachable" ? (
+            "Stellar didn’t answer just now. That says nothing about the receipt, so try again in a moment."
+          ) : (
+            <>
+              <a className="gr-inline-link" href={`https://stellar.expert/explorer/testnet/contract/${RECEIPT_CHECKER_CONTRACT_ID}`} target="_blank" rel="noreferrer">
+                A contract on Stellar
+              </a>{" "}
+              checked them, with the quantum-resistant check that arrived in Protocol 30. It was a free dry run, so nothing was recorded.
+            </>
+          )}
+        </p>
+      )}
       <div className="gr-sign-acts">
         {done?.kind === "good" ? (
           <button type="button" className="gr-btn-ghost" onClick={() => download(done.receipt)}>
@@ -109,6 +160,17 @@ export function SignatureCheck({ receiptId, onNavigate }: { receiptId: string; o
         ) : (
           <button type="button" className="gr-btn-ghost" data-quiet disabled={result.kind === "checking"} onClick={() => void run()}>
             {result.kind === "checking" ? "Checking…" : result.kind === "idle" ? "Check signature" : "Check again"}
+          </button>
+        )}
+        {real === "yes" ? (
+          fake !== "no" && (
+            <button type="button" className="gr-btn-ghost" data-quiet disabled={fake === "asking"} onClick={() => void askStellar(setFake, true)}>
+              {fake === "asking" ? "Asking Stellar…" : "Try a changed copy"}
+            </button>
+          )
+        ) : (
+          <button type="button" className="gr-btn-ghost" data-quiet disabled={real === "asking"} onClick={() => void askStellar(setReal, false)}>
+            {real === "asking" ? "Asking Stellar…" : "Check on Stellar"}
           </button>
         )}
         <Link to="/docs/signed-receipts" onNavigate={onNavigate} className="gr-inline-link">

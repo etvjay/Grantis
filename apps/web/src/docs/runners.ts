@@ -4,6 +4,7 @@ import {
   getSignedReceipt,
   receiptMatchesOrder,
   verifyEscrowReceipt,
+  verifyReceiptOnStellar,
 } from "@grantis-stellar/sdk/escrow";
 import { createStudioClient, orderNumber } from "@grantis-stellar/sdk/studio";
 
@@ -29,6 +30,11 @@ export const RUNNERS: Readonly<Record<string, () => Promise<unknown>>> = {
     const [receipt, order] = await Promise.all([getSignedReceipt(`esc_${APPROVED}`), createEscrowClient().getOrder(APPROVED)]);
     if (!receipt || !order) throw new Error("No receipt for this order.");
     return { ...verifyEscrowReceipt(receipt), matchesStellar: receiptMatchesOrder(receipt, order) };
+  },
+  receiptOnStellar: async () => {
+    const receipt = await getSignedReceipt("order_9NQFZNRD");
+    if (!receipt) throw new Error("No receipt for this order.");
+    return verifyReceiptOnStellar(receipt);
   },
   crossChainRefund: async () => {
     const escrow = createCrossChainEscrowClient();

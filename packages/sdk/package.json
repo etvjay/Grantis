@@ -1,6 +1,6 @@
 {
   "name": "@grantis-stellar/sdk",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Sell places you get to say yes or no to, with USDC on Stellar. Studios, passes, teams, sponsors and QR entry, plus escrow for payments from Stellar, Avalanche, Base and Ethereum testnets.",
   "license": "MIT",
   "repository": {

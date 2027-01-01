@@ -1014,6 +1014,12 @@
   font: 500 14.5px/1.3 var(--gr-sans);
 }
 
+.ws-missing {
+  align-self: center;
+  color: var(--gr-ink-muted);
+  font-size: 13.5px;
+}
+
 .ws-field > small {
   color: var(--gr-ink-muted);
   font-size: 13.5px;

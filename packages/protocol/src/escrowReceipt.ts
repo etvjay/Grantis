@@ -15,7 +15,8 @@ import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import type { HybridSigningKeyPair } from "./pqc.js";
 
 const DOMAIN = "grantis:escrow-receipt:v1";
-const CONTEXT = utf8ToBytes("grantis/escrow-receipt/v1");
+/** Keeps an ML-DSA signature on a receipt from meaning anything elsewhere. */
+export const RECEIPT_CONTEXT = utf8ToBytes("grantis/escrow-receipt/v1");
 
 /** What the contract said about an order at `readAt`. */
 export interface EscrowReceiptFacts {
@@ -69,7 +70,7 @@ export interface ReceiptCheck {
 }
 
 /** The exact bytes that get signed. The order of the fields is part of the format. */
-function message(f: EscrowReceiptFacts): Uint8Array {
+export function receiptMessage(f: EscrowReceiptFacts): Uint8Array {
   return utf8ToBytes(
     JSON.stringify([
       DOMAIN,
@@ -94,7 +95,7 @@ export function signEscrowReceipt(
   facts: EscrowReceiptFacts,
   keys: HybridSigningKeyPair,
 ): SignedEscrowReceipt {
-  const msg = message(facts);
+  const msg = receiptMessage(facts);
   return {
     version: 1,
     facts,
@@ -105,7 +106,7 @@ export function signEscrowReceipt(
     mlDsa65: {
       publicKey: keys.mlDsa65PublicKeyHex,
       signature: bytesToHex(
-        ml_dsa65.sign(msg, hexToBytes(keys.mlDsa65SecretKeyHex), { context: CONTEXT }),
+        ml_dsa65.sign(msg, hexToBytes(keys.mlDsa65SecretKeyHex), { context: RECEIPT_CONTEXT }),
       ),
     },
   };
@@ -138,7 +139,7 @@ export function verifyEscrowReceipt(
       receipt.ed25519.publicKey === trusted.ed25519PublicKey &&
       ed25519.verify(
         hexToBytes(receipt.ed25519.signature),
-        message(receipt.facts),
+        receiptMessage(receipt.facts),
         hexToBytes(receipt.ed25519.publicKey),
       ),
   );
@@ -147,8 +148,8 @@ export function verifyEscrowReceipt(
     return (
       receipt.version === 1 &&
       bytesToHex(sha256(key)) === trusted.mlDsa65PublicKeySha256 &&
-      ml_dsa65.verify(hexToBytes(receipt.mlDsa65.signature), message(receipt.facts), key, {
-        context: CONTEXT,
+      ml_dsa65.verify(hexToBytes(receipt.mlDsa65.signature), receiptMessage(receipt.facts), key, {
+        context: RECEIPT_CONTEXT,
       })
     );
   });

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { StrKey } from "@stellar/stellar-sdk";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { SorobanDataBuilder, StrKey, nativeToScVal } from "@stellar/stellar-sdk";
 import { decodeFunctionData, parseAbi } from "viem";
 import {
   CCTP_MESSAGE_TRANSMITTER,
@@ -16,6 +18,7 @@ import {
   receiptFacts,
   receiptMatchesOrder,
   usdcUnits,
+  verifyReceiptOnStellar,
   type CrossChainOrder,
   type EscrowOrder,
   type SignedEscrowReceipt,
@@ -184,5 +187,48 @@ test("names are tidied up, and anything that can't be a link is refused", () => 
   assert.equal(cleanName(" @Maya-Studio "), "maya-studio");
   for (const bad of ["", "@", "a", "-maya", "maya studio", "mäya", "a/b", "x".repeat(33)]) {
     assert.throws(() => cleanName(bad), /A name is/, bad);
+  }
+});
+
+test("Stellar's check of a receipt is a yes, a no, or an error, and never a guess", async () => {
+  const key = { ed25519PublicKey: "11".repeat(32), mlDsa65PublicKeySha256: "22".repeat(32) };
+  const receipt: SignedEscrowReceipt = {
+    version: 1,
+    facts: {
+      receiptId: "order_TEST", network: "stellar-testnet", contract: "C", paidFrom: "stellar-testnet", buyer: "G", studio: "G",
+      token: "C", amount: "100000000", status: "approved", openedAt: 1, deadline: 2, resolvedAt: 3, readAt: 4,
+    },
+    ed25519: { publicKey: key.ed25519PublicKey, signature: "33".repeat(64) },
+    mlDsa65: { publicKey: "44".repeat(1_952), signature: "55".repeat(3_309) },
+  };
+  const record = nativeToScVal({
+    ed25519_pubkey: Buffer.from(key.ed25519PublicKey, "hex"),
+    ml_dsa_65_pubkey_sha256: Buffer.from(key.mlDsa65PublicKeySha256, "hex"),
+  });
+  const good = {
+    results: [{ auth: [], xdr: record.toXDR("base64") }],
+    transactionData: new SorobanDataBuilder().build().toXDR("base64"),
+    minResourceFee: "1",
+  };
+  let answer: object = good;
+  const stellar = createServer((_, response) =>
+    response.setHeader("content-type", "application/json").end(
+      JSON.stringify({ jsonrpc: "2.0", id: 1, result: { latestLedger: 2 ** 31, events: [], ...answer } }),
+    ),
+  );
+  await new Promise<void>((ready) => stellar.listen(0, "127.0.0.1", ready));
+  // A network of its own, so the ledger number here doesn't reach the other tests.
+  const at = { rpcUrl: `http://127.0.0.1:${(stellar.address() as AddressInfo).port}`, networkPassphrase: "receipts" };
+  try {
+    assert.equal(await verifyReceiptOnStellar(receipt, { ...at, trusted: key }), true);
+    assert.equal(await verifyReceiptOnStellar(receipt, at), false, "good signatures, but not by Grantis's keys");
+    const cut = { ...receipt, mlDsa65: { ...receipt.mlDsa65, signature: "55" } };
+    assert.equal(await verifyReceiptOnStellar(cut, { ...at, trusted: key }), false);
+    answer = { error: "HostError: Error(Crypto, InvalidInput)" };
+    assert.equal(await verifyReceiptOnStellar(receipt, { ...at, trusted: key }), false);
+    answer = { error: "HostError: Error(Storage, MissingValue)" };
+    await assert.rejects(verifyReceiptOnStellar(receipt, { ...at, trusted: key }), /MissingValue/);
+  } finally {
+    stellar.close();
   }
 });
