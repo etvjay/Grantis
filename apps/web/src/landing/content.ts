@@ -1,21 +1,20 @@
-export const APPROVED_RECEIPT_PATH =
-  "/r/esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e";
-export const DECLINED_RECEIPT_PATH =
-  "/r/esc_de556577c355182427eb2cbd71456e4f8af8d4abbd345405e6f769fc578387f6";
+export const APPROVED_RECEIPT_PATH = "/r/NCYWFGDS";
+export const DECLINED_RECEIPT_PATH = "/r/P3HQAF74";
 
 const TX = "https://stellar.expert/explorer/testnet/tx/";
-export const APPROVED_PAY_URL = `${TX}fa7a9fbe9b676d1bf9d349056997df344df2b7888981d01b4a53bffd7821b073`;
-export const APPROVED_TX_URL = `${TX}8f37015e9ad8c8f2c6f0fe43a772b6900e3c6b22a9078e67e6f79aa53c97ff4a`;
-export const DECLINED_PAY_URL = `${TX}9edb5a554589ebd2ebb47d4b14d0f180ea393a3e7354152a0b777a617e74881c`;
-export const DECLINED_REFUND_URL = `${TX}2a6dcbee7b5314a14f3f2ef27ecfb68f16becdc4619176a77a49b1d140ed28cc`;
+export const APPROVED_PAY_URL = `${TX}df83520039ae89ba192043cdec40eec23fc5224d21551526dee83e711caa38e2`;
+export const APPROVED_TX_URL = `${TX}0cee746b1a54cd67f79d796951ae9f64900ff2bbcc821011dd75e35c28a88cda`;
+export const ENTRY_TX_URL = `${TX}5d8f706c8bad157ba61cb29a01e933c16acd5b17dc57e9b6498d533e269a8026`;
+export const DECLINED_PAY_URL = `${TX}75318b7087c4c4451ba6bf2ad847843f8738e931e5aefd1a191a56d09727df59`;
+export const DECLINED_REFUND_URL = `${TX}ac8006bdec5aae3e74f2b0d9d39e6286cc5e245edcf385dbaf448701b00e64b8`;
 
 export const GITHUB_REPO_URL = "https://github.com/etvjay/Grantis";
-export const ESCROW_ROUTER_URL =
-  "https://stellar.expert/explorer/testnet/contract/CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6";
-export const CROSS_CHAIN_ESCROW_URL =
-  "https://stellar.expert/explorer/testnet/contract/CBQ6PR75SH4SOY3U3GCS5PCAKEWZMSAPLLUAS3W2GOINJQWEKLNIOWDV";
+export const STUDIO_CONTRACT_URL =
+  "https://stellar.expert/explorer/testnet/contract/CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO";
+/** Luma explains in its own help pages why crypto tickets can't be approved there. */
+export const LUMA_URL = "https://help.luma.com/p/crypto-payments";
 
-/** The orders replayed on this page. All are real and settled on public test networks. */
+/** The orders replayed on this page. All are real, on public test networks, at our example studio. */
 export const ORDERS = {
   approved: {
     name: "Approved order",
@@ -23,15 +22,21 @@ export const ORDERS = {
     steps: [
       {
         title: "The buyer paid",
-        body: "10 USDC went into the Stellar escrow contract. The pass stayed locked.",
+        body: "10 USDC went into the contract on Stellar. The pass stayed locked.",
         link: "Payment transaction",
         href: APPROVED_PAY_URL,
       },
       {
-        title: "The studio approved",
-        body: "One transaction paid the studio 10 USDC and started a 30-day pass.",
+        title: "The studio said yes",
+        body: "One transaction paid the studio 7 USDC, paid its instructor 3 USDC and started a 30-day pass.",
         link: "Approval transaction",
         href: APPROVED_TX_URL,
+      },
+      {
+        title: "They came in",
+        body: "The instructor scanned the code on the buyer’s phone, and the door recorded one visit.",
+        link: "Entry transaction",
+        href: ENTRY_TX_URL,
       },
     ],
   },
@@ -41,35 +46,34 @@ export const ORDERS = {
     steps: [
       {
         title: "The buyer paid",
-        body: "10 USDC went into the same escrow contract for a second order.",
+        body: "10 USDC went into the same contract for another order.",
         link: "Payment transaction",
         href: DECLINED_PAY_URL,
       },
       {
-        title: "The studio declined",
-        body: "The full 10 USDC went back to the buyer. No pass was issued.",
+        title: "The studio said no",
+        body: "The full 10 USDC went back to the buyer. Nobody was let in and nobody was paid.",
         link: "Refund transaction",
         href: DECLINED_REFUND_URL,
       },
     ],
   },
-  /** Paid on Base, declined on Stellar, refunded on Base. The studio was a test wallet. */
+  /** Paid on Base, declined on Stellar, refunded on Base. */
   crossChain: {
     name: "Paid from Base",
-    receipt: "/r/xesc_af91776853bb2d1c820a85729f9aec4b23866942c2d116f4820942d2dede612a",
-    refundTx: "de5dc6b949526f834bcbf8ae2f8b46b96c4a7cac0c573d89dbfab817b490d342",
+    receipt: "/r/P0ZB3BME",
     steps: [
       {
         title: "The buyer paid on Base",
-        body: "10 USDC left a wallet on Base Sepolia and landed in escrow on Stellar.",
+        body: "10 USDC left a wallet on Base Sepolia and was held on Stellar.",
         link: "Payment on Base",
-        href: "https://sepolia.basescan.org/tx/0x734877baf068fe69423f53502018025707610d7f4f2aecba7bb1475ce2df50d3",
+        href: "https://sepolia.basescan.org/tx/0xf52e80a5189e782fd49e837439fa802bb20244b15b5ba7bb10da51164cba99d8",
       },
       {
         title: "The money came back to Base",
-        body: "The studio declined. The full 10 USDC returned to the same wallet on Base.",
+        body: "The studio said no. The full amount returned to the same wallet on Base.",
         link: "Refund on Base",
-        href: "https://sepolia.basescan.org/tx/0x045c45db1fe81dc5cb85c0a2b56199baaae3f1f6ebb692170144c659bb8cff90",
+        href: "https://sepolia.basescan.org/tx/0xc79bde457491d24b641e2d877dabfcaa7b4b003a5d19c9bcfa1509e3495d6db5",
       },
     ],
   },
@@ -87,15 +91,15 @@ export const PROBLEMS = [
 export const ENDINGS = [
   {
     id: "approved",
-    tab: "Approved",
-    body: "The studio is paid 10 USDC and a 30-day pass starts, in one transaction.",
-    money: "Paid to the studio",
-    access: "30-day pass active",
+    tab: "Yes",
+    body: "The studio is paid, its instructors get their cut, and the pass starts. All in one transaction.",
+    money: "Paid to the studio and its team",
+    access: "Pass active",
   },
   {
     id: "declined",
-    tab: "Declined",
-    body: "The full 10 USDC returns to the buyer and no pass is issued.",
+    tab: "No",
+    body: "Every cent goes back to the buyer, on the chain they paid from.",
     money: "Back with the buyer",
     access: "No pass issued",
   },
@@ -108,32 +112,76 @@ export const ENDINGS = [
   },
 ] as const;
 
+/** The app, one side at a time. */
+export const INSIDE = [
+  {
+    id: "studio",
+    tab: "Run the studio",
+    title: "See who’s waiting, what came in and who’s inside",
+    body: "Create passes, set each instructor’s cut, let someone approve for you up to a daily limit, and download every payment.",
+    image: "/app-studio.webp",
+    alt: "A studio’s home screen: nine people waiting, 290 USDC in over 30 days, and a bar for each day",
+    to: "/app/sample/studio",
+    verb: "Walk around it",
+  },
+  {
+    id: "orders",
+    tab: "Say yes or no",
+    title: "Know exactly who gets paid before you answer",
+    body: "Each order shows who’s asking, how long you have, and how the money splits if you say yes.",
+    image: "/app-orders.webp",
+    alt: "The orders screen, with one order open and its split between the studio and its instructors",
+    to: "/app/sample/studio/orders",
+    verb: "Answer some orders",
+  },
+  {
+    id: "pass",
+    tab: "Hold a pass",
+    title: "What you have, why you have it, and the code that opens the door",
+    body: "One ID for all your wallets. The code changes every 20 seconds, so a screenshot is no use to anyone.",
+    image: "/app-pass.webp",
+    alt: "A buyer’s pass with its entry code, when it ends and why they have it",
+    to: "/app/sample/me",
+    verb: "See Maya’s passes",
+  },
+  {
+    id: "door",
+    tab: "Run the door",
+    title: "Scan a phone and get a straight answer",
+    body: "Let them in, already used, ended, not approved yet, or wrong studio. Any phone with a camera can do it.",
+    image: "/app-door.webp",
+    alt: "The door screen after scanning a good code, showing that Maya is in",
+    to: "/app/sample/studio/door",
+    verb: "Try the door",
+  },
+] as const;
+
 export const PROOF_ROWS = [
   {
     order: "Approved order",
     event: "Payment",
-    detail: "10 USDC locked in escrow while waiting for the studio.",
+    detail: "10 USDC held while the studio decides.",
     link: "View payment",
     href: APPROVED_PAY_URL,
   },
   {
     order: "Approved order",
     event: "Approval",
-    detail: "10 USDC paid to the studio and a 30-day pass started.",
+    detail: "7 USDC to the studio, 3 to its instructor, and a pass, in one transaction.",
     link: "View approval",
     href: APPROVED_TX_URL,
   },
   {
-    order: "Declined order",
-    event: "Payment",
-    detail: "10 USDC locked in escrow for a second test order.",
-    link: "View payment",
-    href: DECLINED_PAY_URL,
+    order: "Approved order",
+    event: "Entry",
+    detail: "The code on the buyer’s phone, checked by the contract at the door.",
+    link: "View entry",
+    href: ENTRY_TX_URL,
   },
   {
     order: "Declined order",
     event: "Refund",
-    detail: "Full 10 USDC returned to the buyer and no pass granted.",
+    detail: "The full 10 USDC returned to the buyer.",
     link: "View refund",
     href: DECLINED_REFUND_URL,
   },
@@ -147,7 +195,7 @@ export const PROOF_ROWS = [
   {
     order: "Paid from Base",
     event: "Refund",
-    detail: "The studio declined, and the full 10 USDC returned to that wallet on Base.",
+    detail: "The studio said no, and the money returned to that wallet on Base.",
     link: "View refund",
     href: ORDERS.crossChain.steps[1].href,
   },
@@ -175,34 +223,38 @@ export const PLAIN_ESCROW = [
 export const STATUS = [
   {
     state: "Working on test networks",
-    body: "Pay, hold, approve, decline, refund after 24 hours, and a public receipt for every order.",
+    body: "Studios, passes, teams and their cuts, classes that need enough people, sponsored places, buyer IDs, entry codes and the door.",
   },
   {
     state: "New",
-    body: "Paying from Base, Avalanche or Ethereum, with refunds to the same wallet on the same chain. We’ve run full orders from Base so far.",
+    body: "All of that went live on January 1. Payments from Base and Ethereum have been tested end to end. Avalanche uses the same code but hasn’t had a full order yet.",
   },
   { state: "Not done", body: "Mainnet and a security audit." },
 ] as const;
 
 export const FAQ_ITEMS = [
   {
-    q: "Why does paying not give instant access?",
-    a: "Your payment is held in escrow until the studio says yes. If they approve, your pass starts. If they decline, you get your money back.",
+    q: "Why doesn’t paying let me straight in?",
+    a: "Because someone on the other side says yes first. Until then a contract holds your money, and the studio can’t touch it. If it’s a no, or there’s no answer in a day, you get it all back.",
   },
   {
-    q: "What does a pass actually do?",
-    a: "It’s a record on the network that says your wallet is allowed in until a date. The studio’s site, or the person on the door, checks it before letting you in. It can’t be copied, sold or lost.",
+    q: "Don’t other ticket sites do this?",
+    a: "With cards, yes. With crypto, Luma turns approvals off, because a blockchain payment can’t be authorized now and captured later. Grantis holds the payment in a contract instead, so it can.",
+  },
+  {
+    q: "What stops someone sharing a pass?",
+    a: "The code comes from one device, changes every 20 seconds and works once. A screenshot is refused at the door.",
+  },
+  {
+    q: "When does an instructor get paid?",
+    a: "In the same transaction as the studio’s yes. The studio sets the cut on each pass, and can’t hold it back afterwards.",
   },
   {
     q: "What if I paid from Base, Avalanche or Ethereum?",
-    a: "Your payment is held on Stellar like any other. If the studio declines or doesn’t answer, the full amount goes back to the same wallet on the same chain. You collect it with one transaction there.",
-  },
-  {
-    q: "Can a buyer check status without connecting a wallet?",
-    a: "Yes. Every order has a public receipt link showing payment status, approval status, a QR code and the pass expiry date. The receipt link can’t open gated content by itself.",
+    a: "Your payment is held on Stellar like any other. If it has to go back, it goes to the same wallet on the same chain. You collect it with one transaction there.",
   },
   {
     q: "Is this using real money?",
-    a: "No. This is a testnet-only prototype for Stellar Hacks: Full Orbit, using test USDC on test networks. No mainnet service or security audit is claimed.",
+    a: "No. This is a prototype on test networks, built for Stellar Hacks: Full Orbit. It hasn’t had a security audit.",
   },
 ] as const;

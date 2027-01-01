@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { goBack, Link } from "../routing/router";
 
@@ -51,20 +52,22 @@ export function RouteBreadcrumbs({
 }
 
 export function BrandMark() {
+  // Each copy needs its own colours: one that's hidden would take them from the rest.
+  const id = useId();
   return (
     <span className="gr-brand-mark" aria-hidden="true">
       <svg width="24" height="24" viewBox="0 0 64 64" fill="none">
         <defs>
-          <linearGradient id="gr-bm-gap" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={`${id}-gap`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#FAF0DF" />
             <stop offset="55%" stopColor="#F0CFA0" />
             <stop offset="100%" stopColor="#C99763" />
           </linearGradient>
-          <linearGradient id="gr-bm-left" x1="0" y1="0" x2="1" y2="0">
+          <linearGradient id={`${id}-left`} x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="#31363A" />
             <stop offset="100%" stopColor="#556066" />
           </linearGradient>
-          <linearGradient id="gr-bm-right" x1="0" y1="0" x2="1" y2="0">
+          <linearGradient id={`${id}-right`} x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="#EDD9BC" />
             <stop offset="100%" stopColor="#A69680" />
           </linearGradient>
@@ -80,9 +83,9 @@ export function BrandMark() {
           strokeOpacity="0.34"
           strokeWidth="2"
         />
-        <rect x="13" y="13" width="15" height="38" rx="2.5" fill="url(#gr-bm-left)" />
-        <rect x="30.5" y="13" width="6" height="38" rx="1.5" fill="url(#gr-bm-gap)" />
-        <rect x="39" y="19" width="12" height="32" rx="2.5" fill="url(#gr-bm-right)" />
+        <rect x="13" y="13" width="15" height="38" rx="2.5" fill={`url(#${id}-left)`} />
+        <rect x="30.5" y="13" width="6" height="38" rx="1.5" fill={`url(#${id}-gap)`} />
+        <rect x="39" y="19" width="12" height="32" rx="2.5" fill={`url(#${id}-right)`} />
       </svg>
     </span>
   );

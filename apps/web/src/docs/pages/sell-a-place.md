@@ -1,51 +1,61 @@
 ---
-title: Sell a place
-summary: Share a link, see who has paid, and decide who gets in. No code.
+title: Run a studio
+summary: Pick an ID, create a pass, share one link, and say who gets in. No code.
 time: ~5 min
 ---
-This page is for the studio: whoever is running the workshop, cohort or community.
+This page is for whoever runs the workshop, cohort or community.
 
-## What you need
+## Open your studio
 
-A Stellar wallet, such as the [Varial extension](https://varialwallet.com), set to the test network. To try it first, the app can make you a test wallet. The wallet is your identity here. Orders are addressed to it, and payments land in it.
+Go to [Studio](/app/studio) and connect a Stellar wallet. It's how you're paid and how you answer. Signing in with email makes you one, and so does **Make me a test wallet**.
 
-It must have USDC added before it can be paid. Your orders page offers to do that for you.
+Then fill in three things: what you're called, a short ID such as `@northstar`, and a sentence or two about what you do. That's your studio. Your page is `usegrantis.vercel.app/@northstar`, and [the ID is yours](/docs/names).
 
-## Share your checkout
+## Create a pass
 
-Open [your orders](/app), connect your wallet and choose **Copy checkout link**. To start with, it ends in your wallet address. [Claim a name](/docs/names) and it becomes something like this:
+A pass is what people buy. Under **Passes**, choose **Create a pass** and say exactly what someone gets.
 
-```text
-https://usegrantis.vercel.app/@maya
-```
+| You set | What it means |
+|---|---|
+| Name, reason and what they get | What the buyer reads before paying |
+| Price | In USDC. 0 makes it free, and you still say yes or no |
+| Days | How long it lasts, from 1 to 90 |
+| Visits | How often it opens the door. 0 means as often as they like |
+| Places | The most people at once. 0 means no limit |
+| A date | For a class or an event, instead of starting when you say yes |
+| Enough people | The pass only goes ahead if this many join in time. [More on that](/docs/classes#classes-that-need-enough-people) |
+| Who gets paid | [A cut for people on your team](/docs/team#give-someone-a-cut) |
 
-Every order costs 10 test USDC for a 30-day pass. Setting your own price isn't in the website yet, but [the SDK](/docs/sdk) takes any amount.
+You can change a pass at any time. Anyone who already paid keeps the deal they paid for, because each order remembers the exact version it was bought under.
 
-## Answer an order
+## Answer the people who ask
 
-New orders appear under **Waiting for you**, usually within 20 seconds. The buyer's money is already in escrow at this point, so you never have to chase it.
+Share your link. When someone asks for a place, they show up on your home page and under **Orders**. Their money is already held by the contract, so you never have to chase it.
+
+Each order shows who's asking, whether they've been before, how long you have, and how the money will be split.
 
 | You choose | What the buyer gets | What you get |
 |---|---|---|
-| **Approve** | A 30-day pass, starting now | The full 10 USDC, in the same transaction |
+| **Approve** | The pass, starting now or on its date | Your part of the price, in the same transaction |
 | **Decline** | The full amount back | Nothing |
 | Nothing, for 24 hours | The full amount back, once anyone sends it | Nothing |
 
-Approving and declining both need a signature in your wallet, and neither can be undone.
-
 > [!WARNING]
-> After 24 hours an order can only be refunded, even if you'd like to approve it. The buyer would have to pay again.
+> After 24 hours an order can only go back, even if you'd like to approve it. The buyer would have to pay again.
 
-## Let people in
+## See who's in
 
-A pass is a record on the network. It doesn't unlock your site by itself. Your site, or whoever is on the door, has to [check it](/docs/check-a-pass).
+**People** lists everyone you've let in: which pass they hold, how they got it, what's left and when they last came.
 
-For something small, open the buyer's receipt link and look at the **Access** row. The receipt reads the network live, so a screenshot isn't proof but the page is.
+- To **give a pass away**, open **Passes** and choose **Give one**. Enter their @name or their Stellar wallet. Nobody pays.
+- To **end a pass early**, choose **End** next to someone. They get everything back, from your wallet. The contract won't let you take the pass and keep the money.
 
-## Questions studios ask
+## Keep an eye on the money
 
-**Can I give the money back after approving?** Not through Grantis. Approval ends the order. You'd send it from your own wallet.
+**Money** shows what came in, what you kept, what went to your team and what's still waiting. You can download every order as a spreadsheet.
 
-**Can someone else approve for me?** Orders paid from Stellar can also be answered by the Grantis operator, a wallet set when that contract was deployed. Orders paid from another chain can't: only your wallet can answer those. [Who can do what](/docs/how-it-works#who-can-do-what) has the details.
+There's no balance to withdraw. Your part arrives in your wallet with each yes.
 
-**What does it cost me?** A network fee of a fraction of a cent, in test XLM.
+## What it costs
+
+Grantis takes nothing. Each action pays a network fee, mostly rent for keeping the record on Stellar. In our tests, approving an order cost 0.09 test XLM, and the buyer paid 0.21 to open it.

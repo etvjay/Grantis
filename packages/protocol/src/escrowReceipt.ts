@@ -19,7 +19,7 @@ const CONTEXT = utf8ToBytes("grantis/escrow-receipt/v1");
 
 /** What the contract said about an order at `readAt`. */
 export interface EscrowReceiptFacts {
-  /** esc_… for payments from Stellar, xesc_… for other chains. */
+  /** order_… for a studio's orders. esc_… and xesc_… for the plain escrows, from Stellar and from other chains. */
   receiptId: string;
   network: "stellar-testnet";
   /** The contract that holds, or held, the money. */

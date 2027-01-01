@@ -5,18 +5,22 @@ import {
   receiptFacts,
   type EscrowReceiptFacts,
 } from "@grantis-stellar/sdk/escrow";
+import { createStudioClient, orderNumber } from "@grantis-stellar/sdk/studio";
 
 /** Reads one order from its contract. Null means there is no such order. */
 export type ReadEscrowOrder = (
-  kind: "esc" | "xesc",
+  kind: "esc" | "xesc" | "order",
   orderKey: string,
 ) => Promise<EscrowReceiptFacts | null>;
 
 const stellar = createEscrowClient();
 const crossChain = createCrossChainEscrowClient();
+const studio = createStudioClient();
 
 export const readEscrowOrderFromStellar: ReadEscrowOrder = async (kind, orderKey) => {
-  const order = await (kind === "esc" ? stellar : crossChain).getOrder(orderKey);
+  const order = await (kind === "order"
+    ? studio.getOrder(orderNumber(orderKey) ?? 0)
+    : (kind === "esc" ? stellar : crossChain).getOrder(orderKey));
   return order && receiptFacts(order);
 };
 
@@ -29,11 +33,11 @@ export async function factsToSign(
   receiptId: string,
   read: ReadEscrowOrder = readEscrowOrderFromStellar,
 ): Promise<ReceiptRequest> {
-  const match = /^(x?esc)_([0-9a-f]{64})$/.exec(receiptId);
+  const match = /^(x?esc)_([0-9a-f]{64})$/.exec(receiptId) ?? /^(order)_([0-9A-HJKMNP-TV-Z]{8})$/.exec(receiptId);
   if (!match) return { status: 400, error: "invalid_receipt_id" };
   let facts: EscrowReceiptFacts | null;
   try {
-    facts = await read(match[1] as "esc" | "xesc", match[2]);
+    facts = await read(match[1] as "esc" | "xesc" | "order", match[2]);
   } catch {
     return { status: 503, error: "stellar_unavailable" };
   }

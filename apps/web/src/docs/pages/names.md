@@ -1,22 +1,23 @@
 ---
-title: Claim a name
-summary: Swap a long wallet address for a checkout link people can remember.
+title: Studio IDs and names
+summary: What an @name is, who can have one, and what it does and doesn't prove.
 time: ~1 min
 ---
 ## In short
 
-A name such as `@maya` points to your wallet. Your checkout becomes `usegrantis.vercel.app/@maya`, and anyone who opens it pays you.
+A name such as `@maya` points to a wallet. A studio's name is its ID and its link: `usegrantis.vercel.app/@northstar`. A buyer's name is what studios see instead of a long address.
 
-## Claim yours
+One wallet can use the same name for both.
 
-1. Open [your orders](/app) and connect a Stellar wallet, or let the page make you a test one.
-2. Under **Claim a name for a shorter link**, type the name you want.
-3. Choose **Claim** and sign. **Copy checkout link** now gives you the short one.
+## Get one
 
-Names are 2 to 32 letters, numbers, dashes or underscores. The first wallet to claim one keeps it.
+- **For a studio**, it's part of [opening one](/docs/sell-a-place#open-your-studio).
+- **For yourself**, it's part of [your ID](/docs/your-id), and it's optional.
+
+Names are 2 to 32 small letters, numbers, dashes or underscores, and start with a letter or a number. The first wallet to claim one keeps it. Nobody can take it back, including us.
 
 > [!WARNING]
-> Anyone can claim any free name, including yours. A name proves who gets paid, not who someone is. Before you pay a studio you don't know, check the wallet address on its checkout.
+> A name proves which wallet you're dealing with, not who someone is. Anyone can claim a free name, including one that looks like yours. If you don't know a studio, check its wallet address with them before you pay.
 
 ## In code
 
@@ -27,13 +28,12 @@ const maya = await createTestWallet("0");
 const names = createNamesClient({ signer: maya });
 
 await names.claim(`maya-${Date.now()}`);
-const studio = await createNamesClient().resolve("studio"); // { name, owner, payTo, updatedAt }, or null
+const studio = await createNamesClient().resolve("northstar"); // { name, owner, payTo, updatedAt }, or null
 ```
 
-To be paid somewhere else, call `update(name, payTo)`. Only the wallet that owns the name can. The wallet it points to is also the one that approves orders.
+`saveStudio` and `savePerson` in [the studio SDK](/docs/studio-sdk) claim the name for you if it's free.
 
 ## Good to know
 
-- Names live in the [GrantisHandleRegistry contract](/docs/addresses#names) on Stellar. Nobody can take yours back, including us.
-- `@studio` is ours, and this site sets where it pays.
-- There's no way to look up a name from a wallet. This browser remembers yours. On another device, enter it again and it's recognised.
+- Names live in the [GrantisHandleRegistry contract](/docs/addresses#names) on Stellar, which is older than the studio contract.
+- A name can exist without a studio. `@studio` and `@pilot` are ours from earlier versions, and neither has opened one.

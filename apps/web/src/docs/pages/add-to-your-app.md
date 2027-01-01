@@ -3,6 +3,9 @@ title: Add Grantis to your app
 summary: Take a payment into escrow, let the studio answer, and check the pass, all from your own code.
 time: ~20 min
 ---
+> [!NOTE]
+> This is about **plain escrow**: hold a payment, then approve or refund it. The app runs on [the studio contract](/docs/studio-contract), which adds passes, teams, IDs and the door. Use that one unless you want the smaller thing.
+
 You'll need a TypeScript or JavaScript project. The [quickstart](/docs/quickstart) runs the same steps in a terminal, and it's worth doing first.
 
 ```bash

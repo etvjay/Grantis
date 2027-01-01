@@ -127,7 +127,8 @@ export async function switchEvmChain(chainKey: EvmChainKey): Promise<EvmChainCon
   return chain;
 }
 
-export async function connectEvmWallet(targetChainKey: EvmChainKey): Promise<{
+/** Connecting doesn't change the wallet's network. Each payment switches to the one it needs. */
+export async function connectEvmWallet(): Promise<{
   address: `0x${string}`;
   chainIdHex: string;
 }> {
@@ -140,9 +141,7 @@ export async function connectEvmWallet(targetChainKey: EvmChainKey): Promise<{
   if (!address) {
     throw new Error("Wallet returned no account.");
   }
-  const chain = await switchEvmChain(targetChainKey);
-  const chainIdHex = (await eth.request({ method: "eth_chainId" })) as string;
-  return { address, chainIdHex: chainIdHex || chain.chainIdHex };
+  return { address, chainIdHex: (await eth.request({ method: "eth_chainId" })) as string };
 }
 
 /** Ask the wallet to send a transaction the SDK prepared. */
@@ -190,4 +189,12 @@ export async function waitForEvmReceipt(txHash: `0x${string}`, timeoutMs = 180_0
     await new Promise((r) => setTimeout(r, 2_000));
   }
   throw new Error("It’s still confirming. Wait a minute, then try again.");
+}
+
+/** Asks a wallet to sign some words. Moves no money and costs nothing. */
+export async function signEvmMessage(address: string, message: string): Promise<string> {
+  const eth = getEthereumProvider();
+  if (!eth) throw new Error("Connect that wallet first.");
+  const hex = `0x${Array.from(new TextEncoder().encode(message), (b) => b.toString(16).padStart(2, "0")).join("")}`;
+  return String(await eth.request({ method: "personal_sign", params: [hex, address] }));
 }

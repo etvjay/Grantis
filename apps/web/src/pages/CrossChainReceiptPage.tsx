@@ -77,7 +77,8 @@ function describe(view: Extract<View, { stage: "order" }>, now: number, official
   const { order, pass, refund } = view;
   const amount = usdc(order.amount);
   const chain = order.chain?.name ?? "the buyer’s chain";
-  const short = order.amount < TEN_USDC;
+  // Only the official studio's price is known here. Anyone else can charge what they like.
+  const short = order.studio === getConfiguredStudioStellarAddress().address && order.amount < TEN_USDC;
   if (order.status === "held") {
     const late = now > order.deadline;
     return {
@@ -218,7 +219,7 @@ export function CrossChainReceiptPage({
 
   const collect = (refund: Extract<RefundDelivery, { state: "ready" }>, chain: SourceChain) =>
     act("Waiting for your wallet…", async () => {
-      const { address } = await connectEvmWallet(chain);
+      const { address } = await connectEvmWallet();
       const hash = await sendEvmCall(address, chain, refund.collect);
       setBusy(`Confirming on ${SOURCE_CHAINS[chain].name}…`);
       await waitForEvmReceipt(hash);
@@ -343,7 +344,13 @@ export function CrossChainReceiptPage({
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 20 }}>
             {view.stage === "order" && view.order.status === "held" && !late && (
-              <AnswerAsStudio studio={view.order.studio} wallets={wallets} onNavigate={onNavigate} />
+              <AnswerAsStudio
+                studio={view.order.studio}
+                orderKey={view.order.orderKey}
+                kind="crosschain"
+                wallets={wallets}
+                onDone={() => void refresh()}
+              />
             )}
             {late && (
               <button type="button" className="gr-btn-copper" disabled={Boolean(busy)} onClick={() => void sendBack()}>
@@ -364,8 +371,8 @@ export function CrossChainReceiptPage({
               </button>
             )}
             {view.stage === "unknown" ? (
-              <Link to="/@studio" onNavigate={onNavigate} className="gr-btn-copper">
-                Open the checkout
+              <Link to="/@northstar" onNavigate={onNavigate} className="gr-btn-copper">
+                Visit Northstar
               </Link>
             ) : (
               <button type="button" className="gr-btn-ghost" onClick={() => void copyLink()}>

@@ -3,6 +3,9 @@ title: Take payment from another chain
 summary: Let buyers pay with USDC on Avalanche, Base or Ethereum, while the money is held and answered on Stellar.
 time: ~20 min
 ---
+> [!NOTE]
+> This is about **plain escrow**: hold a payment, then approve or refund it. The app runs on [the studio contract](/docs/studio-contract), which adds passes, teams, IDs and the door. Use that one unless you want the smaller thing.
+
 The buyer signs in the wallet they already have. The studio still answers on Stellar and is still paid on Stellar. If the answer is no, the money goes back to the buyer's own chain.
 
 [How cross-chain payments work](/docs/cross-chain) explains the journey. This page is the code.

@@ -1,5 +1,5 @@
 import { Asset, Horizon, Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
-import { keypairSigner, type StellarSigner } from "./soroban.js";
+import { inTurn, keypairSigner, sawLedger, type StellarSigner } from "./soroban.js";
 
 const HORIZON = "https://horizon-testnet.stellar.org";
 const FRIENDBOT = "https://friendbot.stellar.org";
@@ -32,7 +32,11 @@ export async function getTestBalances(address: string): Promise<TestBalances> {
  * for test USDC. The signer approves at most one transaction. Pass "0" for a wallet that only
  * needs to receive, such as a studio's.
  */
-export async function fundTestWallet(signer: StellarSigner, usdc = "20"): Promise<TestBalances> {
+export function fundTestWallet(signer: StellarSigner, usdc = "20"): Promise<TestBalances> {
+  return inTurn(`${Networks.TESTNET} ${signer.address}`, () => fund(signer, usdc));
+}
+
+async function fund(signer: StellarSigner, usdc: string): Promise<TestBalances> {
   let now = await getTestBalances(signer.address);
   if (!now.exists) {
     const funded = await fetch(`${FRIENDBOT}/?addr=${signer.address}`);
@@ -68,7 +72,8 @@ export async function fundTestWallet(signer: StellarSigner, usdc = "20"): Promis
     );
   }
   const signed = await signer.signTransaction(builder.setTimeout(180).build().toXDR(), Networks.TESTNET);
-  await server.submitTransaction(TransactionBuilder.fromXDR(signed, Networks.TESTNET));
+  const { ledger } = await server.submitTransaction(TransactionBuilder.fromXDR(signed, Networks.TESTNET));
+  sawLedger(Networks.TESTNET, ledger);
   now = await getTestBalances(signer.address);
   return now;
 }

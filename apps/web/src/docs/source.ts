@@ -2,12 +2,14 @@ import { lexer, type Token, type Tokens } from "marked";
 
 /** Order of the sidebar. Every name is a file in ./pages. */
 export const NAV = [
-  { group: "Start here", pages: ["overview", "quickstart", "try-it"] },
-  { group: "Guides", pages: ["sell-a-place", "names", "buy-a-place", "add-to-your-app", "check-a-pass", "other-chains", "refunds", "signed-receipts"] },
-  { group: "How it works", pages: ["how-it-works", "passes", "cross-chain"] },
-  { group: "Reference", pages: ["sdk", "escrow-contract", "cross-chain-contract", "api", "addresses", "errors"] },
+  { group: "Start here", pages: ["overview", "try-it"] },
+  { group: "For studios", pages: ["sell-a-place", "names", "team", "classes", "door"] },
+  { group: "For buyers", pages: ["buy-a-place", "your-id"] },
+  { group: "How it works", pages: ["how-it-works", "passes", "signed-receipts", "cross-chain"] },
+  { group: "Build with it", pages: ["studio-sdk", "studio-contract", "addresses", "api"] },
+  { group: "Plain escrow", pages: ["quickstart", "add-to-your-app", "check-a-pass", "other-chains", "refunds", "sdk", "escrow-contract", "cross-chain-contract", "errors"] },
   { group: "Safety and help", pages: ["status", "privacy", "troubleshooting", "glossary"] },
-  { group: "Beyond checkout", pages: ["experiments", "evidence"] },
+  { group: "Beyond the app", pages: ["experiments", "evidence"] },
 ] as const;
 
 /** Addresses people may have saved from the old docs. */

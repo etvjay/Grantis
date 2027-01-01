@@ -35,12 +35,8 @@ export interface ValidatableEscrowOrder {
   amountUnits: bigint;
 }
 
-/** "test" is a real, fully paid order addressed to a wallet other than the official @studio. */
+/** "test" is a real USDC order addressed to a wallet other than the official @studio. */
 export type EscrowOrderValidation = "valid" | "test" | "unconfigured" | "invalid";
-
-export function isPaidInFull(order: Pick<ValidatableEscrowOrder, "token" | "amountUnits">): boolean {
-  return order.token === STELLAR_USDC_SAC && order.amountUnits === TEN_USDC;
-}
 
 export function validateStudioEscrowOrder(
   order: ValidatableEscrowOrder,
@@ -48,8 +44,10 @@ export function validateStudioEscrowOrder(
 ): EscrowOrderValidation {
   const studio = expectedStudio?.trim() ?? "";
   if (!studio) return "unconfigured";
-  if (!isPaidInFull(order)) return "invalid";
-  return order.studio === studio ? "valid" : "test";
+  if (order.token !== STELLAR_USDC_SAC || order.amountUnits <= 0n) return "invalid";
+  // Anyone can set their own price. The official studio only ever sold at 10.
+  if (order.studio !== studio) return "test";
+  return order.amountUnits === TEN_USDC ? "valid" : "invalid";
 }
 
 export function isValidStudioEscrowOrder(

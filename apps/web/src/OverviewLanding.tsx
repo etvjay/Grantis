@@ -26,18 +26,19 @@ import { Swap } from "./landing/Swap";
 import {
   APPROVED_RECEIPT_PATH,
   APPROVED_TX_URL,
-  CROSS_CHAIN_ESCROW_URL,
   DECLINED_RECEIPT_PATH,
   DECLINED_REFUND_URL,
   ENDINGS,
-  ESCROW_ROUTER_URL,
   FAQ_ITEMS,
   GITHUB_REPO_URL,
+  INSIDE,
+  LUMA_URL,
   ORDERS,
   PLAIN_ESCROW,
   PROBLEMS,
   PROOF_ROWS,
   STATUS,
+  STUDIO_CONTRACT_URL,
 } from "./landing/content";
 import { useFeel } from "./landing/feel";
 import { hush, play } from "./landing/sound";
@@ -193,7 +194,7 @@ function HeroReceipt({ onNavigate }: OverviewLandingProps) {
   return (
     <Glass radius={28} depth={28} bend={64} blur={6} className="lg-receipt">
       <div className="lg-receipt-head">
-        <span>@studio</span>
+        <span>@northstar</span>
         <span>10 USDC</span>
       </div>
       <Gate ending={ending} />
@@ -274,6 +275,47 @@ function HeroReceipt({ onNavigate }: OverviewLandingProps) {
         )}
       </p>
     </Glass>
+  );
+}
+
+/** The app itself, one side at a time. */
+function Inside({ onNavigate }: OverviewLandingProps) {
+  const [id, setId] = useState<(typeof INSIDE)[number]["id"]>("studio");
+  const side = INSIDE.find((x) => x.id === id) ?? INSIDE[0];
+  return (
+    <section id="inside" className="lg-section" data-scene="roles">
+      <div className="lg-shell">
+        <Rise>
+          <h2 className="lg-title lg-center">One link outside. A whole studio inside.</h2>
+        </Rise>
+        <Rise delay={0.08} className="lg-inside">
+          <Segmented label="Part of the app" options={INSIDE.map((x) => ({ id: x.id, label: x.tab }))} value={id} onChange={setId} />
+          <div className="lg-inside-shot">
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.picture
+                key={side.id}
+                initial={{ opacity: 0, scale: 1.02 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.45, ease: EASE }}
+              >
+                <source media="(max-width: 640px)" srcSet={side.image.replace(".webp", "-phone.webp")} width={780} height={1280} />
+                <img src={side.image} alt={side.alt} width={1920} height={1200} loading="lazy" decoding="async" />
+              </motion.picture>
+            </AnimatePresence>
+          </div>
+          <div className="lg-inside-copy">
+            <div>
+              <h3>{side.title}</h3>
+              <p>{side.body}</p>
+            </div>
+            <Link to={side.to} onNavigate={onNavigate} className="lg-btn lg-btn-gold">
+              {side.verb}
+            </Link>
+          </div>
+        </Rise>
+      </div>
+    </section>
   );
 }
 
@@ -485,17 +527,16 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                     ))}
                   </h1>
                   <motion.p className="lg-lead" {...enter(0.42)}>
-                    Grantis is a checkout for workshops, cohorts and paid communities. The buyer’s
-                    USDC waits in escrow on Stellar until the studio says yes. Approve, and the
-                    studio is paid and a 30-day pass starts together. Decline, and the buyer gets it
-                    all back.
+                    For workshops, cohorts and paid communities. A buyer’s USDC waits on Stellar until
+                    the studio says yes. Then everyone is paid and the pass starts, together. If it’s
+                    a no, the buyer gets it all back.
                   </motion.p>
                   <motion.div className="lg-row" {...enter(0.52)}>
                     <Link to="/app" onNavigate={onNavigate} className="lg-btn lg-btn-gold lg-btn-lg">
                       Open the app
                     </Link>
-                    <Link to="/@studio" onNavigate={onNavigate} className="lg-btn lg-btn-lg">
-                      Open the checkout
+                    <Link to="/@northstar" onNavigate={onNavigate} className="lg-btn lg-btn-lg">
+                      See a studio
                     </Link>
                   </motion.div>
                   <motion.p className="lg-hero-note" {...enter(0.6)}>
@@ -532,19 +573,32 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                     </Rise>
                   ))}
                 </DropGroup>
+                <Rise>
+                  <p className="lg-aside">
+                    With cards, a seller can approve first and charge after. Crypto payments can’t be
+                    undone, so Luma{" "}
+                    <a href={LUMA_URL} target="_blank" rel="noreferrer">
+                      turns approvals off
+                    </a>{" "}
+                    for crypto tickets. Grantis holds the payment in a contract instead, and brings them
+                    back.
+                  </p>
+                </Rise>
               </div>
             </section>
 
             <Endings />
+
+            <Inside onNavigate={onNavigate} />
 
             <section className="lg-section" data-scene="protocol">
               <div className="lg-shell">
                 <Rise>
                   <h2 className="lg-title">Escrow moves the money. This also opens the door.</h2>
                   <p className="lg-sub">
-                    A pass is a record that a wallet is allowed in until a date. Your site reads it
-                    before letting anyone through. One approval pays the studio and writes that
-                    record, so neither can happen without the other.
+                    A pass is a record that someone is allowed in until a date. The door reads it, and so
+                    can your site. One yes pays everyone and writes that record, so neither can happen
+                    without the other.
                   </p>
                 </Rise>
                 <Rise delay={0.08} className="lg-compare">
@@ -577,7 +631,7 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                 <Rise className="lg-slab">
                   <div className="lg-slab-head">
                     <h2 className="lg-title">Check it yourself.</h2>
-                    <p>Three real orders on public test networks. No wallet needed.</p>
+                    <p>Three real orders at our example studio, on public test networks. No wallet needed.</p>
                   </div>
                   <DropGroup className="lg-ledger">
                     {PROOF_ROWS.map((r) => (
@@ -608,8 +662,8 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
                     <Link to={ORDERS.crossChain.receipt} onNavigate={onNavigate} className="lg-link">
                       Paid from Base receipt
                     </Link>
-                    <a className="lg-link" href={ESCROW_ROUTER_URL} target="_blank" rel="noreferrer">
-                      Escrow contract
+                    <a className="lg-link" href={STUDIO_CONTRACT_URL} target="_blank" rel="noreferrer">
+                      The contract
                     </a>
                     <Link to="/docs/addresses" onNavigate={onNavigate} className="lg-link">
                       All contracts
@@ -622,27 +676,27 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
             <section id="who" className="lg-section" data-scene="roles">
               <div className="lg-shell">
                 <Rise>
-                  <h2 className="lg-title lg-center">Three people, one receipt.</h2>
+                  <h2 className="lg-title lg-center">Everyone around one yes.</h2>
                 </Rise>
                 <div className="lg-arches">
                   {[
                     {
-                      to: "/app/sample",
-                      name: "Studios and cohort hosts",
-                      body: "Share one link and keep the final say on who joins.",
-                      verb: "Try the queue",
+                      to: "/app/studio",
+                      name: "Studios",
+                      body: "Share one link, keep the final say, and see money, people and the door in one place.",
+                      verb: "Open a studio",
                     },
                     {
-                      to: "/@studio",
+                      to: "/@northstar",
                       name: "Buyers",
-                      body: "Get one receipt that answers two questions: where’s my money, and am I in?",
-                      verb: "Try the checkout",
+                      body: "Know what you’re paying for, where your money is, and why you’re in. Or get it back.",
+                      verb: "Ask for a place",
                     },
                     {
-                      to: "/docs/quickstart",
-                      name: "Developers",
-                      body: "Run a whole order from one short script, then put it in your app.",
-                      verb: "Start in two minutes",
+                      to: "/docs/team",
+                      name: "Instructors",
+                      body: "Your cut lands in your wallet with the yes. No invoice, and no waiting for month end.",
+                      verb: "See how pay works",
                     },
                   ].map((r, i) => (
                     <Rise key={r.name} delay={i * 0.1}>
@@ -725,10 +779,10 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               </div>
               <div>
                 <h3>Open app</h3>
-                <Link to="/app" onNavigate={onNavigate}>
-                  Orders
+                <Link to="/app/studio" onNavigate={onNavigate}>
+                  Studio
                 </Link>
-                <Link to="/app/passes" onNavigate={onNavigate}>
+                <Link to="/app/me" onNavigate={onNavigate}>
                   My passes
                 </Link>
                 <Link to="/r" onNavigate={onNavigate}>
@@ -758,12 +812,12 @@ export function OverviewLanding({ onNavigate }: OverviewLandingProps) {
               </div>
               <div>
                 <h3>Explorers</h3>
-                <a href={ESCROW_ROUTER_URL} target="_blank" rel="noreferrer">
-                  Escrow contract
+                <a href={STUDIO_CONTRACT_URL} target="_blank" rel="noreferrer">
+                  The Grantis contract
                 </a>
-                <a href={CROSS_CHAIN_ESCROW_URL} target="_blank" rel="noreferrer">
-                  Cross-chain escrow
-                </a>
+                <Link to="/@northstar" onNavigate={onNavigate}>
+                  Our example studio
+                </Link>
               </div>
             </div>
           </footer>

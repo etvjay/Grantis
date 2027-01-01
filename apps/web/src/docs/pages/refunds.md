@@ -3,6 +3,9 @@ title: Refund a buyer
 summary: The three ways money goes back, who can start each one, and what a cross-chain refund needs.
 time: ~10 min
 ---
+> [!NOTE]
+> This is about **plain escrow**: hold a payment, then approve or refund it. The app runs on [the studio contract](/docs/studio-contract), which adds passes, teams, IDs and the door. Use that one unless you want the smaller thing.
+
 | Why | Who starts it | When |
 |---|---|---|
 | The studio says no | The studio | Any time while the order is held |

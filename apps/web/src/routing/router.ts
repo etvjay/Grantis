@@ -10,12 +10,22 @@ import {
 export type AppRoute =
   | { kind: "home" }
   | { kind: "docs"; slug: string }
-  | { kind: "checkout"; handle: string }
+  /** A studio's page, or one of its passes. */
+  | { kind: "front"; handle: string; slug: string | null }
+  /** A payment on its way from another chain. */
+  | { kind: "travel"; chain: string; hash: string }
+  /** Someone scanned an entry code with an ordinary camera. */
+  | { kind: "entry" }
+  /** One of a studio's orders, by its eight-letter code. */
+  | { kind: "order"; code: string }
   | { kind: "receipt-lookup" }
   | { kind: "receipt"; orderId: string }
   | { kind: "connect"; returnTo: string | null }
-  /** The dashboard. `sample` fills it with made-up orders, so it works with no wallet. */
-  | { kind: "app"; tab: "orders" | "passes"; sample: boolean }
+  /**
+   * The workspace. No space yet means the two doors. `at` is another studio this person works for,
+   * and `sample` fills everything with made-up people, so it works with no wallet.
+   */
+  | { kind: "app"; space: "studio" | "me" | null; page: string; id: string | null; at: string | null; sample: boolean }
   | { kind: "not-found"; path: string };
 
 const HANDLE_RE = /^[a-z0-9][a-z0-9_-]{1,31}$/;
@@ -30,7 +40,7 @@ export function isSafeReturnTo(raw: string | null): string | null {
 
 export function normalizeLegacyPath(pathname: string): string | null {
   const clean = pathname.replace(/\/+$/, "") || "/";
-  if (clean.startsWith("/pay/")) {
+  if (/^\/pay\/@?[^/]+$/.test(clean)) {
     const h = clean.slice("/pay/".length).replace(/^@/, "").toLowerCase();
     return HANDLE_RE.test(h) ? `/@${h}` : null;
   }
@@ -39,8 +49,10 @@ export function normalizeLegacyPath(pathname: string): string | null {
     return id ? `/r/${id}` : "/r";
   }
   if (clean === "/app/connect") return "/connect";
-  if (clean === "/app/tickets") return "/app/passes";
-  if (["/app/studio", "/app/studio/settings", "/app/studio/registry"].includes(clean)) return "/app";
+  if (clean === "/app/tickets" || clean === "/app/passes") return "/app/me";
+  if (clean === "/app/sample/passes") return "/app/sample/me";
+  if (clean === "/app/sample") return "/app/sample/studio";
+  if (["/app/studio/settings", "/app/studio/registry"].includes(clean)) return "/app/studio/profile";
   if (clean === "/app/studio/ticket") return "/docs/experiments";
   return null;
 }
@@ -65,22 +77,27 @@ export function parseRoute(pathname: string, search: string): AppRoute {
   if (clean === "/r") return { kind: "receipt-lookup" };
   if (clean.startsWith("/r/")) {
     const orderId = decodeURIComponent(clean.slice("/r/".length));
-    return orderId ? { kind: "receipt", orderId } : { kind: "receipt-lookup" };
+    if (!orderId) return { kind: "receipt-lookup" };
+    const code = orderId.replace(/-/g, "");
+    return /^[0-9A-Za-z]{8}$/.test(code) ? { kind: "order", code: code.toUpperCase() } : { kind: "receipt", orderId };
   }
+  if (clean === "/e") return { kind: "entry" };
+  const travel = /^\/pay\/([a-z-]+)\/(0x[0-9a-fA-F]{64})$/.exec(clean);
+  if (travel) return { kind: "travel", chain: travel[1], hash: travel[2] };
   if (clean === "/connect") {
     return { kind: "connect", returnTo: isSafeReturnTo(params.get("returnTo")) };
   }
-  if (clean === "/app") return { kind: "app", tab: "orders", sample: false };
-  if (clean === "/app/passes") return { kind: "app", tab: "passes", sample: false };
-  if (clean === "/app/sample") return { kind: "app", tab: "orders", sample: true };
-  if (clean === "/app/sample/passes") return { kind: "app", tab: "passes", sample: true };
+  const app = /^\/app(\/sample)?(?:\/(studio|me)(?:\/([a-z]+))?(?:\/([\w-]+))?)?$/.exec(clean);
+  if (app) {
+    const [, sample, space, page = "", id = null] = app;
+    return { kind: "app", space: (space as "studio" | "me") ?? null, page, id, at: null, sample: Boolean(sample) };
+  }
+  const work = /^\/app\/at\/(G[A-Z2-7]{55})\/(orders|door)(?:\/(\w+))?$/.exec(clean);
+  if (work) return { kind: "app", space: "studio", page: work[2], id: work[3] ?? null, at: work[1], sample: false };
 
-  // Whole-segment handle match (never partial /@:handle).
-  if (clean.startsWith("/@") && !clean.slice(2).includes("/")) {
-    const handle = clean.slice(2).toLowerCase();
-    if (HANDLE_RE.test(handle)) {
-      return { kind: "checkout", handle };
-    }
+  const front = /^\/@([^/]+)(?:\/([a-z0-9-]+))?$/.exec(clean);
+  if (front && HANDLE_RE.test(front[1].toLowerCase())) {
+    return { kind: "front", handle: front[1].toLowerCase(), slug: front[2] ?? null };
   }
 
   return { kind: "not-found", path: clean };

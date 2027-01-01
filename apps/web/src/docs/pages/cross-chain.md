@@ -12,6 +12,9 @@ The buyer's USDC is burned on their chain, naming the escrow contract and the st
 
 This is Circle's Cross-Chain Transfer Protocol, version 2, usually called CCTP. There's no bridge holding a pool of money, and no wrapped tokens.
 
+> [!NOTE]
+> This describes plain escrow. The [studio contract](/docs/studio-contract#payments-from-other-chains) moves money in exactly the same way. It carries different details: which pass it's for, and who should hold it.
+
 ## The way in
 
 1. **The buyer burns USDC on their chain.** The transaction names our escrow contract as the only one allowed to receive it. It also carries 66 bytes that say which studio it's for.

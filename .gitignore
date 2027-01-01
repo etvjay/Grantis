@@ -18,3 +18,4 @@ broadcast/
 *.sym
 circuits/**/build/
 contracts/stellar-crosschain-escrow/test_snapshots/
+contracts/stellar-studio/test_snapshots/

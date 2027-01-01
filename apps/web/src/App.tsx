@@ -6,11 +6,18 @@ import { XIcon } from "@phosphor-icons/react";
 import { OverviewLanding } from "./OverviewLanding";
 import { AppShell } from "./app/AppShell";
 import { ConnectGate } from "./app/ConnectGate";
-import { BuyerPasses, SampleOrders, StudioOrders } from "./app/Dashboard";
-import { dashboardApps } from "./app/dockApps";
-import { useWallets, type PrivyBridge } from "./app/useWallets";
-import { PublicCheckoutPage } from "./pages/PublicCheckoutPage";
+import { Doors, lastSide, rememberSide } from "./app/Doors";
+import { Workspace } from "./app/Workspace";
+import { DeskProvider } from "./app/desk/Desk";
+import { EntryPage } from "./app/front/EntryPage";
+import { OrderPage } from "./app/front/OrderPage";
+import { PassPage } from "./app/front/PassPage";
+import { StudioPage } from "./app/front/StudioPage";
+import { TravelPage } from "./app/front/TravelPage";
+import { MyArea, StudioArea } from "./app/pages";
+import { useWallets, type PrivyBridge, type Wallets } from "./app/useWallets";
 import { PublicReceiptLookupPage, PublicReceiptPage } from "./pages/PublicReceiptPage";
+import { SOURCE_CHAINS, orderNumber, type SourceChain } from "@grantis-stellar/sdk/studio";
 import { Link, useAppRoute } from "./routing/router";
 import { setEmailSigner } from "./wallets/escrowClient";
 import { signWithHash } from "./wallets/hashSigner";
@@ -127,18 +134,19 @@ function AppContent({ privy }: { privy: PrivyBridge | null }) {
   const { route, navigate, pathname } = useAppRoute();
   const wallets = useWallets(privy);
   const stellar = wallets.stellar?.address ?? null;
+  const app = route.kind === "app" ? route : null;
+  const side = app?.space ?? null;
   const connected = Boolean(stellar || wallets.evm);
-  const atGate =
-    route.kind === "connect" || (route.kind === "app" && !route.sample && !connected);
 
-  // Only Stellar wallets can sell. Anyone who arrives with another kind came to see what they bought.
-  const cameFromGate = useRef(false);
+  // Someone who has been here before goes straight to the side they use.
+  const choosing = app !== null && side === null;
   useEffect(() => {
-    if (cameFromGate.current && route.kind === "app" && !atGate && !route.sample && !stellar && route.tab === "orders") {
-      navigate("/app/passes", true);
-    }
-    cameFromGate.current = atGate;
-  });
+    const last = lastSide();
+    if (choosing && last && connected) navigate(`/app/${last}`, true);
+  }, [choosing, connected, navigate]);
+  useEffect(() => {
+    if (side && !app?.sample && !app?.at) rememberSide(side);
+  }, [side, app?.sample, app?.at]);
 
   if (route.kind === "home") return <OverviewLanding onNavigate={navigate} />;
   if (route.kind === "docs") {
@@ -149,47 +157,55 @@ function AppContent({ privy }: { privy: PrivyBridge | null }) {
     );
   }
 
-  const inApp = route.kind === "app" || route.kind === "connect";
-  const tab = route.kind === "app" && !atGate ? route.tab : null;
+  // Selling happens on Stellar, so a studio needs a Stellar wallet. Any wallet can hold a pass, and
+  // looking for a studio needs none.
+  const needsWallet = Boolean(side && !app?.sample && app?.page !== "find" && !(side === "studio" ? stellar : connected));
+  const atGate = route.kind === "connect" || needsWallet;
+
+  if (app && side && !needsWallet) {
+    return (
+      <DeskProvider wallets={wallets} sample={app.sample ? side : null} at={app.at} onNavigate={navigate}>
+        <Workspace space={side} page={app.page === "pass" ? "" : app.page}>
+          {side === "studio" ? <StudioArea page={app.page} id={app.id} /> : <MyArea page={app.page} id={app.id} />}
+        </Workspace>
+        <WalletToast wallets={wallets} />
+      </DeskProvider>
+    );
+  }
 
   let page: ReactNode;
   switch (route.kind) {
     case "app":
-      page = route.sample ? (
-        <SampleOrders side={route.tab === "orders" ? "studio" : "buyer"} connected={connected} onNavigate={navigate} />
-      ) : atGate ? (
+      page = needsWallet ? (
         // A wallet from last time is about to open the door, so don't show the gate for a blink.
         wallets.restoring ? null : (
-          <ConnectGate wallets={wallets} onNavigate={navigate} />
+          <ConnectGate side={side} wallets={wallets} onNavigate={navigate} />
         )
-      ) : route.tab === "orders" ? (
-        <StudioOrders wallets={wallets} onNavigate={navigate} />
       ) : (
-        <BuyerPasses wallets={wallets} onNavigate={navigate} />
+        <Doors onNavigate={navigate} />
       );
       break;
     case "connect":
-      page = (
-        <ConnectGate
-          wallets={wallets}
-          onNavigate={navigate}
-          onConnected={() => navigate(route.returnTo ?? "/app")}
-        />
-      );
+      page = <ConnectGate side={null} wallets={wallets} onNavigate={navigate} onConnected={() => navigate(route.returnTo ?? "/app")} />;
       break;
-    case "checkout":
-      page = (
-        <PublicCheckoutPage
-          handle={route.handle}
-          onNavigate={navigate}
-          connectedWallet={wallets.evm}
-          freighterAddress={stellar}
-          freighterSession={wallets.stellar}
-          onConnectEvm={() => void wallets.connectEvm()}
-          onConnectFreighter={() => void wallets.connectStellar()}
-          wallets={wallets}
-        />
-      );
+    case "front":
+      page = route.slug ? <PassPage handle={route.handle} slug={route.slug} /> : <StudioPage handle={route.handle} />;
+      break;
+    case "order": {
+      const id = orderNumber(route.code);
+      page = id ? <OrderPage id={id} /> : <NotFound navigate={navigate} />;
+      break;
+    }
+    case "travel":
+      page =
+        route.chain in SOURCE_CHAINS ? (
+          <TravelPage chain={route.chain as SourceChain} hash={route.hash} />
+        ) : (
+          <NotFound navigate={navigate} />
+        );
+      break;
+    case "entry":
+      page = <EntryPage onNavigate={navigate} />;
       break;
     case "receipt-lookup":
       page = <PublicReceiptLookupPage onNavigate={navigate} />;
@@ -202,37 +218,32 @@ function AppContent({ privy }: { privy: PrivyBridge | null }) {
   }
 
   return (
-    <>
-      <AppShell
-        wallets={wallets}
-        onNavigate={navigate}
-        scene={atGate ? "threshold" : "inside"}
-        tab={inApp ? tab : undefined}
-        dock={
-          tab && route.kind === "app"
-            ? dashboardApps({ tab, sample: route.sample, studio: stellar, onNavigate: navigate })
-            : undefined
-        }
-        pageKey={atGate ? "gate" : pathname}
-      >
+    <DeskProvider wallets={wallets} sample={null} at={null} onNavigate={navigate}>
+      <AppShell wallets={wallets} onNavigate={navigate} scene={atGate ? "threshold" : "inside"} pageKey={atGate ? "gate" : pathname}>
         {page}
       </AppShell>
-      <AnimatePresence>
-        {wallets.problem && !atGate && (
-          <motion.div
-            className="ap-toast"
-            role="alert"
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 24 }}
-          >
-            <span>{wallets.problem}</span>
-            <button type="button" onClick={wallets.clearProblem} aria-label="Dismiss">
-              <XIcon size={16} aria-hidden="true" />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </>
+      {!atGate && <WalletToast wallets={wallets} />}
+    </DeskProvider>
+  );
+}
+
+function WalletToast({ wallets }: { wallets: Wallets }) {
+  return (
+    <AnimatePresence>
+      {wallets.problem && (
+        <motion.div
+          className="ap-toast"
+          role="alert"
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 24 }}
+        >
+          <span>{wallets.problem}</span>
+          <button type="button" onClick={wallets.clearProblem} aria-label="Dismiss">
+            <XIcon size={16} aria-hidden="true" />
+          </button>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

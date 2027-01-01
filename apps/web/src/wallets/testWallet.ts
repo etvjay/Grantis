@@ -77,7 +77,7 @@ const funding = new Map<string, Promise<TestBalances>>();
  * Gets a test wallet ready to be paid, or to pay. Everything that needs it ready shares one attempt,
  * so two parts of a page never send competing transactions.
  */
-export function readyTestWallet(address: string, usdc: "0" | "20"): Promise<TestBalances> {
+export function readyTestWallet(address: string, usdc: string): Promise<TestBalances> {
   const secret = testWalletSecret(address);
   if (!secret) return Promise.reject(new Error("That test wallet isn’t in this browser."));
   const before = funding.get(address) ?? Promise.resolve(null);

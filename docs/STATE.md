@@ -1,9 +1,29 @@
-# Grantis — Unified Concept, Story & Current State
+# Grantis: where things stand
 
-**Last saved:** 2026-12-31
+**Last saved:** 2027-01-01
 **Repo:** [`etvjay/Grantis`](https://github.com/etvjay/Grantis)
-**Hackathon:** Stellar Hacks: Full Orbit — *The '26 Mixtape* ("Stellar got connected": Circle CCTP V2 + Axelar GMP)
-**Core invariant:** **Paid is not granted.** Payment completion and fulfillment completion are separate facts tied to one order and one reopenable receipt.
+**Hackathon:** Stellar Hacks: Full Orbit
+**The rule behind everything:** paid is not granted. Payment and access are separate facts about one order.
+
+## Now
+
+The app runs on one contract, `GrantisStudio` (`CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO` on Stellar testnet, code in `contracts/stellar-studio`). Anyone can open a studio on it. It has no owner and can't be changed.
+
+It brings together what earlier versions did in contracts that only one Grantis key could use:
+
+| Version | What it tried | Where it lives now |
+| --- | --- | --- |
+| V1, V2 | Pay, then a separate yes, for more than one studio | Studio IDs, passes and orders |
+| V3 | Splitting a payment with an instructor | A cut for up to five people on each pass, paid with the approval |
+| V4 | Spending rules with a daily cap | Helpers who approve up to a daily limit |
+| V5 | Workshops that run or refund | Classes that need enough people by a date |
+| V6, V7 | A seat paid for by two people | Sponsored places |
+| Later | ML-DSA-65 receipts | On every order, signed by the API and checked in the browser |
+| Later | Zero-knowledge eligibility | Still an experiment. The studio judges |
+
+Around it: `packages/sdk/src/studio` (client, entry codes), `apps/web/src/app` (`studio/` and `me/` for the two sides, `front/` for public pages, `desk/` for data and the sample), and `services/api` (signs receipts).
+
+Everything below this line is the record of earlier versions, kept as it was.
 
 ---
 

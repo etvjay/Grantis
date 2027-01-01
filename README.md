@@ -2,38 +2,59 @@
 
 **Paid is not granted.**
 
-Grantis is a checkout for places that need a yes: workshops, cohorts and paid communities. The buyer's USDC waits in an escrow contract on Stellar until the studio decides.
+Grantis is for places that need a yes: workshops, cohorts and paid communities. The buyer's USDC waits in a contract on Stellar until the studio decides.
 
-- **Yes:** one transaction pays the studio and starts the buyer's 30-day pass.
+- **Yes:** one transaction pays the studio, pays its instructors their cut and starts the buyer's pass.
 - **No:** the full amount goes back to the buyer.
 - **No answer in 24 hours:** anyone can send the money back to the buyer.
 
-Buyers can pay from Stellar, or from Base, Avalanche or Ethereum. Refunds go back to the same wallet, on the same chain.
+At the door, the buyer's phone shows a code that changes every 20 seconds, and the contract checks it came from that phone.
+
+Card payments have always allowed "approve first, charge after". Crypto payments can't be undone, so sellers lose that. Luma's own help page says its crypto tickets ["can't use Require Approval or waitlists because blockchain payments can't be authorized and captured later"](https://help.luma.com/p/crypto-payments). Grantis brings approval back by letting a contract hold the money in between.
 
 > Built for **Stellar Hacks: Full Orbit**. Everything runs on test networks with test money. Nothing here has had a security audit.
 
 **[Live app](https://usegrantis.vercel.app)** · **[Docs](https://usegrantis.vercel.app/docs)** · **[npm package](https://www.npmjs.com/package/@grantis-stellar/sdk)**
 
-## Try it in a minute, on a phone or a computer
+![A studio's home screen](apps/web/public/app-studio.webp)
+
+## Try it in two minutes, on a phone or a computer
 
 Nothing to install, no wallet and no sign-up:
 
-1. Open [usegrantis.vercel.app/app](https://usegrantis.vercel.app/app) and choose **Make me a test wallet**. You're now a studio.
-2. Choose **Pay it as a test buyer**, then **Pay 10 USDC**. The page makes a second wallet and fills it with test money.
-3. Choose **Answer it as the studio**, then **Approve** or **Decline**.
+1. Open [usegrantis.vercel.app/app](https://usegrantis.vercel.app/app), choose **I run a studio**, then **Make me a test wallet**.
+2. Name your studio and choose **Add example passes**.
+3. Choose **Buy from myself**. The page switches you to a second test wallet, filled with test money. Pick a pass and pay.
+4. Choose **Answer it as the studio**, then **Approve**. You see who got paid.
 
 These are real transactions on Stellar testnet. The receipt links to each one.
 
-Just looking? [Sample orders](https://usegrantis.vercel.app/app/sample) let you press every button without sending anything.
+Just looking? Walk around [a sample studio](https://usegrantis.vercel.app/app/sample/studio) with made-up people, or visit [Northstar](https://usegrantis.vercel.app/@northstar), our example studio on testnet.
 
 ## Who it's for
 
 | | The problem today | With Grantis |
 |---|---|---|
-| **Studios and hosts** | Anyone who pays is in, so the last seat sells twice and refunds are done by hand | One link to share, and the final say on who joins |
-| **Buyers** | One green tick that doesn't say whether the money landed or the door is open | One receipt that answers both, and a refund after 24 hours that needs nobody's permission |
-| **Sponsors** | Money handed over on trust | Pay for someone else's place, and get it back if the studio says no |
-| **Developers** | Building escrow, refunds and access checks from scratch | An SDK that does it in a few lines |
+| **Studios and hosts** | With crypto, anyone who pays is in, and refunds are done by hand | One link to share, the final say, and money, people and the door in one place |
+| **Buyers** | One green tick that doesn't say whether the money landed or the door is open | What they're paying for, where the money is, why they're in, and a refund that doesn't need anyone's permission after 24 hours |
+| **Instructors** | Invoice the studio and wait | Their cut lands in their wallet in the same transaction as the yes |
+| **Sponsors** | Money handed over on trust | Cover part of someone's price, and get it back if the studio says no |
+| **Developers** | Building escrow, splits, refunds and access checks from scratch | An SDK that does it in a few lines |
+
+## What it does
+
+| For a studio | For a buyer |
+|---|---|
+| An ID and a page, such as `/@northstar` | An ID that brings all their wallets together, from Stellar, Base, Avalanche and Ethereum |
+| Passes with a price, a length, visits, places and a date | Every pass they hold, what it gives and why they have it |
+| A queue to approve or decline, showing who gets paid what | An entry code that only their own phone can make |
+| Instructors with a cut of each pass | Payments and receipts anyone can check |
+| Helpers who can approve, up to a daily limit the contract enforces | Sponsored places that cost less |
+| Classes that only go ahead if enough people join | Paying for someone else |
+| Everyone who's in, and when they last came | Work and pay, for people on a studio's team |
+| A door scanner for any phone | Sponsoring places for others |
+
+Every order also has a receipt signed twice, once with ML-DSA-65, which is designed to resist quantum computers.
 
 ## How to run
 
@@ -45,12 +66,12 @@ cd Grantis
 pnpm install && pnpm dev:demo
 ```
 
-Open **http://localhost:5173**. It talks to the real contracts on Stellar testnet, so the steps above work there too. The API runs on port 4000 with a local database file.
+Open **http://localhost:5173**. It talks to the real contract on Stellar testnet, so the steps above work there too. The API runs on port 4000 with a local database file.
 
-**A whole order from the terminal.** It makes two wallets, pays, approves and prints the pass:
+**A whole studio from the terminal.** It opens one, sells a pass, pays an instructor and lets the buyer in:
 
 ```bash
-pnpm example
+pnpm example:studio
 ```
 
 **Check our on-chain claims yourself**, with no keys:
@@ -63,8 +84,7 @@ node scripts/verify-live.mjs
 
 ```bash
 pnpm test:all                                                # TypeScript, plus a production build
-(cd contracts/stellar-escrow-router && cargo test)           # payments from Stellar
-(cd contracts/stellar-crosschain-escrow && cargo test)       # payments from other chains
+(cd contracts/stellar-studio && cargo test)                  # the contract behind the app
 ```
 
 GitHub runs these on every pull request. The contract tests need [Rust](https://rustup.rs).
@@ -75,7 +95,6 @@ All optional. Without them you get the public testnet setup. Web variables go in
 
 | Variable | What it changes | Without it |
 |---|---|---|
-| `VITE_STUDIO_STELLAR_ADDRESS` | The wallet that `/@studio` pays | The public test studio |
 | `VITE_PRIVY_APP_ID` | Turns on email sign-in, with an app ID from [Privy](https://www.privy.io) | No email option |
 | `VITE_API_BASE_URL` | Which API the website uses | The one on your machine |
 | `DATABASE_URL` | Stores API data in Postgres | A local SQLite file |
@@ -90,20 +109,23 @@ Never put a secret in a variable that starts with `VITE_`. Those end up in the b
 
 | Contract | What it does | ID |
 |---|---|---|
-| `GrantisEscrowRouter` | Holds payments from Stellar wallets | [`CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6`](https://stellar.expert/explorer/testnet/contract/CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6) |
-| `GrantisCrossChainEscrow` | Holds payments from other chains, and refunds them there | [`CBQ6PR75SH4SOY3U3GCS5PCAKEWZMSAPLLUAS3W2GOINJQWEKLNIOWDV`](https://stellar.expert/explorer/testnet/contract/CBQ6PR75SH4SOY3U3GCS5PCAKEWZMSAPLLUAS3W2GOINJQWEKLNIOWDV) |
-| `GrantisHandleRegistry` | Turns a name such as `@maya` into a wallet | [`CAGACXQ3SF5DGSMDNTC7P4UI4RCSYGS724XRYAD7OHOQYTIHYSDP67MZ`](https://stellar.expert/explorer/testnet/contract/CAGACXQ3SF5DGSMDNTC7P4UI4RCSYGS724XRYAD7OHOQYTIHYSDP67MZ) |
+| `GrantisStudio` | Everything: studios, passes, orders, teams, IDs and the door. No owner, and it can't be changed | [`CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO`](https://stellar.expert/explorer/testnet/contract/CD2DWMOJE7TRJZ6UUEIUX4O425H7EHUBL7QMBEVDJTMOAOXB65WT3FFO) |
+| `GrantisHandleRegistry` | Turns a name such as `@northstar` into a wallet | [`CAGACXQ3SF5DGSMDNTC7P4UI4RCSYGS724XRYAD7OHOQYTIHYSDP67MZ`](https://stellar.expert/explorer/testnet/contract/CAGACXQ3SF5DGSMDNTC7P4UI4RCSYGS724XRYAD7OHOQYTIHYSDP67MZ) |
 
-**Real orders.** We controlled both sides of these, with test wallets.
+**Real orders at our example studio.** We control every wallet in these.
 
 | Order | Transactions | Receipt |
 |---|---|---|
-| Paid from Stellar, approved | [Paid](https://stellar.expert/explorer/testnet/tx/fa7a9fbe9b676d1bf9d349056997df344df2b7888981d01b4a53bffd7821b073) · [Approved](https://stellar.expert/explorer/testnet/tx/8f37015e9ad8c8f2c6f0fe43a772b6900e3c6b22a9078e67e6f79aa53c97ff4a) | [Open](https://usegrantis.vercel.app/r/esc_0f23d842ada7312fc1c0d7fe1826eae11ba3685526658c068a97851ae292ff3e) |
-| Paid from Stellar, declined | [Paid](https://stellar.expert/explorer/testnet/tx/9edb5a554589ebd2ebb47d4b14d0f180ea393a3e7354152a0b777a617e74881c) · [Refunded](https://stellar.expert/explorer/testnet/tx/2a6dcbee7b5314a14f3f2ef27ecfb68f16becdc4619176a77a49b1d140ed28cc) | [Open](https://usegrantis.vercel.app/r/esc_de556577c355182427eb2cbd71456e4f8af8d4abbd345405e6f769fc578387f6) |
-| Paid from Base, approved | [Held on Stellar](https://stellar.expert/explorer/testnet/tx/7e4c95517f2f21e5ece984e9b416e7a5c1d83a02b0d0299a7b46271b05c839dd) · [Approved](https://stellar.expert/explorer/testnet/tx/2f03b8f42c2e8c52092b5069a6cdc4313911454b8ec48c91f7ce5566de9941e2) | [Open](https://usegrantis.vercel.app/r/xesc_85b4f5618e9ffe89c2609f46c65ff48b303b5c4931bd9b9328be70750b55bb65) |
-| Paid from Base, declined | [Held on Stellar](https://stellar.expert/explorer/testnet/tx/9e1da2e5a47d1a4a459c14ae8fede144567fae0a28fa1d0a861f623d6357ce88) · [Refund sent](https://stellar.expert/explorer/testnet/tx/de5dc6b949526f834bcbf8ae2f8b46b96c4a7cac0c573d89dbfab817b490d342) · [Back on Base](https://sepolia.basescan.org/tx/0x045c45db1fe81dc5cb85c0a2b56199baaae3f1f6ebb692170144c659bb8cff90) | [Open](https://usegrantis.vercel.app/r/xesc_af91776853bb2d1c820a85729f9aec4b23866942c2d116f4820942d2dede612a) |
+| Sold, approved and used at the door | [Paid](https://stellar.expert/explorer/testnet/tx/df83520039ae89ba192043cdec40eec23fc5224d21551526dee83e711caa38e2) · [Approved, 7 to the studio and 3 to its instructor](https://stellar.expert/explorer/testnet/tx/0cee746b1a54cd67f79d796951ae9f64900ff2bbcc821011dd75e35c28a88cda) · [Let in](https://stellar.expert/explorer/testnet/tx/5d8f706c8bad157ba61cb29a01e933c16acd5b17dc57e9b6498d533e269a8026) | [Open](https://usegrantis.vercel.app/r/NCYWFGDS) |
+| Approved by a helper with a daily limit | [Paid](https://stellar.expert/explorer/testnet/tx/0d5d80c19d6ae305fc69a068d83c051ee98395a15950fc1b51db4cc673a0cadf) · [Approved](https://stellar.expert/explorer/testnet/tx/83f88011bd7199c037cf8c467921108affef17f66c3daf148d139204921204b1) | [Open](https://usegrantis.vercel.app/r/T0BB4CD9) |
+| Declined | [Paid](https://stellar.expert/explorer/testnet/tx/75318b7087c4c4451ba6bf2ad847843f8738e931e5aefd1a191a56d09727df59) · [Refunded](https://stellar.expert/explorer/testnet/tx/ac8006bdec5aae3e74f2b0d9d39e6286cc5e245edcf385dbaf448701b00e64b8) | [Open](https://usegrantis.vercel.app/r/P3HQAF74) |
+| Declined, with a sponsor covering half | [Paid](https://stellar.expert/explorer/testnet/tx/0d2702ea0f21f2515230a854f474f61d0ec8b4cd559b4cfbf5e68f49195794ea) · [Each side refunded](https://stellar.expert/explorer/testnet/tx/d688099ec8ea27d9599e666b13cc6786b2c6e48c520cc8e59c68d8c18684bf19) | [Open](https://usegrantis.vercel.app/r/W84VA4K9) |
+| Paid from Base, approved | [Paid on Base](https://sepolia.basescan.org/tx/0xeacaf6457a93879223357eea0723f2f3acb9c7923303b2fc7bd02ee20c5292c3) · [Held on Stellar](https://stellar.expert/explorer/testnet/tx/ee43fc35a87ab6674b4d9c64127a6fe72eb022f17c18e8d27f5278d1c6c7e480) · [Approved](https://stellar.expert/explorer/testnet/tx/f55e4a3e60b2adff2d003746855e87b4477f40515765dcb1a9ad72e65a989b3d) | [Open](https://usegrantis.vercel.app/r/8MFCFMG4) |
+| Paid from Base, declined | [Paid on Base](https://sepolia.basescan.org/tx/0xf52e80a5189e782fd49e837439fa802bb20244b15b5ba7bb10da51164cba99d8) · [Sent back from Stellar](https://stellar.expert/explorer/testnet/tx/0fece4cc9a9329a0dd536fc4d1a198059976db4062c981565366304eb3a46f2a) · [Back on Base](https://sepolia.basescan.org/tx/0xc79bde457491d24b641e2d877dabfcaa7b4b003a5d19c9bcfa1509e3495d6db5) | [Open](https://usegrantis.vercel.app/r/P0ZB3BME) |
+| Paid from Ethereum, approved | [Paid on Ethereum](https://sepolia.etherscan.io/tx/0x4630df17fa0bf76adf6e1e5822046b69dab678fd5b0bbb8e80aa0a030ab6cbe5) · [Held on Stellar](https://stellar.expert/explorer/testnet/tx/1a20570de7215d3bbbaaeb14be40cca5ae29199fbd0cc0b368993254058c00fc) · [Approved](https://stellar.expert/explorer/testnet/tx/d999fd102b5836dc18335bbe8ce939896853595a4c9a1a47da79fe8904dac7bc) | [Open](https://usegrantis.vercel.app/r/DQJFVJ1Z) |
+| Paid from Ethereum, declined | [Paid on Ethereum](https://sepolia.etherscan.io/tx/0xdc25329ce909f15c7d1512a71ff54151d2631d2c32188a797fc10be0c3d7c30e) · [Sent back from Stellar](https://stellar.expert/explorer/testnet/tx/8d24dd6a497542077e411697d106ab38c8ee54eabb7c3feec8e781521dd5f7a8) · [Back on Ethereum](https://sepolia.etherscan.io/tx/0x9e0f51a2f2001e229f4149b01d610b481160e7becdaa4814c4ac5ec00a0fed09) | [Open](https://usegrantis.vercel.app/r/8Q0RGMPC) |
 
-Experiments and earlier versions have [their own list of addresses](https://usegrantis.vercel.app/docs/addresses#everything-else).
+The plain escrow contracts came first and still work on their own: [`GrantisEscrowRouter`](https://stellar.expert/explorer/testnet/contract/CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6) and [`GrantisCrossChainEscrow`](https://stellar.expert/explorer/testnet/contract/CBQ6PR75SH4SOY3U3GCS5PCAKEWZMSAPLLUAS3W2GOINJQWEKLNIOWDV). Experiments and earlier versions have [their own list](https://usegrantis.vercel.app/docs/addresses#everything-else).
 
 ## What we built during the hackathon
 
@@ -114,79 +136,80 @@ Submissions opened on December 14, 2026. This repository starts on December 25, 
 | Dec 24–26 | First version: pay USDC from Avalanche, Base or Ethereum, settle on Stellar through Circle CCTP, and issue the pass on Avalanche through Axelar. The API, the worker and the name registry |
 | Dec 25–27 | Experiments on testnet: split seats, spending limits, a zero-knowledge eligibility proof, and a quantum-resistant signature checked by a Stellar contract |
 | Dec 28–30 | `GrantisEscrowRouter`, which holds the money until the studio answers, with its checkout, receipts and approval queue. First npm packages |
-| Dec 31 – Jan 1 | `GrantisCrossChainEscrow`, so payments from other chains are held and refunded too. Signed receipts, names, paying for someone else, browser test wallets, the escrow SDK, and new docs, app and landing page |
+| Dec 31 | `GrantisCrossChainEscrow`, so payments from other chains are held and refunded too. Signed receipts, browser test wallets, the escrow SDK, new docs and a new landing page |
+| Jan 1 | `GrantisStudio`, one contract that any studio can use. It brings the earlier experiments together: split payments, limits for helpers, classes that need enough people and sponsored places. Studio and buyer dashboards, buyer IDs, entry codes, the door scanner and the studio SDK |
 
 **What we didn't build:** Circle's CCTP contracts and USDC, Axelar, the Stellar and Soroban SDKs, Privy's email sign-in, the cryptography libraries (`@noble`, Circom and snarkjs), and the open-source packages listed in each `package.json`.
 
 ## What's unfinished, test-only or mocked
 
 **Made up**
-- The orders on `/app/sample` are invented and live only in your browser. The page says so.
+- Everyone and everything in [the sample studio](https://usegrantis.vercel.app/app/sample/studio) is invented and lives only in your browser. The page says so.
 
 **Simplified because it's a test network**
 - Test wallets keep their key in the browser. That's only acceptable for test money.
-- When a cross-chain payment lands, or a refund is overdue, the web page sends the last Stellar transaction itself, from a throwaway test wallet. On a real network a server would do this.
+- When a payment from another chain lands, or a refund is overdue, the web page sends the last Stellar transaction itself, from a throwaway test wallet. On a real network a server would do this.
 
 **Unfinished**
 - No security audit, and no main network.
-- Full orders from other chains have only run from Base. Avalanche and Ethereum use the same code, but we haven't run a full order from them.
-- A cross-chain refund isn't automatic. The buyer presses **Collect** and pays a small network fee on their own chain.
+- Full orders from other chains have run from Base and Ethereum Sepolia. Avalanche uses the same code, but we haven't run a full order from it on the new contract.
+- A refund to another chain isn't automatic. The buyer presses **Collect** and pays a small network fee there.
 - The 24-hour refund is covered by contract tests. We haven't waited out a real 24 hours on testnet.
-- Every order on the website is 10 USDC for 30 days. The SDK takes any amount.
-- On `GrantisEscrowRouter`, one operator wallet of ours can also approve or decline. It can't take the money. `GrantisCrossChainEscrow` has no operator.
-- On `GrantisEscrowRouter`, a pass belongs to a wallet, not to one studio, so an app must also check whose order it was. [The docs show how](https://usegrantis.vercel.app/docs/check-a-pass#3-check-it-was-your-order).
+- A buyer can't cancel while the studio is deciding.
+- Nobody gets an email or a notification when an order arrives or is answered.
+- Records that nobody has used for 45 days are archived by Stellar. Nothing is lost, but lists in the app leave them out until someone uses them.
 - Email sign-in is new, and has had the least testing.
-- Payments and passes are public, like everything on these networks.
+- Payments, passes, names and linked wallets are public, like everything on these networks.
 
-**Experiments that checkout doesn't use**
-- Splitting a seat's price with a sponsor, proving you're on a list with a zero-knowledge proof, and checking a quantum-resistant signature on Stellar. Each has [a real transaction](https://usegrantis.vercel.app/docs/experiments).
+**Experiments the app doesn't use**
+- Proving you're on a list with a zero-knowledge proof, and checking a quantum-resistant signature on Stellar itself. Each has [a real transaction](https://usegrantis.vercel.app/docs/experiments).
 - Private memberships, in `services/api/src/privateCredential.ts`, are tested but not connected to anything.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  S[Buyer on Stellar] -->|10 USDC| E[GrantisEscrowRouter]
-  O[Buyer on Base, Avalanche or Ethereum] -->|USDC through Circle CCTP| X[GrantisCrossChainEscrow]
-  E & X -->|Approve| P[Studio is paid and the pass starts, in one transaction]
-  E -->|Decline, or 24 hours pass| R[Full refund on Stellar]
-  X -->|Decline, or 24 hours pass| C[Full refund to the buyer's own chain]
+  S[Buyer on Stellar] -->|USDC| G[GrantisStudio holds the payment]
+  O[Buyer on Base, Avalanche or Ethereum] -->|USDC through Circle CCTP| G
+  P[Sponsor] -.->|part of the price| G
+  G -->|Yes, in one transaction| Y[Studio and instructors are paid, and the pass starts]
+  G -->|No, 24 hours pass, or too few people join| N[Full refund to whoever paid, on their own chain]
+  Y --> D[The door checks a fresh code from the buyer's phone]
 ```
 
-Payment and access are kept as two separate facts. If the network can't be reached, the app says it can't check. It never guesses "yes" or "no".
+Payment and access are kept as two separate facts. An order remembers the exact version of the pass it was bought under, so a studio can't change the deal afterwards. If the network can't be reached, the app says it can't check. It never guesses "yes" or "no".
 
-[How an order works](https://usegrantis.vercel.app/docs/how-it-works) and [how cross-chain payments work](https://usegrantis.vercel.app/docs/cross-chain) go deeper.
+[How an order works](https://usegrantis.vercel.app/docs/how-it-works) and [the studio contract](https://usegrantis.vercel.app/docs/studio-contract) go deeper.
 
 ## Use it in your own app
 
-```bash
-npm install @grantis-stellar/sdk
-```
-
 ```js
-import { createEscrowClient, createTestWallet } from "@grantis-stellar/sdk/escrow";
+import { createStudioClient } from "@grantis-stellar/sdk/studio"; // from version 0.2.0
 
-const buyer = await createTestWallet("20"); // a new test wallet with 20 test USDC
-const studio = await createTestWallet("0");
-
-const { orderKey } = await createEscrowClient({ signer: buyer }).pay({ studio: studio.address, amount: "10" });
-await createEscrowClient({ signer: studio }).approve(orderKey);
-
-console.log(await createEscrowClient().getPass(buyer.address)); // { active: true, expiresAt: … }
+const studio = createStudioClient({ signer }); // any Stellar wallet or key
+await studio.saveStudio({ handle: "maya", title: "Maya's Studio" });
+const { passId } = await studio.savePass({
+  title: "Monthly pass", about: "Every evening class.", includes: ["Every evening class"],
+  price: "10", days: 30, visits: 0, places: 20, minPeople: 0, joinBy: 0, startsAt: 0, shares: [],
+});
+await studio.approve(orderId); // everyone is paid and the pass starts
 ```
+
+[`examples/first-studio.mjs`](./examples/first-studio.mjs) runs the whole thing with test wallets it makes itself. If you only need to hold, approve and refund, there's [plain escrow](https://usegrantis.vercel.app/docs/quickstart) too.
 
 ## What's in this repository
 
 | Folder | What it holds |
 |---|---|
-| `contracts/stellar-escrow-router`, `contracts/stellar-crosschain-escrow` | The two escrow contracts, in Rust |
+| `contracts/stellar-studio` | The contract behind the app, in Rust |
+| `contracts/stellar-escrow-router`, `contracts/stellar-crosschain-escrow` | Plain escrow |
 | `contracts/stellar-handle-registry` | Names |
 | `contracts/*` | Experiments, and the Solidity pass from the first version |
-| `packages/sdk` | The TypeScript SDK. Escrow is in `src/escrow` |
+| `packages/sdk` | The TypeScript SDK. Studios are in `src/studio`, plain escrow in `src/escrow` |
 | `packages/protocol` | Shared formats, and the receipt signatures |
 | `apps/web` | The website, app and docs |
 | `services/api`, `services/workers` | The API that signs receipts, and the worker behind the first version |
-| `examples` | A whole order in one short script |
+| `examples` | A whole studio, and a plain escrow order, in one short script each |
 | `docs` | Notes and transaction records from along the way |
 
 ## License

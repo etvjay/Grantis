@@ -38,6 +38,8 @@ jobs:
       - run: cargo test
         working-directory: contracts/stellar-escrow-router
       - run: cargo test && cargo build --target wasm32v1-none --release
+        working-directory: contracts/stellar-studio
+      - run: cargo test && cargo build --target wasm32v1-none --release
         working-directory: contracts/stellar-crosschain-escrow
       - run: cargo test
         working-directory: contracts/stellar-workshop-escrow

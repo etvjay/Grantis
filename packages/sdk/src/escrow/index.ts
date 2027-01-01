@@ -8,6 +8,17 @@ export {
   type StellarSigner,
 } from "./soroban.js";
 export * from "./stellar.js";
+export {
+  CCTP_MESSAGE_TRANSMITTER,
+  CCTP_TOKEN_MESSENGER,
+  SOURCE_CHAINS,
+  sourceChainByDomain,
+  type CircleTransfer,
+  type EvmCall,
+  type RefundDelivery,
+  type SourceChain,
+  type SourceChainInfo,
+} from "./circle.js";
 export * from "./crosschain.js";
 export * from "./names.js";
 export * from "./receipts.js";

@@ -63,31 +63,7 @@ const signedBy = (address: string) => createEscrowClient({ signer: browserWallet
 export const crossChainSignedBy = (address: string) =>
   createCrossChainEscrowClient({ signer: browserWalletSigner(address) });
 
-export function newOrderKeyHex(): string {
-  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) =>
-    x.toString(16).padStart(2, "0"),
-  ).join("");
-}
-
 export { TransactionPendingError as StellarTxConfirmationTimeoutError };
-
-export async function openEscrowOrder(p: {
-  buyer: string;
-  studio: string;
-  orderKeyHex: string;
-  /** Wallet that gets the pass, when it isn't the one paying. */
-  passFor?: string;
-  onSubmitted?: (txHash: string) => void;
-}) {
-  const { txHash } = await signedBy(p.buyer).pay({
-    studio: p.studio,
-    amount: "10",
-    orderKey: p.orderKeyHex,
-    passFor: p.passFor,
-    onSubmitted: p.onSubmitted,
-  });
-  return { orderKeyHex: p.orderKeyHex, txHash };
-}
 
 export const approveEscrowOrder = async (orderKeyHex: string, caller: string) =>
   (await signedBy(caller).approve(orderKeyHex)).txHash;

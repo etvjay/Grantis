@@ -1,7 +1,7 @@
 {
   "name": "@grantis-stellar/sdk",
-  "version": "0.1.3",
-  "description": "Hold a USDC payment on Stellar until the seller says yes. Escrow for payments from Stellar, Avalanche, Base and Ethereum testnets, access passes, and the Grantis HTTP API.",
+  "version": "0.2.0",
+  "description": "Sell places you get to say yes or no to, with USDC on Stellar. Studios, passes, teams, sponsors and QR entry, plus escrow for payments from Stellar, Avalanche, Base and Ethereum testnets.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -36,6 +36,10 @@
     "./escrow": {
       "types": "./dist/escrow/index.d.ts",
       "default": "./dist/escrow/index.js"
+    },
+    "./studio": {
+      "types": "./dist/studio/index.d.ts",
+      "default": "./dist/studio/index.js"
     }
   },
   "scripts": {
