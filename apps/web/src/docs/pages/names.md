@@ -34,6 +34,6 @@ To be paid somewhere else, call `update(name, payTo)`. Only the wallet that owns
 
 ## Good to know
 
-- Names live in the [GrantisHandleRegistry contract](/docs/addresses#everything-else) on Stellar. Nobody can take yours back, including us.
+- Names live in the [GrantisHandleRegistry contract](/docs/addresses#names) on Stellar. Nobody can take yours back, including us.
 - `@studio` is ours, and this site sets where it pays.
 - There's no way to look up a name from a wallet. This browser remembers yours. On another device, enter it again and it's recognised.

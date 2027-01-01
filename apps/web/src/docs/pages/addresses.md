@@ -20,6 +20,14 @@ All of these are test networks. There is no Grantis contract on any main network
 | [GrantisEscrowRouter](/docs/escrow-contract) | Stellar wallets | [`CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6`](https://stellar.expert/explorer/testnet/contract/CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6) |
 | [GrantisCrossChainEscrow](/docs/cross-chain-contract) | Other chains | [`CBQ6PR75SH4SOY3U3GCS5PCAKEWZMSAPLLUAS3W2GOINJQWEKLNIOWDV`](https://stellar.expert/explorer/testnet/contract/CBQ6PR75SH4SOY3U3GCS5PCAKEWZMSAPLLUAS3W2GOINJQWEKLNIOWDV) |
 
+### Names
+
+| Contract | What it does | Address |
+|---|---|---|
+| [GrantisHandleRegistry](/docs/names) | Turns a name such as `@maya` into a wallet | [`CAGACXQ3SF5DGSMDNTC7P4UI4RCSYGS724XRYAD7OHOQYTIHYSDP67MZ`](https://stellar.expert/explorer/testnet/contract/CAGACXQ3SF5DGSMDNTC7P4UI4RCSYGS724XRYAD7OHOQYTIHYSDP67MZ) |
+
+### Our wallets
+
 | Wallet | Address |
 |---|---|
 | The official @studio | `GDSDPL5YMTERBMFQIPU5RO77N3A4TYAKUSW75WX4GVUXHQ4TZEKHRHMW` |
@@ -68,7 +76,6 @@ Contracts from [the experiments](/docs/experiments) and earlier versions. Checko
 | GrantisSponsoredCohort | Stellar testnet | `CCJOVJ2NRUHDYDNKLCQGCRXKSJW4UIM2XYEXZ2P7GU4JTVHU7XC6BYTY` |
 | GrantisPayoutPolicy | Stellar testnet | `CAVA4KKDZ4BKYCX55NH7IG32OQHFOPU5UMNGDPY4RP6HZMGMDL25HUUQ` |
 | GrantisWorkshopEscrow | Stellar testnet | `CCUCYINDTIPGBZGIBVFYL7ZK24DDXMYERENOPYPQHI3CGFHVPGERUVBG` |
-| GrantisHandleRegistry | Stellar testnet | `CAGACXQ3SF5DGSMDNTC7P4UI4RCSYGS724XRYAD7OHOQYTIHYSDP67MZ` |
 | PaidGrantedRouter | Stellar testnet | `CBBAYNYDAJAYON2YV5DYBV7MEEUPU5WTPZWMY2GKWUZZN4YCUSBS4TZD` |
 | PaidGrantedPass | Avalanche Fuji | `0x9Cae918A2325121C141df0dA2C698f49Ce4C16B5` |
 | PaidGrantedPass, single chain | Avalanche Fuji | `0x580347826406e936213645e79E71434EF7C0593e` |
