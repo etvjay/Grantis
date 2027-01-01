@@ -2,13 +2,14 @@ import { useState } from "react";
 import { orderCode, type StudioBook, type StudioOrder } from "@grantis-stellar/sdk/studio";
 import { Link } from "../../routing/router";
 import { useDesk } from "../desk/Desk";
+import { bringRefundHome } from "../desk/gasless";
 import { members, total } from "../desk/stats";
 import { ago, count, day, remaining, usdc } from "../desk/text";
 import { ActButton, Empty, Freshness, Head, OrderTag, Problem, Sheet, Who } from "../ui/bits";
 
 /** End a pass early. The studio pays everything back, so it says exactly how much. */
 function CancelSheet({ order, name, onClose }: { order: StudioOrder; name: string; onClose: () => void }) {
-  const { act, owner } = useDesk();
+  const { act, owner, sample } = useDesk();
   const amount = total(order);
   const toTeam = order.cuts.filter((c) => c.paid).reduce((n, c) => n + c.amount, 0n);
   return (
@@ -25,7 +26,11 @@ function CancelSheet({ order, name, onClose }: { order: StudioOrder; name: strin
         <p className="ws-dim">Nothing was paid for it, so no money moves.</p>
       )}
       <div className="ws-acts">
-        <ActButton id="cancel" kind="gold" doing="Ending it…" disabled={!owner} onClick={() => void act("cancel", (c) => c.cancel(order.id), { sound: "decline" }).then((ok) => ok && onClose())}>
+        <ActButton id="cancel" kind="gold" doing="Ending it…" disabled={!owner} onClick={() => void act("cancel", (c) => c.cancel(order.id), { sound: "decline" }).then((ok) => {
+          if (!ok) return;
+          if (!sample && order.payer.kind === "evm") void bringRefundHome(order.id);
+          onClose();
+        })}>
           {amount > 0n ? `End it and pay back ${usdc(amount)}` : "End the pass"}
         </ActButton>
         <button type="button" className="lg-btn" onClick={onClose}>

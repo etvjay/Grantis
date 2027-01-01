@@ -1,6 +1,7 @@
 import { createStudioClient, TransactionPendingError, type StudioClient } from "@grantis-stellar/sdk/studio";
 import { isWalletCancellationError } from "../../state/escrowRules";
 import { browserWalletSigner } from "../../wallets/escrowClient";
+import { feeSponsor } from "./gasless";
 import { readyTestWallet, testWalletSecret } from "../../wallets/testWallet";
 
 /** Reading needs no wallet. */
@@ -10,7 +11,7 @@ const signed = new Map<string, StudioClient>();
 /** A client that signs with one of the visitor's Stellar wallets. */
 export function signedBy(address: string): StudioClient {
   let client = signed.get(address);
-  if (!client) signed.set(address, (client = createStudioClient({ signer: browserWalletSigner(address) })));
+  if (!client) signed.set(address, (client = createStudioClient({ signer: browserWalletSigner(address), feeSponsor })));
   return client;
 }
 

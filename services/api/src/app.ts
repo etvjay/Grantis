@@ -19,6 +19,7 @@ import {
 } from "@grantis-stellar/protocol";
 import { SiweAuthService, generateReceiptToken, hashReceiptToken } from "./auth.js";
 import { factsToSign, type ReadEscrowOrder } from "./escrowReceipts.js";
+import { createGasStation, type GasStation } from "./gasless.js";
 import { buildStellarToml, resolveFederationName } from "./federation.js";
 import {
   AccessUnavailableError,
@@ -49,6 +50,8 @@ export interface ApiConfig {
   fetchImpl?: typeof fetch;
   /** Stands in for Stellar in tests. */
   readEscrowOrder?: ReadEscrowOrder;
+  /** Stands in for the gas wallet in tests. */
+  gasStation?: GasStation;
 }
 
 export function buildReceipt(order: OrderRecord, config: ApiConfig) {
@@ -203,6 +206,14 @@ export function createApiServer(store: AnyOrderStore, config: ApiConfig) {
   const pqcKeys = generateHybridSigningKeyPair(
     seedHex ? new Uint8Array(Buffer.from(seedHex, "hex")) : undefined,
   );
+  const gas =
+    config.gasStation ??
+    createGasStation({
+      store,
+      stellarSecret: process.env.GAS_STELLAR_SECRET?.trim() || undefined,
+      evmKey: process.env.GAS_EVM_KEY?.trim() || undefined,
+    });
+  let lastSweep = 0;
   const zkVerifier = createZkVerifierAdapter("local-merkle-commitment");
   const zkCohorts = new Map<string, { merkleRootHex: string; usedNullifiers: Set<string> }>();
   return createServer(async (req, res) => {
@@ -1178,6 +1189,28 @@ function resolveAttestationSourceChain(cctpMessageHex: string | null): string {
   }
   return "avalanche-fuji";
 }
+
+      if (req.method === "GET" && path === "/v1/gasless") {
+        // Public addresses, so anyone can check this wallet holds gas money and no USDC.
+        sendJson(res, 200, { wallets: gas.wallets });
+        return;
+      }
+      if (req.method === "POST" && (path === "/v1/gasless/stellar" || path === "/v1/gasless/refund")) {
+        const body = await readJsonBody(req);
+        const answer = path.endsWith("stellar") ? await gas.sponsor(body.transaction) : await gas.refund(body.order);
+        sendJson(res, answer.status, answer.status === 200 ? answer.body : { error: answer.error });
+        return;
+      }
+      if (path === "/v1/gasless/sweep") {
+        // Called on a schedule. Anyone may call it: it only finishes refunds that are already due.
+        if (Date.now() - lastSweep < 20_000) {
+          sendJson(res, 200, { found: 0, sent: 0 });
+          return;
+        }
+        lastSweep = Date.now();
+        sendJson(res, 200, await gas.sweep());
+        return;
+      }
 
       const escrowReceiptMatch = path.match(/^\/v1\/escrow-receipts\/([^/]+)$/);
       if (req.method === "GET" && escrowReceiptMatch) {

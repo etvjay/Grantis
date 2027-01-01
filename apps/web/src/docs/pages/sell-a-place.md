@@ -58,4 +58,4 @@ There's no balance to withdraw. Your part arrives in your wallet with each yes.
 
 ## What it costs
 
-Grantis takes nothing. Each action pays a network fee, mostly rent for keeping the record on Stellar. In our tests, approving an order cost 0.09 test XLM, and the buyer paid 0.21 to open it.
+Grantis takes nothing. Each action pays a network fee, mostly rent for keeping the record on Stellar. In our tests, approving an order cost 0.09 test XLM. Opening one cost about 0.21, which Grantis pays for the buyer.

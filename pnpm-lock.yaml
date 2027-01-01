@@ -332,6 +332,9 @@ importers:
       '@grantis-stellar/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+      '@stellar/stellar-sdk':
+        specifier: ^14.2.0
+        version: 14.6.1(debug@4.4.3)
       pg:
         specifier: ^8.23.1
         version: 8.23.1

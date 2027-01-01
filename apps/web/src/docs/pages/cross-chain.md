@@ -31,7 +31,7 @@ The clock starts when the money reaches Stellar, so a slow transfer never eats i
 3. Circle signs, usually within seconds.
 4. Anyone delivers it on the buyer's chain, and the USDC appears in the buyer's wallet.
 
-Step 4 needs a transaction on the buyer's chain, so somebody pays a small network fee there. That's why the receipt shows a **Collect** button instead of finishing by itself.
+Step 4 needs a transaction on the buyer's chain, so somebody pays a small network fee there. For orders at a studio, Grantis does it. On plain escrow, or if our server can't, the receipt shows a **Collect** button and anyone can press it. Whoever does, the money can only land in the wallet that paid.
 
 ## What you're trusting
 

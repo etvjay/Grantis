@@ -5,6 +5,8 @@ export {
   keypairSigner,
   usdcUnits,
   type EscrowClientOptions,
+  type FeeSponsor,
+  type SponsoredSend,
   type StellarSigner,
 } from "../escrow/soroban.js";
 export { SOURCE_CHAINS, type SourceChain, type SourceChainInfo, type EvmCall, type RefundDelivery } from "../escrow/circle.js";
@@ -19,5 +21,6 @@ export {
   type StudioClient,
 } from "./client.js";
 export * from "./entry.js";
+export * from "./gasless.js";
 export * from "./types.js";
 export { encodePassRequest } from "./wire.js";

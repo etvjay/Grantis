@@ -45,6 +45,10 @@ The most common reason is that the studio's wallet has never added USDC, so it c
 
 Allow the camera for this site in your browser's settings, then reload. Some in-app browsers never allow it, so open the page in Safari or Chrome. You can also paste a code under **No camera?**.
 
+## My refund hasn't arrived on my chain
+
+It normally takes under a minute, and we deliver it for you. If we can't, the receipt shows a **Collect** button so you can do it yourself. It costs a little gas.
+
 ## The Collect button doesn't work
 
 It needs a wallet on the chain you paid from, with a little of that chain's test coin for the fee. Any wallet will do. The money still goes to the one that paid.

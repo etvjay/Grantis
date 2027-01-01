@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { orderCode, orderNumber, type StudioBook, type StudioOrder } from "@grantis-stellar/sdk/studio";
 import { Link } from "../../routing/router";
 import { useDesk } from "../desk/Desk";
+import { bringRefundHome } from "../desk/gasless";
 import { total, waiting } from "../desk/stats";
 import { ago, canSendBack, count, dayAndTime, money, needsPeople, placesLeft, refundText, shortWallet, span, usdc } from "../desk/text";
 import { courierClient } from "../desk/courier";
@@ -24,6 +25,10 @@ function OrderCard({ order, book, onAnswer }: { order: StudioOrder; book: Studio
   const team = order.cuts.reduce((n, c) => n + (order.status === "approved" && !c.paid ? 0n : c.amount), 0n);
   const chain = order.payer.chain?.name.replace(" Sepolia", "").replace(" Fuji", "") ?? "Stellar";
   const key = `order-${order.id}`;
+  /** The buyer shouldn't need gas on their chain to get their own money back. */
+  const home = (ok: unknown) => {
+    if (ok && !sample && order.payer.kind === "evm") void bringRefundHome(order.id);
+  };
   const left = pass ? placesLeft(pass) : null;
   const before = book.orders.filter((o) => o.holder.address === order.holder.address && o.id !== order.id && o.status === "approved").length;
   const approver = order.closedBy && (order.closedBy === order.studio ? (owner && me === order.studio ? "you" : "the studio") : nameOf(order.closedBy));
@@ -137,7 +142,7 @@ function OrderCard({ order, book, onAnswer }: { order: StudioOrder; book: Studio
             <p className="ws-dim">
               {missing ? "Not enough people joined in time, so this can only go back." : "You ran out of time to approve this one, so it can only go back."} It costs nobody anything.
             </p>
-            <ActButton id={key} kind="gold" doing="Sending it back…" onClick={() => void act(key, async (c) => (sample ? c : await courierClient()).refund(order.id), { sound: "decline" })}>
+            <ActButton id={key} kind="gold" doing="Sending it back…" onClick={() => void act(key, async (c) => (sample ? c : await courierClient()).refund(order.id), { sound: "decline" }).then(home)}>
               Send {money(order.paid)} USDC back
             </ActButton>
           </>
@@ -152,7 +157,7 @@ function OrderCard({ order, book, onAnswer }: { order: StudioOrder; book: Studio
               <ActButton id={key} kind="gold" doing="Approving…" disabled={missing > 0} onClick={() => void act(key, (c) => c.approve(order.id), { sound: "approve" })}>
                 Approve
               </ActButton>
-              <ActButton id={`${key}-no`} doing="Sending it back…" onClick={() => void act(`${key}-no`, (c) => c.decline(order.id), { sound: "decline" })}>
+              <ActButton id={`${key}-no`} doing="Sending it back…" onClick={() => void act(`${key}-no`, (c) => c.decline(order.id), { sound: "decline" }).then(home)}>
                 Decline
               </ActButton>
             </div>
