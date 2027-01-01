@@ -34,5 +34,5 @@ export function problemText(error: unknown): string {
     return "This wallet is empty. Get free test XLM from Stellar’s Friendbot first.";
   }
   // Anything long and technical helps nobody.
-  return text.length > 220 || /HostError|XDR/i.test(text) ? "Stellar refused that, and nothing changed. Try again in a moment." : text.replace(/'/g, "’");
+  return text.length > 220 || /HostError|XDR/i.test(text) ? "That didn’t go through, and nothing changed. Try again in a moment." : text.replace(/'/g, "’");
 }

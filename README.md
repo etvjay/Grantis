@@ -122,6 +122,8 @@ Never put a secret in a variable that starts with `VITE_`. Those end up in the b
 | Declined, with a sponsor covering half | [Paid](https://stellar.expert/explorer/testnet/tx/0d2702ea0f21f2515230a854f474f61d0ec8b4cd559b4cfbf5e68f49195794ea) · [Each side refunded](https://stellar.expert/explorer/testnet/tx/d688099ec8ea27d9599e666b13cc6786b2c6e48c520cc8e59c68d8c18684bf19) | [Open](https://usegrantis.vercel.app/r/W84VA4K9) |
 | Paid from Base, approved | [Paid on Base](https://sepolia.basescan.org/tx/0xeacaf6457a93879223357eea0723f2f3acb9c7923303b2fc7bd02ee20c5292c3) · [Held on Stellar](https://stellar.expert/explorer/testnet/tx/ee43fc35a87ab6674b4d9c64127a6fe72eb022f17c18e8d27f5278d1c6c7e480) · [Approved](https://stellar.expert/explorer/testnet/tx/f55e4a3e60b2adff2d003746855e87b4477f40515765dcb1a9ad72e65a989b3d) | [Open](https://usegrantis.vercel.app/r/8MFCFMG4) |
 | Paid from Base, declined | [Paid on Base](https://sepolia.basescan.org/tx/0xf52e80a5189e782fd49e837439fa802bb20244b15b5ba7bb10da51164cba99d8) · [Sent back from Stellar](https://stellar.expert/explorer/testnet/tx/0fece4cc9a9329a0dd536fc4d1a198059976db4062c981565366304eb3a46f2a) · [Back on Base](https://sepolia.basescan.org/tx/0xc79bde457491d24b641e2d877dabfcaa7b4b003a5d19c9bcfa1509e3495d6db5) | [Open](https://usegrantis.vercel.app/r/P0ZB3BME) |
+| Paid from Ethereum, approved | [Paid on Ethereum](https://sepolia.etherscan.io/tx/0x4630df17fa0bf76adf6e1e5822046b69dab678fd5b0bbb8e80aa0a030ab6cbe5) · [Held on Stellar](https://stellar.expert/explorer/testnet/tx/1a20570de7215d3bbbaaeb14be40cca5ae29199fbd0cc0b368993254058c00fc) · [Approved](https://stellar.expert/explorer/testnet/tx/d999fd102b5836dc18335bbe8ce939896853595a4c9a1a47da79fe8904dac7bc) | [Open](https://usegrantis.vercel.app/r/DQJFVJ1Z) |
+| Paid from Ethereum, declined | [Paid on Ethereum](https://sepolia.etherscan.io/tx/0xdc25329ce909f15c7d1512a71ff54151d2631d2c32188a797fc10be0c3d7c30e) · [Sent back from Stellar](https://stellar.expert/explorer/testnet/tx/8d24dd6a497542077e411697d106ab38c8ee54eabb7c3feec8e781521dd5f7a8) · [Back on Ethereum](https://sepolia.etherscan.io/tx/0x9e0f51a2f2001e229f4149b01d610b481160e7becdaa4814c4ac5ec00a0fed09) | [Open](https://usegrantis.vercel.app/r/8Q0RGMPC) |
 
 The plain escrow contracts came first and still work on their own: [`GrantisEscrowRouter`](https://stellar.expert/explorer/testnet/contract/CBYOGABKOR7V7WRWGMGW2K5LETW2YAIXLVMDR75JZYTIH3LT355MFYI6) and [`GrantisCrossChainEscrow`](https://stellar.expert/explorer/testnet/contract/CBQ6PR75SH4SOY3U3GCS5PCAKEWZMSAPLLUAS3W2GOINJQWEKLNIOWDV). Experiments and earlier versions have [their own list](https://usegrantis.vercel.app/docs/addresses#everything-else).
 
@@ -150,7 +152,7 @@ Submissions opened on December 14, 2026. This repository starts on December 25, 
 
 **Unfinished**
 - No security audit, and no main network.
-- Full orders from other chains have only run from Base. Avalanche and Ethereum use the same code, but we haven't run a full order from them.
+- Full orders from other chains have run from Base and Ethereum Sepolia. Avalanche uses the same code, but we haven't run a full order from it on the new contract.
 - A refund to another chain isn't automatic. The buyer presses **Collect** and pays a small network fee there.
 - The 24-hour refund is covered by contract tests. We haven't waited out a real 24 hours on testnet.
 - A buyer can't cancel while the studio is deciding.

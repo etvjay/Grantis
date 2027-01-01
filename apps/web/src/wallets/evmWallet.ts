@@ -127,7 +127,8 @@ export async function switchEvmChain(chainKey: EvmChainKey): Promise<EvmChainCon
   return chain;
 }
 
-export async function connectEvmWallet(targetChainKey: EvmChainKey): Promise<{
+/** Connecting doesn't change the wallet's network. Each payment switches to the one it needs. */
+export async function connectEvmWallet(): Promise<{
   address: `0x${string}`;
   chainIdHex: string;
 }> {
@@ -140,9 +141,7 @@ export async function connectEvmWallet(targetChainKey: EvmChainKey): Promise<{
   if (!address) {
     throw new Error("Wallet returned no account.");
   }
-  const chain = await switchEvmChain(targetChainKey);
-  const chainIdHex = (await eth.request({ method: "eth_chainId" })) as string;
-  return { address, chainIdHex: chainIdHex || chain.chainIdHex };
+  return { address, chainIdHex: (await eth.request({ method: "eth_chainId" })) as string };
 }
 
 /** Ask the wallet to send a transaction the SDK prepared. */

@@ -219,7 +219,7 @@ export function CrossChainReceiptPage({
 
   const collect = (refund: Extract<RefundDelivery, { state: "ready" }>, chain: SourceChain) =>
     act("Waiting for your wallet…", async () => {
-      const { address } = await connectEvmWallet(chain);
+      const { address } = await connectEvmWallet();
       const hash = await sendEvmCall(address, chain, refund.collect);
       setBusy(`Confirming on ${SOURCE_CHAINS[chain].name}…`);
       await waitForEvmReceipt(hash);

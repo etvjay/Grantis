@@ -14,6 +14,7 @@ Last updated January 1, 2027.
 | Sponsored places | [A real order](/r/W84VA4K9), declined, where each side got its part back |
 | Entry codes and the door | [A recorded entry](https://stellar.expert/explorer/testnet/tx/5d8f706c8bad157ba61cb29a01e933c16acd5b17dc57e9b6498d533e269a8026) |
 | Pay from Base, approve, or get it back there | [Approved](/r/8MFCFMG4) and [returned](/r/P0ZB3BME) |
+| The same from Ethereum Sepolia | [Approved](/r/DQJFVJ1Z) and [returned](/r/8Q0RGMPC) |
 | Classes that need enough people | Tested in the contract's code, and holding real orders at [Northstar](/@northstar) |
 | Refunds after 24 hours of silence | Tested in the contract's code. We haven't waited out a real day |
 | Signed receipts | [Check one yourself](/docs/signed-receipts#check-one-in-your-browser) |
@@ -21,7 +22,7 @@ Last updated January 1, 2027.
 ## New, so use it with care
 
 - **The studio contract** went live on January 1, 2027, and everything above runs on it.
-- **Payments from Avalanche Fuji and Ethereum Sepolia** use the same code as Base, but we haven't run a full order from them.
+- **Payments from Avalanche Fuji** use the same code as Base and Ethereum, but we haven't run a full order from there on this contract.
 - **Collecting a refund on another chain** takes one transaction there. It isn't automatic.
 - **Email sign-in** has had the least testing.
 

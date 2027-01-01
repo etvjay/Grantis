@@ -57,6 +57,20 @@ Hana works the front desk and can approve up to 10 orders a day.
 
 [Open the receipt](/r/P0ZB3BME)
 
+## Paid from Ethereum
+
+| Order | Step | Transaction |
+|---|---|---|
+| Approved | USDC leaves a wallet on Ethereum Sepolia | [`0x4630df17…cbe5`](https://sepolia.etherscan.io/tx/0x4630df17fa0bf76adf6e1e5822046b69dab678fd5b0bbb8e80aa0a030ab6cbe5) |
+| | It arrives at the contract on Stellar | [`1a20570d…00fc`](https://stellar.expert/explorer/testnet/tx/1a20570de7215d3bbbaaeb14be40cca5ae29199fbd0cc0b368993254058c00fc) |
+| | The studio and Ada are paid, and the pass starts | [`d999fd10…c7bc`](https://stellar.expert/explorer/testnet/tx/d999fd102b5836dc18335bbe8ce939896853595a4c9a1a47da79fe8904dac7bc) |
+| Declined | USDC leaves the same wallet | [`0xdc25329c…c30e`](https://sepolia.etherscan.io/tx/0xdc25329ce909f15c7d1512a71ff54151d2631d2c32188a797fc10be0c3d7c30e) |
+| | It arrives at the contract on Stellar | [`7fc693bb…1f58`](https://stellar.expert/explorer/testnet/tx/7fc693bb9620d9f177b06a9bd9522312822c07254abd87b8209fb8808b031f58) |
+| | The studio says no, and it leaves Stellar | [`8d24dd6a…f7a8`](https://stellar.expert/explorer/testnet/tx/8d24dd6a497542077e411697d106ab38c8ee54eabb7c3feec8e781521dd5f7a8) |
+| | It's back in that wallet on Ethereum | [`0x9e0f51a2…ed09`](https://sepolia.etherscan.io/tx/0x9e0f51a2f2001e229f4149b01d610b481160e7becdaa4814c4ac5ec00a0fed09) |
+
+Open [the approved receipt](/r/DQJFVJ1Z) or [the declined one](/r/8Q0RGMPC).
+
 ## Plain escrow
 
 The [plain escrow](/docs/quickstart) contracts came first, and each has its own orders.

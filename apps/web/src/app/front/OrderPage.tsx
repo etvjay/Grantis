@@ -135,7 +135,7 @@ export function OrderPage({ id }: { id: number }) {
     setProblem(null);
     try {
       setCollecting("Check your wallet…");
-      const { address } = await connectEvmWallet(order.payer.chainKey);
+      const { address } = await connectEvmWallet();
       const hash = await sendEvmCall(address, order.payer.chainKey, refund.collect);
       setCollecting(`Confirming on ${chain}…`);
       await waitForEvmReceipt(hash);

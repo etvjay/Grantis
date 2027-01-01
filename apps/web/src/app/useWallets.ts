@@ -172,7 +172,7 @@ export function useWallets(privy: PrivyBridge | null): Wallets {
       return;
     }
     try {
-      const { address, chainIdHex } = await connectEvmWallet("base-sepolia");
+      const { address, chainIdHex } = await connectEvmWallet();
       setInjected({ address, chainId: chainIdHex });
       remember("evm", true);
     } catch (error) {
